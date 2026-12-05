@@ -2,8 +2,9 @@
 
 from sqlalchemy.orm import Session
 
-from app.modules.cashflow.models import Payee, PayeeAlias, Rule, Transaction
+from app.modules.cashflow.models import Payee, PayeeAlias, Recurring, Rule, Transaction
 from app.modules.cashflow.services.payee_names import payee_key, payee_name
+from app.modules.cashflow.services.recurring import delete_recurring_where
 
 
 def find_or_create_payee(db: Session, user_id: int, name: str) -> Payee:
@@ -37,7 +38,7 @@ def assign_payees(db: Session, user_id: int, transaction_ids: list[int]) -> None
 
 
 def merge_payees(db: Session, user_id: int, source: Payee, target: Payee) -> None:
-    """Fold `source` into `target`: its transactions, rules and aliases move over, and its own
+    """Fold `source` into `target`: its transactions, rules, recurring payments and aliases move over, and its own
     key becomes an alias so later imports of that label land on `target`."""
     db.query(Transaction).filter(Transaction.user_id == user_id, Transaction.payee_id == source.id).update(
         {Transaction.payee_id: target.id}, synchronize_session=False
@@ -48,13 +49,18 @@ def merge_payees(db: Session, user_id: int, source: Payee, target: Payee) -> Non
     db.query(PayeeAlias).filter(PayeeAlias.user_id == user_id, PayeeAlias.payee_id == source.id).update(
         {PayeeAlias.payee_id: target.id}, synchronize_session=False
     )
+    db.query(Recurring).filter(Recurring.user_id == user_id, Recurring.payee_id == source.id).update(
+        {Recurring.payee_id: target.id}, synchronize_session=False
+    )
     db.add(PayeeAlias(user_id=user_id, key=source.key, payee_id=target.id))
     db.delete(source)
     db.flush()
 
 
 def delete_payee(db: Session, user_id: int, payee: Payee) -> None:
-    """Its transactions keep no payee; aliases and rules setting it go with it."""
+    """Its transactions keep no payee; aliases, rules setting it and its recurring payments go
+    with it."""
+    delete_recurring_where(db, user_id, Recurring.payee_id == payee.id)
     db.query(Transaction).filter(Transaction.user_id == user_id, Transaction.payee_id == payee.id).update(
         {Transaction.payee_id: None}, synchronize_session=False
     )

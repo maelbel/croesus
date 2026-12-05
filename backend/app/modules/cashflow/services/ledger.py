@@ -96,6 +96,12 @@ def ledger_movements(db: Session, account_id: int) -> list[tuple[date, Decimal]]
     ]
 
 
+def current_balance(db: Session, account_id: int, day: date) -> Decimal | None:
+    """The account's balance at the end of `day`, from its ledger; None without any manual
+    valuation to start from."""
+    return balance_on(day, manual_anchors(db, account_id), Movements(ledger_movements(db, account_id)))
+
+
 def sync_ledger_valuations(db: Session, account_id: int) -> None:
     """Recompute the account's derived valuations: one per day with transactions, unless that
     day has a valuation of its own."""

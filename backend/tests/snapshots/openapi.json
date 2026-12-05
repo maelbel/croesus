@@ -813,6 +813,97 @@
         "title": "Body_preview_import_cashflow_imports_preview_post",
         "type": "object"
       },
+      "BudgetLineRead": {
+        "properties": {
+          "budget": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Budget",
+            "type": "string"
+          },
+          "envelope_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: the \"everything else\" budget",
+            "title": "Envelope Id"
+          },
+          "left": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Left",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "spent": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Spent",
+            "type": "string"
+          }
+        },
+        "required": [
+          "envelope_id",
+          "name",
+          "budget",
+          "spent",
+          "left"
+        ],
+        "title": "BudgetLineRead",
+        "type": "object"
+      },
+      "BudgetSettingsRead": {
+        "properties": {
+          "everything_else_monthly": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Monthly budget for day-to-day spending outside envelopes filled by categories; null: not budgeted",
+            "title": "Everything Else Monthly"
+          }
+        },
+        "required": [
+          "everything_else_monthly"
+        ],
+        "title": "BudgetSettingsRead",
+        "type": "object"
+      },
+      "BudgetSettingsUpdate": {
+        "properties": {
+          "everything_else_monthly": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,12}|(?=[\\d.]{1,15}0*$)\\d{0,12}\\.\\d{0,2}0*$)",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Everything Else Monthly"
+          }
+        },
+        "required": [
+          "everything_else_monthly"
+        ],
+        "title": "BudgetSettingsUpdate",
+        "type": "object"
+      },
       "BulkCategorize": {
         "description": "Set (or clear, with null) the category of several transactions by hand.",
         "properties": {
@@ -1553,6 +1644,50 @@
         "title": "EnvelopeUpdate",
         "type": "object"
       },
+      "ExpectedPaymentRead": {
+        "properties": {
+          "amount": {
+            "description": "Signed: money out is negative",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Amount",
+            "type": "string"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "interval": {
+            "$ref": "#/components/schemas/RecurringInterval"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/RecurringKind"
+          },
+          "payee_id": {
+            "title": "Payee Id",
+            "type": "integer"
+          },
+          "payee_name": {
+            "title": "Payee Name",
+            "type": "string"
+          },
+          "recurring_id": {
+            "title": "Recurring Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "recurring_id",
+          "payee_id",
+          "payee_name",
+          "kind",
+          "interval",
+          "date",
+          "amount"
+        ],
+        "title": "ExpectedPaymentRead",
+        "type": "object"
+      },
       "FileInspection": {
         "description": "What a file is, and for a CSV file, what it looks like before choosing how to read it.",
         "properties": {
@@ -1782,6 +1917,186 @@
           "url"
         ],
         "title": "LatestRelease",
+        "type": "object"
+      },
+      "LeftToSpendRead": {
+        "description": "What can still go on day-to-day spending until payday: the lower of what the budget\nallows and what the cash allows. A side that can't be worked out (nothing budgeted, no\nchecking balance) is null and the other one is used.",
+        "properties": {
+          "balance": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Checking accounts in `currency`, today",
+            "title": "Balance"
+          },
+          "bills_before_payday": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Bills Before Payday",
+            "type": "string"
+          },
+          "budget_left": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budget Left"
+          },
+          "budget_total": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budget Total"
+          },
+          "budget_used": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Share of the budget spent, 0-1",
+            "title": "Budget Used"
+          },
+          "cash_left": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cash Left"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "days_until_payday": {
+            "title": "Days Until Payday",
+            "type": "integer"
+          },
+          "left": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Left"
+          },
+          "limited_by": {
+            "anyOf": [
+              {
+                "enum": [
+                  "budget",
+                  "cash"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Limited By"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/BudgetLineRead"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "month_elapsed": {
+            "description": "Share of the month gone, 0-1: the even-spending pace",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Month Elapsed",
+            "type": "string"
+          },
+          "payday": {
+            "format": "date",
+            "title": "Payday",
+            "type": "string"
+          },
+          "payday_is_income": {
+            "description": "false: no income expected, the 1st of next month is used",
+            "title": "Payday Is Income",
+            "type": "boolean"
+          },
+          "per_day": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Per Day"
+          },
+          "spent": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spent"
+          },
+          "today": {
+            "format": "date",
+            "title": "Today",
+            "type": "string"
+          }
+        },
+        "required": [
+          "today",
+          "currency",
+          "payday",
+          "payday_is_income",
+          "days_until_payday",
+          "budget_total",
+          "spent",
+          "budget_left",
+          "balance",
+          "bills_before_payday",
+          "cash_left",
+          "left",
+          "limited_by",
+          "per_day",
+          "budget_used",
+          "month_elapsed",
+          "lines"
+        ],
+        "title": "LeftToSpendRead",
         "type": "object"
       },
       "LiabilityCreate": {
@@ -2384,6 +2699,38 @@
         "title": "PreviewRow",
         "type": "object"
       },
+      "PriceChangeRead": {
+        "properties": {
+          "amount": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Amount",
+            "type": "string"
+          },
+          "date": {
+            "description": "The first payment at the new amount",
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "previous_amount": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Previous Amount",
+            "type": "string"
+          },
+          "went_up": {
+            "title": "Went Up",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "date",
+          "previous_amount",
+          "amount",
+          "went_up"
+        ],
+        "title": "PriceChangeRead",
+        "type": "object"
+      },
       "PriceRefreshResult": {
         "properties": {
           "failed": {
@@ -2411,6 +2758,26 @@
           "skipped_no_symbol"
         ],
         "title": "PriceRefreshResult",
+        "type": "object"
+      },
+      "ProjectedDayRead": {
+        "properties": {
+          "balance": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Balance",
+            "type": "string"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "balance"
+        ],
+        "title": "ProjectedDayRead",
         "type": "object"
       },
       "ReconciliationRead": {
@@ -2490,6 +2857,212 @@
           "status"
         ],
         "title": "ReconciliationRead",
+        "type": "object"
+      },
+      "RecurringInterval": {
+        "enum": [
+          "weekly",
+          "monthly",
+          "yearly"
+        ],
+        "title": "RecurringInterval",
+        "type": "string"
+      },
+      "RecurringKind": {
+        "enum": [
+          "income",
+          "expense"
+        ],
+        "title": "RecurringKind",
+        "type": "string"
+      },
+      "RecurringRead": {
+        "description": "A recurring payment. Amounts are positive; `kind` says which way the money goes.",
+        "properties": {
+          "account_id": {
+            "title": "Account Id",
+            "type": "integer"
+          },
+          "amount": {
+            "description": "Expected amount: the latest payment's",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Amount",
+            "type": "string"
+          },
+          "anchor_day": {
+            "description": "Weekday (0 = Monday) when weekly, else day of the month (1-31)",
+            "title": "Anchor Day",
+            "type": "integer"
+          },
+          "anchor_month": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Month (1-12), yearly only",
+            "title": "Anchor Month"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "interval": {
+            "$ref": "#/components/schemas/RecurringInterval"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/RecurringKind"
+          },
+          "last_paid": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Paid"
+          },
+          "last_price_change": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PriceChangeRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "monthly_amount": {
+            "description": "What it comes to per month",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Monthly Amount",
+            "type": "string"
+          },
+          "next_date": {
+            "format": "date",
+            "title": "Next Date",
+            "type": "string"
+          },
+          "payee_id": {
+            "title": "Payee Id",
+            "type": "integer"
+          },
+          "payee_name": {
+            "title": "Payee Name",
+            "type": "string"
+          },
+          "payment_dates": {
+            "description": "Payments seen so far, oldest first",
+            "items": {
+              "format": "date",
+              "type": "string"
+            },
+            "title": "Payment Dates",
+            "type": "array"
+          },
+          "status": {
+            "$ref": "#/components/schemas/RecurringStatus"
+          },
+          "yearly_amount": {
+            "description": "What it comes to per year",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Yearly Amount",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "account_id",
+          "payee_id",
+          "payee_name",
+          "kind",
+          "status",
+          "interval",
+          "anchor_day",
+          "anchor_month",
+          "amount",
+          "monthly_amount",
+          "yearly_amount",
+          "next_date",
+          "last_paid",
+          "payment_dates",
+          "last_price_change"
+        ],
+        "title": "RecurringRead",
+        "type": "object"
+      },
+      "RecurringStatus": {
+        "enum": [
+          "suggested",
+          "confirmed",
+          "dismissed"
+        ],
+        "title": "RecurringStatus",
+        "type": "string"
+      },
+      "RecurringUpdate": {
+        "description": "Any field left out keeps its value. Changing the interval needs a matching anchor.",
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,12}|(?=[\\d.]{1,15}0*$)\\d{0,12}\\.\\d{0,2}0*$)",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
+          },
+          "anchor_day": {
+            "anyOf": [
+              {
+                "maximum": 31.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Anchor Day"
+          },
+          "anchor_month": {
+            "anyOf": [
+              {
+                "maximum": 12.0,
+                "minimum": 1.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Anchor Month"
+          },
+          "interval": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/RecurringInterval"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "title": "RecurringUpdate",
         "type": "object"
       },
       "RepaymentSet": {
@@ -2960,6 +3533,35 @@
         "title": "RuleUpdate",
         "type": "object"
       },
+      "Subscriptions": {
+        "description": "Confirmed recurring expenses, with what they cost together.",
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/RecurringRead"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "monthly_total": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Monthly Total",
+            "type": "string"
+          },
+          "yearly_total": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Yearly Total",
+            "type": "string"
+          }
+        },
+        "required": [
+          "items",
+          "monthly_total",
+          "yearly_total"
+        ],
+        "title": "Subscriptions",
+        "type": "object"
+      },
       "TokenResponse": {
         "properties": {
           "access_token": {
@@ -3282,6 +3884,87 @@
           "with_transaction_id"
         ],
         "title": "TransferPair",
+        "type": "object"
+      },
+      "UpcomingRead": {
+        "description": "The next 30 days on one cash account. Without a valuation to start from, `balance` is\nnull and there's no projection, but the expected payments are still listed.",
+        "properties": {
+          "account_id": {
+            "title": "Account Id",
+            "type": "integer"
+          },
+          "balance": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Balance"
+          },
+          "daily_spending": {
+            "description": "Usual day-to-day spending per day, taken off each day after today",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Daily Spending",
+            "type": "string"
+          },
+          "lowest": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ProjectedDayRead"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "next_income": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Income"
+          },
+          "payments": {
+            "items": {
+              "$ref": "#/components/schemas/ExpectedPaymentRead"
+            },
+            "title": "Payments",
+            "type": "array"
+          },
+          "projection": {
+            "description": "End-of-day balance from today, 31 days",
+            "items": {
+              "$ref": "#/components/schemas/ProjectedDayRead"
+            },
+            "title": "Projection",
+            "type": "array"
+          },
+          "today": {
+            "format": "date",
+            "title": "Today",
+            "type": "string"
+          }
+        },
+        "required": [
+          "account_id",
+          "today",
+          "balance",
+          "daily_spending",
+          "payments",
+          "projection",
+          "lowest",
+          "next_income"
+        ],
+        "title": "UpcomingRead",
         "type": "object"
       },
       "ValidationError": {
@@ -4166,6 +4849,87 @@
         ]
       }
     },
+    "/budget/left-to-spend": {
+      "get": {
+        "operationId": "get_left_to_spend_budget_left_to_spend_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeftToSpendRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Left To Spend",
+        "tags": [
+          "budget"
+        ]
+      }
+    },
+    "/budget/settings": {
+      "get": {
+        "operationId": "get_budget_settings_budget_settings_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetSettingsRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Budget Settings",
+        "tags": [
+          "budget"
+        ]
+      },
+      "put": {
+        "operationId": "update_budget_settings_budget_settings_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BudgetSettingsUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetSettingsRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Budget Settings",
+        "tags": [
+          "budget"
+        ]
+      }
+    },
     "/cashflow/accounts/{account_id}/contributions": {
       "get": {
         "description": "What was paid into this investment account, apart from what it's worth.",
@@ -4908,6 +5672,296 @@
           }
         },
         "summary": "Merge Payee",
+        "tags": [
+          "cashflow"
+        ]
+      }
+    },
+    "/cashflow/recurring": {
+      "get": {
+        "description": "Recurring payments by next due date. Dismissed ones are only listed when asked for.",
+        "operationId": "list_recurring_cashflow_recurring_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "status",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/RecurringStatus"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          },
+          {
+            "in": "query",
+            "name": "account_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Account Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RecurringRead"
+                  },
+                  "title": "Response List Recurring Cashflow Recurring Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Recurring",
+        "tags": [
+          "cashflow"
+        ]
+      }
+    },
+    "/cashflow/recurring/detect": {
+      "post": {
+        "description": "Look through the ledger for new recurring payments. Returns the new suggestions only;\nnothing is confirmed without the user.",
+        "operationId": "detect_cashflow_recurring_detect_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RecurringRead"
+                  },
+                  "title": "Response Detect Cashflow Recurring Detect Post",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Detect",
+        "tags": [
+          "cashflow"
+        ]
+      }
+    },
+    "/cashflow/recurring/subscriptions": {
+      "get": {
+        "description": "Every confirmed recurring expense, with its yearly cost and last price change.",
+        "operationId": "subscriptions_cashflow_recurring_subscriptions_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Subscriptions"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Subscriptions",
+        "tags": [
+          "cashflow"
+        ]
+      }
+    },
+    "/cashflow/recurring/{recurring_id}": {
+      "delete": {
+        "description": "Forget it altogether: detection may suggest it again (dismiss it to prevent that).",
+        "operationId": "delete_recurring_cashflow_recurring__recurring_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "recurring_id",
+            "required": true,
+            "schema": {
+              "title": "Recurring Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Recurring",
+        "tags": [
+          "cashflow"
+        ]
+      },
+      "patch": {
+        "operationId": "update_recurring_cashflow_recurring__recurring_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "recurring_id",
+            "required": true,
+            "schema": {
+              "title": "Recurring Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecurringUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecurringRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Recurring",
+        "tags": [
+          "cashflow"
+        ]
+      }
+    },
+    "/cashflow/recurring/{recurring_id}/confirm": {
+      "post": {
+        "description": "Yes, it's recurring: it now counts in upcoming bills, projections and left to spend.",
+        "operationId": "confirm_recurring_cashflow_recurring__recurring_id__confirm_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "recurring_id",
+            "required": true,
+            "schema": {
+              "title": "Recurring Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecurringRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Confirm Recurring",
+        "tags": [
+          "cashflow"
+        ]
+      }
+    },
+    "/cashflow/recurring/{recurring_id}/dismiss": {
+      "post": {
+        "description": "Not recurring: it's never suggested again.",
+        "operationId": "dismiss_recurring_cashflow_recurring__recurring_id__dismiss_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "recurring_id",
+            "required": true,
+            "schema": {
+              "title": "Recurring Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecurringRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Dismiss Recurring",
         "tags": [
           "cashflow"
         ]
@@ -5776,6 +6830,51 @@
           }
         },
         "summary": "Pair Transfer",
+        "tags": [
+          "cashflow"
+        ]
+      }
+    },
+    "/cashflow/upcoming": {
+      "get": {
+        "description": "Confirmed bills and income due in the next 30 days on the account, and its projected\nbalance with the lowest point.",
+        "operationId": "get_upcoming_cashflow_upcoming_get",
+        "parameters": [
+          {
+            "description": "A checking or savings account",
+            "in": "query",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "description": "A checking or savings account",
+              "title": "Account Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/UpcomingRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Upcoming",
         "tags": [
           "cashflow"
         ]

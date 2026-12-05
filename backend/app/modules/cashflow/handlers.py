@@ -2,12 +2,13 @@
 
 from sqlalchemy.orm import Session
 
-from app.modules.cashflow.models import CsvLayout, Import, Rule, Transaction
+from app.modules.cashflow.models import CsvLayout, Import, Recurring, Rule, Transaction
 from app.modules.cashflow.services.allocations import (
     resync_all_liabilities,
     resync_liability,
 )
 from app.modules.cashflow.services.ledger import sync_ledger_valuations
+from app.modules.cashflow.services.recurring import delete_recurring_where
 from app.modules.wealth.models import Liability
 from app.platform.events import (
     ACCOUNT_DELETED,
@@ -31,6 +32,7 @@ def _remove_account_ledger(db: Session, *, user_id: int, account_id: int) -> Non
     db.query(CsvLayout).filter(CsvLayout.account_id == account_id).delete(synchronize_session=False)
     db.query(Rule).filter(Rule.account_id == account_id).delete(synchronize_session=False)
     db.query(Rule).filter(Rule.contribution_account_id == account_id).delete(synchronize_session=False)
+    delete_recurring_where(db, user_id, Recurring.account_id == account_id)
     # Its repayments are gone with its transactions: the loans they paid follow.
     resync_all_liabilities(db, user_id)
 

@@ -28,6 +28,7 @@ from app.modules.cashflow.services.ledger import (
     sync_ledger_valuations,
 )
 from app.modules.cashflow.services.payees import assign_payees
+from app.modules.cashflow.services.recurring import match_payments
 from app.modules.cashflow.services.transfers import (
     annotate,
     not_spending_ids_select,
@@ -73,6 +74,8 @@ def _after_write(db: Session, item: Transaction, action: str) -> None:
         other_id = None
     if other_id is None:
         pair_transfers(db, item.user_id, [item.id])
+    if action == "create":
+        match_payments(db, item.user_id, [item.id])
     annotate(db, item.user_id, [item])
 
 

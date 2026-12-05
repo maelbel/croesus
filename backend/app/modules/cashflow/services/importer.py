@@ -33,6 +33,7 @@ from app.modules.cashflow.services.ofx import (
     parse_ofx,
 )
 from app.modules.cashflow.services.payees import assign_payees
+from app.modules.cashflow.services.recurring import detect_recurring, match_payments
 from app.modules.cashflow.services.rules import apply_rules
 from app.modules.cashflow.services.transfers import pair_transfers
 from app.modules.wealth.models import Account
@@ -206,6 +207,9 @@ def commit_import(
     assign_payees(db, account.user_id, new_ids)
     apply_rules(db, account.user_id, new_ids)  # after payees: a rule's payee wins over the guessed one
     pair_transfers(db, account.user_id, new_ids)
+    # Known recurring payments first, so they aren't suggested a second time.
+    match_payments(db, account.user_id, new_ids)
+    detect_recurring(db, account.user_id)
     sync_ledger_valuations(db, account.id)
     publish(
         db,
