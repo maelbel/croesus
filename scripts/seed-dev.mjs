@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Fills the dev Docker stack's database (docker-compose.dev.yml) with
+// Fills the database of the Docker Compose stack (docker-compose.yml) with
 // realistic sample data. Wipes existing accounts, valuations, assets, liabilities,
 // envelopes and all cash flow data (transactions, imports, payees, rules,
 // categories) in that database first.
@@ -11,11 +11,11 @@ import * as p from '@clack/prompts'
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const autoYes = process.argv.includes('--yes') || process.argv.includes('-y')
 
-p.intro('Croesus dev database seed')
+p.intro('Croesus sample data seed')
 
 const warning =
   'This wipes all accounts, assets, valuations, liabilities, envelopes and cash flow data ' +
-  '(transactions, imports, payees, rules, categories) in the DEV database and replaces them with sample data.'
+  '(transactions, imports, payees, rules, categories) in the Docker Compose database (docker-compose.yml) and replaces them with sample data.'
 
 if (autoYes) {
   p.log.warn(`${warning} Continuing (--yes passed).`)
