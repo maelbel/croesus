@@ -119,7 +119,7 @@ class TestImport:
 
     def test_malformed_file_is_rejected_with_its_reason(self, user):
         account = _account(user)
-        response = _upload(user, account, "notes.txt", data=b"just some text")
+        response = _upload(user, account, "notes.ofx", data=b"just some text")
         assert response.status_code == 422
         assert response.json()["detail"] == "This doesn't look like an OFX or QFX file."
 

@@ -619,6 +619,18 @@
             "title": "Account Id",
             "type": "integer"
           },
+          "csv_layout": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "JSON CsvLayout; required for a CSV file",
+            "title": "Csv Layout"
+          },
           "file": {
             "contentMediaType": "application/octet-stream",
             "title": "File",
@@ -632,11 +644,60 @@
         "title": "Body_create_import_cashflow_imports_post",
         "type": "object"
       },
+      "Body_inspect_import_cashflow_imports_inspect_post": {
+        "properties": {
+          "account_id": {
+            "title": "Account Id",
+            "type": "integer"
+          },
+          "delimiter": {
+            "anyOf": [
+              {
+                "enum": [
+                  ";",
+                  ",",
+                  "\t",
+                  "|"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Split the rows with this separator instead",
+            "title": "Delimiter"
+          },
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "account_id",
+          "file"
+        ],
+        "title": "Body_inspect_import_cashflow_imports_inspect_post",
+        "type": "object"
+      },
       "Body_preview_import_cashflow_imports_preview_post": {
         "properties": {
           "account_id": {
             "title": "Account Id",
             "type": "integer"
+          },
+          "csv_layout": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "JSON CsvLayout; required for a CSV file",
+            "title": "Csv Layout"
           },
           "file": {
             "contentMediaType": "application/octet-stream",
@@ -649,6 +710,260 @@
           "file"
         ],
         "title": "Body_preview_import_cashflow_imports_preview_post",
+        "type": "object"
+      },
+      "CsvLayout": {
+        "description": "How to read one bank's CSV export. Columns are 0-based positions.\n\nThe amount is either one signed column, or a debit and a credit column (debits become\nnegative, whatever sign the bank writes them with).",
+        "properties": {
+          "amount_column": {
+            "anyOf": [
+              {
+                "maximum": 200.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount Column"
+          },
+          "balance_column": {
+            "anyOf": [
+              {
+                "maximum": 200.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Balance Column"
+          },
+          "credit_column": {
+            "anyOf": [
+              {
+                "maximum": 200.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Credit Column"
+          },
+          "date_column": {
+            "maximum": 200.0,
+            "minimum": 0.0,
+            "title": "Date Column",
+            "type": "integer"
+          },
+          "date_format": {
+            "enum": [
+              "dd/mm/yyyy",
+              "dd-mm-yyyy",
+              "dd.mm.yyyy",
+              "dd/mm/yy",
+              "yyyy-mm-dd",
+              "mm/dd/yyyy"
+            ],
+            "title": "Date Format",
+            "type": "string"
+          },
+          "debit_column": {
+            "anyOf": [
+              {
+                "maximum": 200.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Debit Column"
+          },
+          "decimal_mark": {
+            "enum": [
+              ",",
+              "."
+            ],
+            "title": "Decimal Mark",
+            "type": "string"
+          },
+          "delimiter": {
+            "enum": [
+              ";",
+              ",",
+              "\t",
+              "|"
+            ],
+            "title": "Delimiter",
+            "type": "string"
+          },
+          "has_header": {
+            "default": true,
+            "title": "Has Header",
+            "type": "boolean"
+          },
+          "label_columns": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 5,
+            "minItems": 1,
+            "title": "Label Columns",
+            "type": "array"
+          },
+          "skip_rows": {
+            "default": 0,
+            "description": "Lines before the header (or the data)",
+            "maximum": 50.0,
+            "minimum": 0.0,
+            "title": "Skip Rows",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "delimiter",
+          "decimal_mark",
+          "date_format",
+          "date_column",
+          "label_columns"
+        ],
+        "title": "CsvLayout",
+        "type": "object"
+      },
+      "CsvLayoutDraft": {
+        "description": "Settings guessed from a file. Any of them may be missing: the user completes the layout.",
+        "properties": {
+          "amount_column": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount Column"
+          },
+          "balance_column": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Balance Column"
+          },
+          "credit_column": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Credit Column"
+          },
+          "date_column": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Column"
+          },
+          "date_format": {
+            "anyOf": [
+              {
+                "enum": [
+                  "dd/mm/yyyy",
+                  "dd-mm-yyyy",
+                  "dd.mm.yyyy",
+                  "dd/mm/yy",
+                  "yyyy-mm-dd",
+                  "mm/dd/yyyy"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Format"
+          },
+          "debit_column": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Debit Column"
+          },
+          "decimal_mark": {
+            "anyOf": [
+              {
+                "enum": [
+                  ",",
+                  "."
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decimal Mark"
+          },
+          "delimiter": {
+            "anyOf": [
+              {
+                "enum": [
+                  ";",
+                  ",",
+                  "\t",
+                  "|"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delimiter"
+          },
+          "has_header": {
+            "default": true,
+            "title": "Has Header",
+            "type": "boolean"
+          },
+          "label_columns": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Label Columns",
+            "type": "array"
+          },
+          "skip_rows": {
+            "default": 0,
+            "title": "Skip Rows",
+            "type": "integer"
+          }
+        },
+        "title": "CsvLayoutDraft",
         "type": "object"
       },
       "Currency": {
@@ -906,6 +1221,65 @@
           }
         },
         "title": "EnvelopeUpdate",
+        "type": "object"
+      },
+      "FileInspection": {
+        "description": "What a file is, and for a CSV file, what it looks like before choosing how to read it.",
+        "properties": {
+          "column_count": {
+            "default": 0,
+            "title": "Column Count",
+            "type": "integer"
+          },
+          "detected": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CsvLayoutDraft"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "format": {
+            "enum": [
+              "ofx",
+              "csv"
+            ],
+            "title": "Format",
+            "type": "string"
+          },
+          "rows": {
+            "description": "The first lines, split into cells",
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "saved_layout": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CsvLayout"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "saved_layout_fits": {
+            "default": false,
+            "title": "Saved Layout Fits",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "format"
+        ],
+        "title": "FileInspection",
         "type": "object"
       },
       "HTTPValidationError": {
@@ -2776,7 +3150,7 @@
         ]
       },
       "post": {
-        "description": "Import an OFX/QFX file into a cash account. Rows already imported are skipped.",
+        "description": "Import an OFX, QFX or CSV file into a cash account. Rows already imported are skipped. A\nCSV layout is remembered for the account's next file.",
         "operationId": "create_import_cashflow_imports_post",
         "requestBody": {
           "content": {
@@ -2816,9 +3190,51 @@
         ]
       }
     },
+    "/cashflow/imports/inspect": {
+      "post": {
+        "description": "Whether the file is OFX or CSV. For CSV: its first lines split into cells, the settings\nCroesus guesses, and the layout saved for this account (if it still fits this file).",
+        "operationId": "inspect_import_cashflow_imports_inspect_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_inspect_import_cashflow_imports_inspect_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/FileInspection"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Inspect Import",
+        "tags": [
+          "cashflow"
+        ]
+      }
+    },
     "/cashflow/imports/preview": {
       "post": {
-        "description": "What importing this OFX/QFX file would add, without saving anything. The file isn't kept:\nsend it again to POST /cashflow/imports to confirm.",
+        "description": "What importing this OFX, QFX or CSV file would add, without saving anything. The file\nisn't kept: send it again to POST /cashflow/imports to confirm. Each row shows how it was\nread, so this is also the live check of a CSV layout.",
         "operationId": "preview_import_cashflow_imports_preview_post",
         "requestBody": {
           "content": {

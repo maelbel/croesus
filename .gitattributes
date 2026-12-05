@@ -1,3 +1,3 @@
-# Bank statement fixtures are byte-exact on purpose (CRLF line endings, Windows-1252 text):
+# Bank file fixtures are byte-exact on purpose (CRLF line endings, Windows-1252 text, BOMs):
 # never normalize them.
-backend/tests/fixtures/ofx/** -text
+backend/tests/fixtures/** -text
