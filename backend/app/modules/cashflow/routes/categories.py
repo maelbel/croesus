@@ -6,7 +6,7 @@ from app.core.current_user import get_current_user
 from app.core.database import get_db
 from app.core.ownership import get_owned_or_404, scoped
 from app.core.users import User
-from app.modules.cashflow.models import Category, Rule, Transaction
+from app.modules.cashflow.models import Category, Payee, Rule, Transaction
 from app.modules.cashflow.schemas.category import (
     ApplyResult,
     CategoryCreate,
@@ -106,7 +106,13 @@ def delete_category(category_id: int, db: Session = Depends(get_db), user: User 
     db.query(Transaction).filter(Transaction.user_id == user.id, Transaction.category_id.in_(ids)).update(
         {Transaction.category_id: None, Transaction.category_source: None}, synchronize_session=False
     )
-    db.query(Rule).filter(Rule.user_id == user.id, Rule.category_id.in_(ids)).delete(synchronize_session=False)
+    # A rule that also sets a payee keeps that; one that only set this category goes.
+    db.query(Rule).filter(Rule.user_id == user.id, Rule.category_id.in_(ids), Rule.payee_id.is_(None)).delete(
+        synchronize_session=False
+    )
+    db.query(Rule).filter(Rule.user_id == user.id, Rule.category_id.in_(ids)).update(
+        {Rule.category_id: None}, synchronize_session=False
+    )
     remove_links_of_many(db, user.id, "category", ids)
     db.query(Category).filter(Category.user_id == user.id, Category.parent_id == category.id).delete(
         synchronize_session=False
@@ -121,6 +127,8 @@ def delete_category(category_id: int, db: Session = Depends(get_db), user: User 
 def _check_rule_targets(db: Session, user: User, fields: dict) -> None:
     if fields.get("category_id") is not None:
         require_category(db, user, fields["category_id"])
+    if fields.get("payee_id") is not None:
+        get_owned_or_404(db, Payee, fields["payee_id"], user, "Payee")
     if fields.get("account_id") is not None:
         require_cash_account(db, user, fields["account_id"])
 
@@ -154,6 +162,8 @@ def update_rule(rule_id: int, payload: RuleUpdate, db: Session = Depends(get_db)
     compile_pattern(rule.label_operator, rule.label_value)
     if rule.amount_min is not None and rule.amount_max is not None and rule.amount_min > rule.amount_max:
         raise HTTPException(status_code=422, detail="The minimum amount is above the maximum.")
+    if rule.category_id is None and rule.payee_id is None:
+        raise HTTPException(status_code=422, detail="A rule must set a category, a payee, or both.")
     db.commit()
     db.refresh(rule)
     return rule
@@ -179,9 +189,16 @@ def reorder_rules(payload: RuleOrder, db: Session = Depends(get_db), user: User 
 
 @router.post("/rules/test", response_model=RuleTestResult)
 def test_rules(payload: RuleTest, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    """Which rule (and so which category) a bank label would get, without saving anything."""
-    rule = first_match(matchers(db, user.id), payload.label, payload.amount, payload.account_id)
-    return RuleTestResult(rule_id=rule.id if rule else None, category_id=rule.category_id if rule else None)
+    """Which rule (and so which category), and which payee, a bank label would get, without
+    saving anything."""
+    active = matchers(db, user.id)
+    rule = first_match(active, payload.label, payload.amount, payload.account_id)
+    payee_rule = first_match(active, payload.label, payload.amount, payload.account_id, "payee_id")
+    return RuleTestResult(
+        rule_id=rule.id if rule else None,
+        category_id=rule.category_id if rule else None,
+        payee_id=payee_rule.payee_id if payee_rule else None,
+    )
 
 
 @router.post("/rules/apply", response_model=ApplyResult)

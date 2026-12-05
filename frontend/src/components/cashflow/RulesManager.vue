@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { useToast } from '@nuxt/ui/composables'
 import type { Account, Rule, RuleTestResult } from '../../api/types'
 import { useCategoriesStore } from '../../stores/categories'
+import { usePayeesStore } from '../../stores/payees'
 import { useCashflowStore } from '../../stores/cashflow'
 import { useDeleteAction } from '../../composables/useDeleteAction'
 import { categoryPath } from '../../lib/categories'
@@ -17,6 +18,7 @@ const props = defineProps<{ accounts: Account[] }>()
 const { t, te } = useI18n()
 const toast = useToast()
 const categoriesStore = useCategoriesStore()
+const payeesStore = usePayeesStore()
 const cashflowStore = useCashflowStore()
 const remove = useDeleteAction('rule')
 
@@ -26,6 +28,14 @@ const accountsById = computed(() => new Map(props.accounts.map((account) => [acc
 function categoryLabel(id: number | null) {
   const category = id !== null ? categoriesStore.byId.get(id) : undefined
   return category ? categoryPath(category, categoriesStore.byId, t, te) : '—'
+}
+
+/** What a matching rule sets: "Food › Groceries", "payee Carrefour", or both. */
+function outcome(rule: Rule): string {
+  const parts = []
+  if (rule.category_id !== null) parts.push(categoryLabel(rule.category_id))
+  if (rule.payee_id !== null) parts.push(t('rules.setsPayee', { payee: payeesStore.byId.get(rule.payee_id)?.name ?? '—' }))
+  return parts.join(' · ')
 }
 
 function describe(rule: Rule) {
@@ -111,7 +121,7 @@ const testedRule = computed(() => categoriesStore.rules.find((rule) => rule.id =
         <span class="flex min-w-0 flex-1 flex-col gap-0.5">
           <span class="truncate text-[15px]">
             {{ describe(rule) }} <UIcon name="i-lucide-arrow-right" class="align-middle text-muted" />
-            <b>{{ categoryLabel(rule.category_id) }}</b>
+            <b>{{ outcome(rule) }}</b>
           </span>
           <span v-if="conditions(rule).length" class="truncate text-xs text-muted">{{ conditions(rule).join(' · ') }}</span>
         </span>
@@ -136,7 +146,10 @@ const testedRule = computed(() => categoriesStore.rules.find((rule) => rule.id =
       <UButton type="submit" variant="outline" color="neutral">{{ t('rules.test') }}</UButton>
       <p v-if="testResult" class="w-full text-sm">
         <template v-if="testedRule">{{ t('rules.testMatch', { rule: describe(testedRule), category: categoryLabel(testResult.category_id) }) }}</template>
-        <template v-else>{{ t('rules.testNoMatch') }}</template>
+        <template v-else-if="testResult.payee_id === null">{{ t('rules.testNoMatch') }}</template>
+        <template v-if="testResult.payee_id !== null">
+          {{ (testedRule ? ' · ' : '') + t('rules.setsPayee', { payee: payeesStore.byId.get(testResult.payee_id)?.name ?? '—' }) }}
+        </template>
       </p>
     </form>
   </section>

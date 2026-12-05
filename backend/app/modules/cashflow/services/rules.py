@@ -72,17 +72,25 @@ def matchers(db: Session, user_id: int) -> list[Matcher]:
     return [Matcher.of(rule) for rule in rules]
 
 
-def first_match(matchers_: list[Matcher], label: str, amount: Decimal | None, account_id: int | None) -> Rule | None:
-    return next((m.rule for m in matchers_ if m.matches(label, amount, account_id)), None)
+def first_match(
+    matchers_: list[Matcher],
+    label: str,
+    amount: Decimal | None,
+    account_id: int | None,
+    sets: str = "category_id",
+) -> Rule | None:
+    """The first matching rule that sets `sets` ("category_id" or "payee_id")."""
+    return next(
+        (m.rule for m in matchers_ if getattr(m.rule, sets) is not None and m.matches(label, amount, account_id)),
+        None,
+    )
 
 
 def apply_rules(db: Session, user_id: int, transaction_ids: list[int] | None = None) -> int:
-    """Apply the user's rules to their transactions (or only `transaction_ids`), skipping those
-    categorized by hand. Returns how many transactions changed category."""
-    query = db.query(Transaction).filter(
-        Transaction.user_id == user_id,
-        (Transaction.category_source.is_(None)) | (Transaction.category_source == CategorySource.RULE),
-    )
+    """Apply the user's rules to their transactions (or only `transaction_ids`). Categories set
+    by hand are skipped; a rule's payee replaces the one guessed from the label. Returns how many
+    transactions changed category."""
+    query = db.query(Transaction).filter(Transaction.user_id == user_id)
     if transaction_ids is not None:
         if not transaction_ids:
             return 0
@@ -90,6 +98,11 @@ def apply_rules(db: Session, user_id: int, transaction_ids: list[int] | None = N
     active = matchers(db, user_id)
     changed = 0
     for transaction in query:
+        payee_rule = first_match(active, transaction.label_clean, transaction.amount, transaction.account_id, "payee_id")
+        if payee_rule is not None:
+            transaction.payee_id = payee_rule.payee_id
+        if transaction.category_source == CategorySource.MANUAL:
+            continue
         rule = first_match(active, transaction.label_clean, transaction.amount, transaction.account_id)
         category_id = rule.category_id if rule else None
         source = CategorySource.RULE if rule else None
@@ -99,4 +112,5 @@ def apply_rules(db: Session, user_id: int, transaction_ids: list[int] | None = N
         changed += 1
         db.flush()
         publish(db, TRANSACTION_CATEGORIZED, user_id=user_id, transaction_id=transaction.id)
+    db.flush()
     return changed

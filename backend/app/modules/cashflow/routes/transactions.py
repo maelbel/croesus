@@ -7,10 +7,10 @@ from sqlalchemy.orm import Session
 from app.api.crud_router import make_crud_router
 from app.core.current_user import get_current_user
 from app.core.database import get_db
-from app.core.ownership import scoped
+from app.core.ownership import get_owned_or_404, scoped
 from app.core.users import User
-from app.modules.cashflow.models import CategorySource, Transaction
-from app.modules.cashflow.schemas.category import BulkCategorize
+from app.modules.cashflow.models import CategorySource, Payee, Transaction
+from app.modules.cashflow.schemas.category import BulkCategorize, TransferPair
 from app.modules.cashflow.schemas.transaction import (
     TransactionCreate,
     TransactionRead,
@@ -20,6 +20,15 @@ from app.modules.cashflow.services.categories import require_category
 from app.modules.cashflow.services.ledger import (
     require_cash_account,
     sync_ledger_valuations,
+)
+from app.modules.cashflow.services.payees import assign_payees
+from app.modules.cashflow.services.transfers import (
+    annotate,
+    pair_by_hand,
+    pair_transfers,
+    paired_ids,
+    transfer_ids_select,
+    unpair,
 )
 from app.platform.events import TRANSACTION_CATEGORIZED, publish
 
@@ -35,12 +44,26 @@ def _validate(db: Session, fields: dict, user: User) -> None:
             fields["category_source"] = CategorySource.MANUAL
         else:
             fields["category_source"] = None
+    if fields.get("payee_id") is not None:
+        get_owned_or_404(db, Payee, fields["payee_id"], user, "Payee")
 
 
 def _after_write(db: Session, item: Transaction, action: str) -> None:
     sync_ledger_valuations(db, item.account_id)
-    if action != "delete" and item.category_source == CategorySource.MANUAL:
+    if action == "delete":
+        return
+    if item.category_source == CategorySource.MANUAL:
         publish(db, TRANSACTION_CATEGORIZED, user_id=item.user_id, transaction_id=item.id)
+    if action == "create":
+        assign_payees(db, item.user_id, [item.id])
+    # An edited amount can break a transfer; a new or edited transaction can complete one.
+    other_id = paired_ids(db, item.user_id, [item.id]).get(item.id)
+    if other_id is not None and db.get(Transaction, other_id).amount != -item.amount:
+        unpair(db, item.user_id, item.id)
+        other_id = None
+    if other_id is None:
+        pair_transfers(db, item.user_id, [item.id])
+    annotate(db, item.user_id, [item])
 
 
 router = make_crud_router(
@@ -74,6 +97,7 @@ def list_transactions(
     search: str | None = Query(None, max_length=200),
     category_id: int | None = Query(None, description="Only this category (not its subcategories)"),
     uncategorized: bool = Query(False, description="Only transactions without a category: the inbox"),
+    payee_id: int | None = Query(None),
     limit: int = Query(200, ge=1, le=1000),
     offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
@@ -89,8 +113,11 @@ def list_transactions(
         query = query.filter(Transaction.date <= date_to)
     if category_id is not None:
         query = query.filter(Transaction.category_id == category_id)
+    if payee_id is not None:
+        query = query.filter(Transaction.payee_id == payee_id)
     if uncategorized:
-        query = query.filter(Transaction.category_id.is_(None))
+        # The inbox: a transfer between your own accounts needs no category.
+        query = query.filter(Transaction.category_id.is_(None), Transaction.id.notin_(transfer_ids_select(user.id)))
     if search and search.strip():
         pattern = f"%{_escape_like(search.strip())}%"
         query = query.filter(
@@ -100,7 +127,8 @@ def list_transactions(
                 Transaction.note.ilike(pattern, escape=_LIKE_ESCAPE),
             )
         )
-    return query.order_by(Transaction.date.desc(), Transaction.id.desc()).offset(offset).limit(limit).all()
+    rows = query.order_by(Transaction.date.desc(), Transaction.id.desc()).offset(offset).limit(limit).all()
+    return annotate(db, user.id, rows)
 
 
 @router.post("/categorize", response_model=list[TransactionRead])
@@ -121,4 +149,25 @@ def categorize_transactions(
     for transaction in transactions:
         publish(db, TRANSACTION_CATEGORIZED, user_id=user.id, transaction_id=transaction.id)
     db.commit()
-    return sorted(transactions, key=lambda t: (t.date, t.id), reverse=True)
+    return annotate(db, user.id, sorted(transactions, key=lambda t: (t.date, t.id), reverse=True))
+
+
+@router.post("/{transaction_id}/transfer", response_model=list[TransactionRead])
+def pair_transfer(
+    transaction_id: int, payload: TransferPair, db: Session = Depends(get_db), user: User = Depends(get_current_user)
+):
+    """Mark two transactions as one transfer between your accounts (same amount, one out and one
+    in). Returns both."""
+    first = get_owned_or_404(db, Transaction, transaction_id, user, "Transaction")
+    second = get_owned_or_404(db, Transaction, payload.with_transaction_id, user, "Transaction")
+    pair_by_hand(db, user.id, first, second)
+    db.commit()
+    return annotate(db, user.id, [first, second])
+
+
+@router.delete("/{transaction_id}/transfer", status_code=204)
+def unpair_transfer(transaction_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Undo a transfer: both transactions count as income and spending again."""
+    get_owned_or_404(db, Transaction, transaction_id, user, "Transaction")
+    unpair(db, user.id, transaction_id)
+    db.commit()

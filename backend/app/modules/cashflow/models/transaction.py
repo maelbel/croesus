@@ -51,6 +51,9 @@ class Transaction(Owned, Base):
     category_id: Mapped[int | None] = mapped_column(
         ForeignKey("categories.id", ondelete="SET NULL"), default=None, index=True
     )
+    payee_id: Mapped[int | None] = mapped_column(
+        ForeignKey("payees.id", ondelete="SET NULL"), default=None, index=True
+    )
     # Who set the category: a rule may change its own choice, never a manual one.
     category_source: Mapped[CategorySource | None] = mapped_column(Enum(CategorySource), default=None)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)

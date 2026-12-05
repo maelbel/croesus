@@ -33,6 +33,13 @@ const router = createRouter({
       meta: { kicker: 'router.cashflow.kicker', title: 'router.cashflow.title' },
     },
     {
+      path: '/cashflow/payees/:id',
+      name: 'payee',
+      component: () => import('../pages/PayeePage.vue'),
+      props: true,
+      // Titled with the payee's own name (see usePageTitle in PayeePage.vue).
+    },
+    {
       path: '/liabilities',
       name: 'liabilities',
       component: () => import('../pages/LiabilitiesPage.vue'),

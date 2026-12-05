@@ -22,6 +22,7 @@ from app.core.users import User
 from app.modules.budget.models.envelope import Envelope
 from app.modules.cashflow.models import Transaction
 from app.modules.cashflow.services.categories import require_category, with_children
+from app.modules.cashflow.services.transfers import transfer_ids_select
 from app.platform.links import Link, LinkOrigin, add_link
 
 FILLS_FROM = "fills_from"
@@ -71,7 +72,7 @@ def set_linked_categories(db: Session, user: User, envelope: Envelope, category_
 
 def spent_this_month(db: Session, user_id: int, category_ids: list[int], today: date | None = None) -> Decimal:
     """Net spending (money out minus refunds) this month in these categories and their
-    subcategories."""
+    subcategories, transfers between your own accounts excluded."""
     start, end = month_bounds(today)
     total = (
         db.query(func.coalesce(func.sum(Transaction.amount), 0))
@@ -80,6 +81,8 @@ def spent_this_month(db: Session, user_id: int, category_ids: list[int], today: 
             Transaction.category_id.in_(with_children(db, user_id, set(category_ids))),
             Transaction.date >= start,
             Transaction.date < end,
+            # Money moved between your own accounts is never spending.
+            Transaction.id.notin_(transfer_ids_select(user_id)),
         )
         .scalar()
     )
