@@ -8,6 +8,7 @@ from app.core.current_user import get_current_user
 from app.core.database import get_db
 from app.core.ownership import Owned, get_owned_or_404, scoped
 from app.core.users import User
+from app.platform.links import remove_links_of
 
 
 def make_crud_router(
@@ -20,6 +21,7 @@ def make_crud_router(
     read_schema: type,
     entity_name: str,
     order_by: Column,
+    link_type: str | None = None,
     filter_column: Column | None = None,
     filter_param_name: str = "account_id",
     validate_write: Callable[[Session, dict, User], None] | None = None,
@@ -36,8 +38,12 @@ def make_crud_router(
     `after_write(db, item, action)`, action being "create"/"update"/"delete", runs after the
     mutation is flushed (so it sees the change) but before the commit that persists it — so any
     writes it makes land in the same transaction. For "delete", `item` is still fully readable at
-    that point (flush, unlike commit, doesn't expire ORM objects)."""
+    that point (flush, unlike commit, doesn't expire ORM objects).
+
+    `link_type` names this model's rows in the links table (default: entity_name lowercased);
+    deleting a row removes its links."""
     router = APIRouter(prefix=prefix, tags=[tag])
+    link_type = link_type or entity_name.lower()
 
     @router.get("", response_model=list[read_schema])
     def list_items(
@@ -107,6 +113,7 @@ def make_crud_router(
         user: User = Depends(get_current_user),
     ):
         item = get_owned_or_404(db, model, item_id, user, entity_name)
+        remove_links_of(db, user.id, (link_type, item.id))
         db.delete(item)
         db.flush()
         if after_write is not None:

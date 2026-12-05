@@ -27,6 +27,7 @@ from app.modules.wealth.models.price_cache import PriceCache
 from app.modules.wealth.services.holdings_valuation import (
     sync_all_account_valuations_from_holdings,
 )
+from app.platform.events import PRICES_REFRESHED, publish
 
 logger = logging.getLogger(__name__)
 
@@ -204,5 +205,6 @@ def refresh_all_asset_prices(
         result.updated.append(asset.symbol)
 
     sync_all_account_valuations_from_holdings(db, user_id)
+    publish(db, PRICES_REFRESHED, user_id=user_id)
     db.commit()
     return result

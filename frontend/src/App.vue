@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { isTauri, invoke } from '@tauri-apps/api/core'
 import { waitForBackend } from './api/client'
@@ -19,6 +19,9 @@ import { useUpdateCheckStore } from './stores/updateCheck'
 import { usePageActionStore } from './stores/pageActions'
 import { usePageTitleStore } from './stores/pageTitle'
 import { useLocaleStore } from './stores/locale'
+import { useAppsStore } from './stores/apps'
+import { buildNavLinks } from './lib/apps'
+import { useAppLabel } from './composables/useAppLabel'
 import { useOidcCallback } from './composables/useOidcCallback'
 import { formatCurrency } from './lib/format'
 import { en as uiEn, fr as uiFr } from '@nuxt/ui/locale'
@@ -27,6 +30,7 @@ import OnboardingScreen from './components/OnboardingScreen.vue'
 import AppTopBar from './components/AppTopBar.vue'
 
 const route = useRoute()
+const router = useRouter()
 const { t } = useI18n()
 const accountsStore = useAccountsStore()
 const liabilitiesStore = useLiabilitiesStore()
@@ -43,6 +47,7 @@ const updateCheckStore = useUpdateCheckStore()
 const pageActionStore = usePageActionStore()
 const pageTitleStore = usePageTitleStore()
 const localeStore = useLocaleStore()
+const appsStore = useAppsStore()
 const oidcCallback = useOidcCallback()
 
 const uAppLocale = computed(() => (localeStore.locale === 'fr' ? uiFr : uiEn))
@@ -70,6 +75,7 @@ const loadedForToken = ref<string | null | undefined>(undefined)
 function loadData() {
   if (loadedForToken.value === authStore.token) return
   loadedForToken.value = authStore.token
+  appsStore.fetchAll()
   accountsStore.fetchAll()
   liabilitiesStore.fetchAll()
   envelopesStore.fetchAll()
@@ -132,28 +138,29 @@ watch(
 
 const showLogin = computed(() => backendReady.value && authStore.authEnabled && !authStore.token)
 
+// The apps come from the server (GET /apps), in its order, minus the ones the user hid; Settings
+// is always last. Labels are translated on the frontend, and counts come from the stores already
+// loaded.
+const appLabel = useAppLabel()
+const appCounts = computed<Record<string, number>>(() => ({
+  accounts: accountsStore.accounts.length,
+  liabilities: liabilitiesStore.liabilities.length,
+  envelopes: envelopesStore.envelopes.length,
+}))
+
 const links = computed(() => [
-  { label: t('router.dashboard.title'), to: '/', icon: 'i-lucide-layout-dashboard', count: null },
-  {
-    label: t('router.accounts.title'),
-    to: '/accounts',
-    icon: 'i-lucide-wallet',
-    count: accountsStore.accounts.length,
-  },
-  {
-    label: t('router.liabilities.title'),
-    to: '/liabilities',
-    icon: 'i-lucide-landmark',
-    count: liabilitiesStore.liabilities.length,
-  },
-  {
-    label: t('router.envelopes.title'),
-    to: '/envelopes',
-    icon: 'i-lucide-mail',
-    count: envelopesStore.envelopes.length,
-  },
+  ...buildNavLinks(appsStore.apps, appLabel, (app) => appCounts.value[app.id] ?? null),
   { label: t('router.settings.title'), to: '/settings', icon: 'i-lucide-settings', count: null },
 ])
+
+// The router guard can't redirect away from a hidden app's page before the apps have loaded
+// (a direct URL on first load) — do it once they have.
+watch(
+  () => appsStore.loaded && appsStore.isPathHidden(route.path),
+  (hidden) => {
+    if (hidden) router.replace({ name: 'dashboard' })
+  },
+)
 
 const netWorth = computed(() =>
   netWorthStore.current ? formatCurrency(netWorthStore.current.net_worth) : '—',

@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 from app.modules.wealth.models.account import Account
 from app.modules.wealth.models.asset import Asset
 from app.modules.wealth.models.valuation import Valuation
+from app.platform.events import VALUATION_RECORDED, publish
 
 AUTO_VALUATION_NOTE = "Auto-calculated from holdings"
 
@@ -64,13 +65,14 @@ def sync_account_valuation_from_holdings(db: Session, account_id: int) -> None:
         return
     total, fully_priced = holdings
 
+    owner_id = db.get(Account, account_id).user_id
     if existing is not None:
         existing.value = total
         existing.fully_priced = fully_priced
     else:
         db.add(
             Valuation(
-                user_id=db.get(Account, account_id).user_id,
+                user_id=owner_id,
                 account_id=account_id,
                 date=today,
                 value=total,
@@ -78,6 +80,8 @@ def sync_account_valuation_from_holdings(db: Session, account_id: int) -> None:
                 fully_priced=fully_priced,
             )
         )
+    db.flush()
+    publish(db, VALUATION_RECORDED, user_id=owner_id, account_id=account_id)
 
 
 def sync_all_account_valuations_from_holdings(db: Session, user_id: int | None = None) -> None:

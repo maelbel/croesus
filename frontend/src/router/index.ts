@@ -1,6 +1,7 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import { usePageActionStore } from '../stores/pageActions'
 import { usePageTitleStore } from '../stores/pageTitle'
+import { useAppsStore } from '../stores/apps'
 
 const router = createRouter({
   history: createWebHistory(),
@@ -69,7 +70,10 @@ const router = createRouter({
 // Cleared here, before the outgoing page unmounts and the incoming one's
 // setup runs — not from the outgoing page's unmount (see usePageAction.ts
 // for why that races the next page's own call and can wipe its button).
-router.beforeEach(() => {
+router.beforeEach((to) => {
+  // A hidden app's pages aren't reachable, even by URL — its data is kept for when it's back on.
+  // (Apps load after the first navigation; App.vue redirects then if needed.)
+  if (useAppsStore().isPathHidden(to.path)) return { name: 'dashboard' }
   usePageActionStore().clearPrimaryAction()
   usePageActionStore().clearSecondaryAction()
   usePageTitleStore().clearTitle()

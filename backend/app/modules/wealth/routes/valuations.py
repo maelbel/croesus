@@ -1,3 +1,5 @@
+from sqlalchemy.orm import Session
+
 from app.api.crud_router import make_crud_router
 from app.modules.wealth.models.valuation import Valuation
 from app.modules.wealth.schemas.valuation import (
@@ -6,6 +8,12 @@ from app.modules.wealth.schemas.valuation import (
     ValuationUpdate,
 )
 from app.modules.wealth.services.accounts import require_owned_account
+from app.platform.events import VALUATION_RECORDED, publish
+
+
+def _publish_recorded(db: Session, item: Valuation, action: str) -> None:
+    if action != "delete":
+        publish(db, VALUATION_RECORDED, user_id=item.user_id, account_id=item.account_id)
 
 router = make_crud_router(
     prefix="/valuations",
@@ -18,4 +26,5 @@ router = make_crud_router(
     order_by=Valuation.date,
     filter_column=Valuation.account_id,
     validate_write=require_owned_account,
+    after_write=_publish_recorded,
 )

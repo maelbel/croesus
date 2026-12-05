@@ -391,6 +391,11 @@ export default {
     deleteAllFailedTitle: "{count} élément sur {total} n'a pas pu être supprimé | {count} éléments sur {total} n'ont pas pu être supprimés",
     deleteAllFailedDescription: 'Vérifiez votre connexion et réessayez.',
     aboutTitle: 'À propos',
+    appsTitle: 'Applications',
+    appsDescription:
+      "Masquez les applications dont vous ne vous servez pas. Leurs données sont conservées, et le patrimoine net tient toujours compte de vos dettes.",
+    appAlwaysOn: 'Toujours active',
+    appToggleFailed: "Impossible de modifier {app}. Merci de réessayer.",
     selfHostedInstanceTitle: 'Instance auto-hébergée',
     selfHostedInstanceDescription: 'Le serveur auquel cette application est connectée.',
     versionTitle: 'Version',

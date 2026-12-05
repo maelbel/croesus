@@ -7,6 +7,9 @@ import { useLiabilitiesStore } from '../stores/liabilities'
 import { useEnvelopesStore } from '../stores/envelopes'
 import { useNetWorthStore } from '../stores/networth'
 import { useDashboardLayoutStore } from '../stores/dashboardLayout'
+import { useAppsStore } from '../stores/apps'
+import { isWidgetHidden, mergeHiddenWidgets } from '../lib/apps'
+import type { Widget } from '../api/types'
 import { usePageAction, useSecondaryPageAction } from '../composables/usePageAction'
 import DashboardOnboarding from '../components/DashboardOnboarding.vue'
 import WidgetGrid from '../components/WidgetGrid.vue'
@@ -37,6 +40,17 @@ const liabilitiesStore = useLiabilitiesStore()
 const envelopesStore = useEnvelopesStore()
 const netWorthStore = useNetWorthStore()
 const dashboardLayoutStore = useDashboardLayoutStore()
+const appsStore = useAppsStore()
+
+// Widgets of a hidden app are left out of the grid but kept in the saved layout, so turning the
+// app back on brings them back where they were.
+const visibleWidgets = computed(() =>
+  dashboardLayoutStore.widgets.filter((widget) => !isWidgetHidden(widget, appsStore.hiddenAppIds)),
+)
+
+function saveWidgets(next: Widget[]) {
+  return dashboardLayoutStore.save(mergeHiddenWidgets(next, dashboardLayoutStore.widgets, appsStore.hiddenAppIds))
+}
 
 // Only while the first fetch across all four stores is still in flight —
 // without this, a returning user with real data would flash the onboarding
@@ -69,8 +83,8 @@ const hasHistory = computed(() => netWorthStore.history.length > 0)
       <WidgetGrid
         v-if="hasHistory"
         ref="widgetGrid"
-        :widgets="dashboardLayoutStore.widgets"
-        @update:widgets="dashboardLayoutStore.save"
+        :widgets="visibleWidgets"
+        @update:widgets="saveWidgets"
       />
 
       <UEmpty

@@ -13,7 +13,7 @@ import pytest
 APP_DIR = Path(__file__).resolve().parents[1] / "app"
 MODULES_DIR = APP_DIR / "modules"
 
-SHARED_PACKAGES = ("app.core", "app.api")
+SHARED_PACKAGES = ("app.core", "app.api", "app.platform")
 
 # module name -> other modules it may import from, e.g. {"budget": {"cashflow"}}
 ALLOWED_DEPENDENCIES: dict[str, set[str]] = {}

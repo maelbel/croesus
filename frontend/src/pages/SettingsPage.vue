@@ -13,6 +13,9 @@ import { useLiabilitiesStore } from '../stores/liabilities'
 import { useEnvelopesStore } from '../stores/envelopes'
 import { useAuthStore } from '../stores/auth'
 import { useUpdateCheckStore } from '../stores/updateCheck'
+import { useAppsStore } from '../stores/apps'
+import { useAppLabel } from '../composables/useAppLabel'
+import type { AppInfo } from '../api/types'
 import { resolveBaseUrl } from '../api/client'
 import { useConnectionForm, useApplyConnection } from '../composables/useConnectionForm'
 import { useConfirm } from '../composables/useConfirm'
@@ -31,12 +34,28 @@ const liabilitiesStore = useLiabilitiesStore()
 const envelopesStore = useEnvelopesStore()
 const authStore = useAuthStore()
 const updateCheckStore = useUpdateCheckStore()
+const appsStore = useAppsStore()
+const appLabel = useAppLabel()
+
+// The app whose toggle is waiting on the server, so it can't be flipped twice meanwhile.
+const pendingApp = ref<string | null>(null)
+
+async function toggleApp(app: AppInfo, enabled: boolean) {
+  pendingApp.value = app.id
+  try {
+    await appsStore.setEnabled(app.id, enabled)
+  } catch {
+    toast.add({ title: t('settings.appToggleFailed', { app: appLabel(app) }), color: 'rust' })
+  } finally {
+    pendingApp.value = null
+  }
+}
 
 // Only the desktop shell can choose between a local sidecar and a remote
 // server — the self-hosted/browser build always just talks to VITE_API_URL.
 const isTauriApp = isTauri()
 
-type Category = 'appearance' | 'connection' | 'account' | 'danger' | 'about'
+type Category = 'appearance' | 'apps' | 'connection' | 'account' | 'danger' | 'about'
 const activeCategory = ref<Category>('appearance')
 
 // `onSelect` sets the active category explicitly rather than relying on
@@ -55,6 +74,7 @@ function select(value: Category) {
 // desktop-only, Account only exists once auth is turned on for this instance.
 const categories = computed<NavigationMenuItem[]>(() => [
   { label: t('settings.appearanceTitle'), icon: 'i-lucide-palette', value: 'appearance' },
+  { label: t('settings.appsTitle'), icon: 'i-lucide-layout-grid', value: 'apps' },
   ...(isTauriApp ? [{ label: t('settings.connectionTitle'), icon: 'i-lucide-server', value: 'connection' }] : []),
   ...(authStore.authEnabled ? [{ label: t('settings.accountTitle'), icon: 'i-lucide-user', value: 'account' }] : []),
   { label: t('settings.dangerZoneTitle'), icon: 'i-lucide-trash-2', value: 'danger' },
@@ -172,6 +192,26 @@ async function deleteAllData() {
             class="w-32 flex-none"
             @update:model-value="currencyStore.setReferenceCurrency($event)"
           />
+        </div>
+      </div>
+
+      <div v-else-if="activeCategory === 'apps'" class="flex flex-col gap-3">
+        <span class="text-[12.5px] text-muted">{{ t('settings.appsDescription') }}</span>
+        <div class="neu-surface flex flex-col divide-y divide-default bg-default">
+          <div v-for="app in appsStore.apps" :key="app.id" class="flex items-center gap-3.5 px-5 py-4">
+            <UIcon :name="app.icon" class="size-5 flex-none text-muted" />
+            <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+              <span class="text-[14.5px] font-semibold">{{ appLabel(app) }}</span>
+              <span v-if="!app.can_hide" class="text-[12.5px] text-muted">{{ t('settings.appAlwaysOn') }}</span>
+            </span>
+            <USwitch
+              :model-value="app.enabled"
+              :disabled="!app.can_hide || pendingApp === app.id"
+              :aria-label="appLabel(app)"
+              class="flex-none"
+              @update:model-value="toggleApp(app, $event)"
+            />
+          </div>
         </div>
       </div>
 
