@@ -40,7 +40,7 @@ const result = spawnSync(
   [
     'compose',
     '-f',
-    'docker-compose.dev.yml',
+    'docker-compose.yml',
     'exec',
     '-T',
     'backend',
