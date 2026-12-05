@@ -1,0 +1,96 @@
+from datetime import datetime
+from decimal import Decimal
+
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from app.modules.cashflow.models import LabelOperator
+
+
+class CategoryCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    parent_id: int | None = None
+
+
+class CategoryUpdate(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=100)
+    parent_id: int | None = None
+    position: int | None = Field(default=None, ge=0)
+
+
+class CategoryRead(BaseModel):
+    """`key` identifies a default category for translation; `name` is set once the user names or
+    renames it and then takes precedence."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    parent_id: int | None
+    key: str | None
+    name: str | None
+    position: int
+
+
+class RuleBase(BaseModel):
+    label_operator: LabelOperator
+    label_value: str = Field(min_length=1, max_length=200)
+    amount_min: Decimal | None = Field(default=None, max_digits=14, decimal_places=2)
+    amount_max: Decimal | None = Field(default=None, max_digits=14, decimal_places=2)
+    account_id: int | None = None
+    category_id: int
+    enabled: bool = True
+
+    @model_validator(mode="after")
+    def _check_amounts(self) -> "RuleBase":
+        if self.amount_min is not None and self.amount_max is not None and self.amount_min > self.amount_max:
+            raise ValueError("The minimum amount is above the maximum.")
+        return self
+
+
+class RuleCreate(RuleBase):
+    pass
+
+
+class RuleUpdate(BaseModel):
+    label_operator: LabelOperator | None = None
+    label_value: str | None = Field(default=None, min_length=1, max_length=200)
+    amount_min: Decimal | None = Field(default=None, max_digits=14, decimal_places=2)
+    amount_max: Decimal | None = Field(default=None, max_digits=14, decimal_places=2)
+    account_id: int | None = None
+    category_id: int | None = None
+    enabled: bool | None = None
+
+
+class RuleRead(RuleBase):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    position: int
+    created_at: datetime
+
+
+class RuleOrder(BaseModel):
+    """Every rule id of the user, in the new order."""
+
+    rule_ids: list[int]
+
+
+class RuleTest(BaseModel):
+    label: str = Field(min_length=1, max_length=500)
+    amount: Decimal | None = None
+    account_id: int | None = None
+
+
+class RuleTestResult(BaseModel):
+    rule_id: int | None
+    category_id: int | None
+
+
+class ApplyResult(BaseModel):
+    changed: int
+
+
+class BulkCategorize(BaseModel):
+    """Set (or clear, with null) the category of several transactions by hand."""
+
+    transaction_ids: list[int] = Field(min_length=1, max_length=1000)
+    category_id: int | None

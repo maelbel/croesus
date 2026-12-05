@@ -1,9 +1,11 @@
+import enum
 from datetime import date, datetime
 from decimal import Decimal
 
 from sqlalchemy import (
     Date,
     DateTime,
+    Enum,
     ForeignKey,
     Index,
     Numeric,
@@ -16,6 +18,11 @@ from sqlalchemy.orm import Mapped, mapped_column, validates
 from app.core.database import Base
 from app.core.ownership import Owned
 from app.modules.cashflow.services.labels import clean_label
+
+
+class CategorySource(str, enum.Enum):
+    MANUAL = "manual"
+    RULE = "rule"
 
 
 class Transaction(Owned, Base):
@@ -41,6 +48,11 @@ class Transaction(Owned, Base):
     note: Mapped[str | None] = mapped_column(Text, default=None)
     import_id: Mapped[int | None] = mapped_column(ForeignKey("imports.id", ondelete="SET NULL"), default=None)
     dedup_key: Mapped[str | None] = mapped_column(String(128), default=None)
+    category_id: Mapped[int | None] = mapped_column(
+        ForeignKey("categories.id", ondelete="SET NULL"), default=None, index=True
+    )
+    # Who set the category: a rule may change its own choice, never a manual one.
+    category_source: Mapped[CategorySource | None] = mapped_column(Enum(CategorySource), default=None)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 
     @validates("label")

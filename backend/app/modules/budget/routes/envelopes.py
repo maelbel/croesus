@@ -1,18 +1,104 @@
-from app.api.crud_router import make_crud_router
+"""Envelopes. Written out rather than built with make_crud_router because every response carries
+the amount derived from linked categories (see services/linked_envelopes.py); the paths, the
+owner scoping and the link cleanup on delete are the same."""
+
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.orm import Session
+
+from app.core.current_user import get_current_user
+from app.core.database import get_db
+from app.core.ownership import get_owned_or_404, scoped
+from app.core.users import User
 from app.modules.budget.models.envelope import Envelope
 from app.modules.budget.schemas.envelope import (
     EnvelopeCreate,
     EnvelopeRead,
     EnvelopeUpdate,
 )
-
-router = make_crud_router(
-    prefix="/envelopes",
-    tag="envelopes",
-    model=Envelope,
-    create_schema=EnvelopeCreate,
-    update_schema=EnvelopeUpdate,
-    read_schema=EnvelopeRead,
-    entity_name="Envelope",
-    order_by=Envelope.name,
+from app.modules.budget.services.linked_envelopes import (
+    EnvelopeView,
+    envelope_views,
+    linked_categories,
+    set_linked_categories,
 )
+from app.platform.links import remove_links_of
+
+router = APIRouter(prefix="/envelopes", tags=["envelopes"])
+
+_NEEDS_TARGET = "An envelope filled by categories needs a monthly target."
+_AMOUNT_IS_DERIVED = "This envelope follows its categories: its amount can't be typed by hand. Unlink them first."
+
+
+def _read(view: EnvelopeView) -> EnvelopeRead:
+    envelope = view.envelope
+    return EnvelopeRead(
+        id=envelope.id,
+        name=envelope.name,
+        target_amount=envelope.target_amount,
+        current_amount=view.current_amount,
+        color=envelope.color,
+        icon=envelope.icon,
+        category_ids=view.category_ids,
+        linked=view.linked,
+        spent_this_month=view.spent_this_month,
+        created_at=envelope.created_at,
+        updated_at=envelope.updated_at,
+    )
+
+
+def _read_one(db: Session, user: User, envelope: Envelope) -> EnvelopeRead:
+    return _read(envelope_views(db, user.id, [envelope])[0])
+
+
+@router.get("", response_model=list[EnvelopeRead])
+def list_envelopes(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    envelopes = scoped(db, Envelope, user).order_by(Envelope.name).all()
+    return [_read(view) for view in envelope_views(db, user.id, envelopes)]
+
+
+@router.post("", response_model=EnvelopeRead, status_code=201)
+def create_envelope(payload: EnvelopeCreate, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    fields = payload.model_dump(exclude={"category_ids"})
+    if payload.category_ids:
+        if payload.target_amount is None:
+            raise HTTPException(status_code=422, detail=_NEEDS_TARGET)
+        if "current_amount" in payload.model_fields_set:
+            raise HTTPException(status_code=422, detail=_AMOUNT_IS_DERIVED)
+    envelope = Envelope(**fields, user_id=user.id)
+    db.add(envelope)
+    db.flush()
+    if payload.category_ids:
+        set_linked_categories(db, user, envelope, payload.category_ids)
+    db.commit()
+    db.refresh(envelope)
+    return _read_one(db, user, envelope)
+
+
+@router.patch("/{envelope_id}", response_model=EnvelopeRead)
+def update_envelope(
+    envelope_id: int, payload: EnvelopeUpdate, db: Session = Depends(get_db), user: User = Depends(get_current_user)
+):
+    envelope = get_owned_or_404(db, Envelope, envelope_id, user, "Envelope")
+    fields = payload.model_dump(exclude_unset=True)
+    category_ids = fields.pop("category_ids", None)
+    linked_after = category_ids if category_ids is not None else linked_categories(db, user.id, [envelope.id]).get(envelope.id, [])
+    if linked_after:
+        if fields.get("current_amount") is not None:
+            raise HTTPException(status_code=422, detail=_AMOUNT_IS_DERIVED)
+        if fields.get("target_amount", envelope.target_amount) is None:
+            raise HTTPException(status_code=422, detail=_NEEDS_TARGET)
+    for field, value in fields.items():
+        setattr(envelope, field, value)
+    if category_ids is not None:
+        set_linked_categories(db, user, envelope, category_ids)
+    db.commit()
+    db.refresh(envelope)
+    return _read_one(db, user, envelope)
+
+
+@router.delete("/{envelope_id}", status_code=204)
+def delete_envelope(envelope_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    envelope = get_owned_or_404(db, Envelope, envelope_id, user, "Envelope")
+    remove_links_of(db, user.id, ("envelope", envelope.id))
+    db.delete(envelope)
+    db.commit()

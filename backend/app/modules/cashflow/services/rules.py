@@ -1,0 +1,102 @@
+"""Rules set a category on transactions whose label (and optionally amount and account) match.
+
+Rules are tried in order and the first match wins. A category chosen by hand is never touched; a
+category a rule set is re-evaluated whenever rules are applied again, so editing or deleting a
+rule can change or clear it.
+"""
+
+import re
+from dataclasses import dataclass
+from decimal import Decimal
+
+from fastapi import HTTPException
+from sqlalchemy.orm import Session
+
+from app.modules.cashflow.models import CategorySource, LabelOperator, Rule, Transaction
+from app.modules.cashflow.services.labels import normalize_label
+from app.platform.events import TRANSACTION_CATEGORIZED, publish
+
+MAX_PATTERN_LENGTH = 200
+
+
+def compile_pattern(operator: LabelOperator, value: str) -> re.Pattern | None:
+    """The compiled regex for a regex rule; raises a 422 for an invalid one."""
+    if operator != LabelOperator.REGEX:
+        return None
+    try:
+        return re.compile(value, re.IGNORECASE)
+    except re.error as exc:
+        raise HTTPException(status_code=422, detail=f"Invalid regular expression: {exc}") from None
+
+
+@dataclass(frozen=True)
+class Matcher:
+    rule: Rule
+    pattern: re.Pattern | None
+    needle: str
+
+    @classmethod
+    def of(cls, rule: Rule) -> "Matcher":
+        try:
+            pattern = compile_pattern(rule.label_operator, rule.label_value)
+        except HTTPException:
+            pattern = re.compile(r"(?!x)x")  # an invalid stored regex never matches
+        return cls(rule=rule, pattern=pattern, needle=normalize_label(rule.label_value))
+
+    def matches(self, label: str, amount: Decimal | None, account_id: int | None) -> bool:
+        rule = self.rule
+        if rule.account_id is not None and account_id != rule.account_id:
+            return False
+        if amount is not None:
+            if rule.amount_min is not None and amount < rule.amount_min:
+                return False
+            if rule.amount_max is not None and amount > rule.amount_max:
+                return False
+        elif rule.amount_min is not None or rule.amount_max is not None:
+            return False
+        if self.pattern is not None:
+            return self.pattern.search(label) is not None
+        text = normalize_label(label)
+        if rule.label_operator == LabelOperator.STARTS_WITH:
+            return text.startswith(self.needle)
+        return self.needle in text
+
+
+def matchers(db: Session, user_id: int) -> list[Matcher]:
+    rules = (
+        db.query(Rule)
+        .filter(Rule.user_id == user_id, Rule.enabled.is_(True))
+        .order_by(Rule.position, Rule.id)
+        .all()
+    )
+    return [Matcher.of(rule) for rule in rules]
+
+
+def first_match(matchers_: list[Matcher], label: str, amount: Decimal | None, account_id: int | None) -> Rule | None:
+    return next((m.rule for m in matchers_ if m.matches(label, amount, account_id)), None)
+
+
+def apply_rules(db: Session, user_id: int, transaction_ids: list[int] | None = None) -> int:
+    """Apply the user's rules to their transactions (or only `transaction_ids`), skipping those
+    categorized by hand. Returns how many transactions changed category."""
+    query = db.query(Transaction).filter(
+        Transaction.user_id == user_id,
+        (Transaction.category_source.is_(None)) | (Transaction.category_source == CategorySource.RULE),
+    )
+    if transaction_ids is not None:
+        if not transaction_ids:
+            return 0
+        query = query.filter(Transaction.id.in_(transaction_ids))
+    active = matchers(db, user_id)
+    changed = 0
+    for transaction in query:
+        rule = first_match(active, transaction.label_clean, transaction.amount, transaction.account_id)
+        category_id = rule.category_id if rule else None
+        source = CategorySource.RULE if rule else None
+        if (transaction.category_id, transaction.category_source) == (category_id, source):
+            continue
+        transaction.category_id, transaction.category_source = category_id, source
+        changed += 1
+        db.flush()
+        publish(db, TRANSACTION_CATEGORIZED, user_id=user_id, transaction_id=transaction.id)
+    return changed
