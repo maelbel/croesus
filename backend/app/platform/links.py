@@ -96,3 +96,16 @@ def links_of(db: Session, user_id: int, row: RowRef) -> list[Link]:
 
 def remove_links_of(db: Session, user_id: int, row: RowRef) -> None:
     db.query(Link).filter(*_touching(user_id, row)).delete(synchronize_session=False)
+
+
+def remove_links_of_many(db: Session, user_id: int, row_type: str, row_ids: list[int]) -> None:
+    """remove_links_of for many rows of one type, e.g. every transaction of an undone import."""
+    if not row_ids:
+        return
+    db.query(Link).filter(
+        Link.user_id == user_id,
+        or_(
+            (Link.source_type == row_type) & Link.source_id.in_(row_ids),
+            (Link.target_type == row_type) & Link.target_id.in_(row_ids),
+        ),
+    ).delete(synchronize_session=False)

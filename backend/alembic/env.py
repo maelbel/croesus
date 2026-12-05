@@ -6,6 +6,7 @@ from sqlalchemy import engine_from_config, pool
 # which autogenerate compares against. A new module must be added here.
 import app.core.users
 import app.modules.budget.models
+import app.modules.cashflow.models
 import app.modules.dashboard.models
 import app.modules.wealth.models
 import app.platform.apps

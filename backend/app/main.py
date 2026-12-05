@@ -27,6 +27,11 @@ from app.core.users import (
 from app.modules.auth.routes import auth
 from app.modules.budget.manifest import MANIFESTS as BUDGET_APPS
 from app.modules.budget.routes import envelopes
+from app.modules.cashflow.handlers import (
+    register_handlers as register_cashflow_handlers,
+)
+from app.modules.cashflow.routes import imports as cashflow_imports
+from app.modules.cashflow.routes import transactions as cashflow_transactions
 from app.modules.dashboard.manifest import MANIFESTS as DASHBOARD_APPS
 from app.modules.dashboard.routes import dashboard_layout
 from app.modules.system.routes import version
@@ -199,8 +204,11 @@ app.include_router(dashboard_layout.router)
 app.include_router(fx.router)
 app.include_router(version.router)
 app.include_router(apps.router)
+app.include_router(cashflow_transactions.router)
+app.include_router(cashflow_imports.router)
 
 register_apps(*DASHBOARD_APPS, *WEALTH_APPS, *BUDGET_APPS)
+register_cashflow_handlers()
 
 
 @app.get("/health")

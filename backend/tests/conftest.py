@@ -21,14 +21,20 @@ from sqlalchemy.pool import StaticPool
 # before create_all, mirroring alembic/env.py.
 import app.core.users
 import app.modules.budget.models
+import app.modules.cashflow.models
 import app.modules.dashboard.models
 import app.modules.wealth.models
 import app.platform.apps
 import app.platform.links  # noqa: F401
 from app.core.current_user import get_current_user
 from app.core.database import Base, get_db
+from app.core.rate_limit import limiter
 from app.core.users import User
 from app.main import app as fastapi_app
+
+# Rate limits are per-process and tests make many requests in a few seconds; test_imports turns
+# the limiter back on to check the import limit itself.
+limiter.enabled = False
 
 
 @pytest.fixture

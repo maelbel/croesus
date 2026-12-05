@@ -11,9 +11,9 @@ from app.modules.wealth.services.accounts import require_owned_account
 from app.platform.events import VALUATION_RECORDED, publish
 
 
-def _publish_recorded(db: Session, item: Valuation, action: str) -> None:
-    if action != "delete":
-        publish(db, VALUATION_RECORDED, user_id=item.user_id, account_id=item.account_id)
+def _publish_recorded(db: Session, item: Valuation, _action: str) -> None:
+    # Deletes too: removing a manual value can move what other apps derive from it.
+    publish(db, VALUATION_RECORDED, user_id=item.user_id, account_id=item.account_id)
 
 router = make_crud_router(
     prefix="/valuations",

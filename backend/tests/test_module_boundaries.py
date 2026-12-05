@@ -16,7 +16,10 @@ MODULES_DIR = APP_DIR / "modules"
 SHARED_PACKAGES = ("app.core", "app.api", "app.platform")
 
 # module name -> other modules it may import from, e.g. {"budget": {"cashflow"}}
-ALLOWED_DEPENDENCIES: dict[str, set[str]] = {}
+ALLOWED_DEPENDENCIES: dict[str, set[str]] = {
+    # The ledger needs accounts, and derives cash accounts' valuations.
+    "cashflow": {"wealth"},
+}
 
 MODULE_NAMES = sorted(
     path.name for path in MODULES_DIR.iterdir() if (path / "__init__.py").is_file()
@@ -64,7 +67,7 @@ def _boundary_violations(source_dir: Path, allowed: tuple[str, ...]) -> list[str
 
 
 def test_modules_are_discovered():
-    assert {"auth", "budget", "dashboard", "system", "wealth"} <= set(MODULE_NAMES)
+    assert {"auth", "budget", "cashflow", "dashboard", "system", "wealth"} <= set(MODULE_NAMES)
 
 
 @pytest.mark.parametrize("module", MODULE_NAMES)
