@@ -53,6 +53,86 @@ export type ValuationUpdate = Partial<Omit<ValuationCreate, 'account_id'>>
 /** Must match AUTO_VALUATION_NOTE in backend/app/services/holdings_valuation.py. */
 export const AUTO_VALUATION_NOTE = 'Auto-calculated from holdings'
 
+/** Must match LEDGER_VALUATION_NOTE in backend/app/modules/cashflow/services/ledger.py. */
+export const LEDGER_VALUATION_NOTE = 'Derived from transactions'
+
+/** Account types that have a transaction ledger (backend: CASH_ACCOUNT_TYPES). */
+export const CASH_ACCOUNT_TYPES: readonly AccountType[] = ['checking', 'regulated_savings']
+
+export interface Transaction {
+  id: number
+  account_id: number
+  date: string
+  amount: string
+  label: string
+  label_clean: string
+  note: string | null
+  import_id: number | null
+  created_at: string
+}
+
+export interface TransactionCreate {
+  account_id: number
+  date: string
+  amount: string
+  label: string
+  note: string | null
+}
+
+export type TransactionUpdate = Partial<Omit<TransactionCreate, 'account_id'>>
+
+export interface TransactionQuery {
+  account_id?: number
+  date_from?: string
+  date_to?: string
+  search?: string
+}
+
+export type ReconciliationStatus = 'matched' | 'mismatch' | 'no_anchor' | 'no_file_balance'
+
+/** A bank file's closing balance against the ledger on that day. `no_anchor`: the account has no
+ * manual value to start the ledger from, and `file_balance` can be saved as one. */
+export interface Reconciliation {
+  status: ReconciliationStatus
+  file_balance: string | null
+  file_balance_date: string | null
+  ledger_balance: string | null
+  difference: string | null
+  import_id: number | null
+}
+
+export interface ImportPreviewRow {
+  status: 'new' | 'duplicate' | 'rejected'
+  date: string | null
+  amount: string | null
+  label: string | null
+  reason: string | null
+}
+
+export interface ImportPreview {
+  format: string
+  currency: string | null
+  new_count: number
+  duplicate_count: number
+  rejected_count: number
+  rows: ImportPreviewRow[]
+  reconciliation: Reconciliation
+}
+
+export interface BankImport {
+  id: number
+  account_id: number
+  file_name: string
+  format: string
+  new_count: number
+  duplicate_count: number
+  rejected_count: number
+  balance: string | null
+  balance_date: string | null
+  imported_at: string
+  can_undo: boolean
+}
+
 export const ASSET_CLASSES = ['stock', 'etf', 'crypto', 'fund', 'other'] as const
 export type AssetClass = (typeof ASSET_CLASSES)[number]
 

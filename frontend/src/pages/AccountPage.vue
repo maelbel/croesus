@@ -8,6 +8,9 @@ import { useAccountsStore } from '../stores/accounts'
 import { useCurrencyStore } from '../stores/currency'
 import { useValuationsStore } from '../stores/valuations'
 import { useAssetsStore } from '../stores/assets'
+import { useCashflowStore } from '../stores/cashflow'
+import { isCashAccount } from '../lib/cashflow'
+import { errorMessage } from '../lib/errors'
 import { useCrudForm } from '../composables/useCrudForm'
 import { useDeleteAction } from '../composables/useDeleteAction'
 import { usePageTitle } from '../composables/usePageTitle'
@@ -18,9 +21,11 @@ import {
   accountTypeLabel,
   assetClassLabel,
   AUTO_VALUATION_NOTE,
+  LEDGER_VALUATION_NOTE,
   type Account,
   type AccountCreate,
   type Asset,
+  type Transaction,
   type AssetCreate,
   type AssetUpdate,
   type Valuation,
@@ -30,6 +35,10 @@ import {
 import { deltaColorClass, formatCurrency, formatDate, formatPercent, formatSignedCurrency } from '../lib/format'
 import EllipsisMenu from '../components/EllipsisMenu.vue'
 import PageLoadingSkeleton from '../components/PageLoadingSkeleton.vue'
+import TransactionsTable from '../components/cashflow/TransactionsTable.vue'
+import TransactionFormModal from '../components/cashflow/TransactionFormModal.vue'
+import ImportSlideover from '../components/cashflow/ImportSlideover.vue'
+import ReconciliationAlert from '../components/cashflow/ReconciliationAlert.vue'
 
 const props = defineProps<{ id: string }>()
 
@@ -40,6 +49,7 @@ const accountsStore = useAccountsStore()
 const currencyStore = useCurrencyStore()
 const valuationsStore = useValuationsStore()
 const assetsStore = useAssetsStore()
+const cashflowStore = useCashflowStore()
 
 const account = computed<Account | null>(
   () => accountsStore.accounts.find((a) => a.id === Number(props.id)) ?? null,
@@ -162,8 +172,16 @@ const valuationForm = useCrudForm<Valuation, ValuationFormValues, ValuationUpdat
     value: valuation.value,
     note: valuation.note,
   }),
-  create: (payload) => valuationsStore.create({ ...payload, account_id: account.value!.id }),
-  update: (id, payload) => valuationsStore.update(id, payload),
+  create: async (payload) => {
+    const created = await valuationsStore.create({ ...payload, account_id: account.value!.id })
+    await refreshLedgerIfCash()
+    return created
+  },
+  update: async (id, payload) => {
+    const updated = await valuationsStore.update(id, payload)
+    await refreshLedgerIfCash()
+    return updated
+  },
 })
 
 const deleteValuation = useDeleteAction('valuation')
@@ -171,7 +189,57 @@ const deleteValuation = useDeleteAction('valuation')
 async function removeValuation(valuation: Valuation) {
   await deleteValuation(
     t('accountDetail.deleteValuationConfirm', { date: formatDate(valuation.date) }),
-    () => valuationsStore.remove(valuation.id),
+    async () => {
+      await valuationsStore.remove(valuation.id)
+      await refreshLedgerIfCash()
+    },
+  )
+}
+
+// --- Transactions (checking and savings accounts only) ---------------------------------------
+
+const isCash = computed(() => (account.value ? isCashAccount(account.value.type) : false))
+const reconciliation = computed(() => (account.value ? cashflowStore.reconciliations[account.value.id] : undefined))
+const showReconciliation = computed(
+  () => reconciliation.value?.status === 'mismatch' || reconciliation.value?.status === 'no_anchor',
+)
+const accountTransactions = computed(() =>
+  cashflowStore.query.account_id === account.value?.id ? cashflowStore.transactions : [],
+)
+const importOpen = ref(false)
+const transactionForm = ref<InstanceType<typeof TransactionFormModal> | null>(null)
+const deleteTransaction = useDeleteAction('transaction')
+
+/** A manual valuation moves the ledger's starting point: the server recomputes the derived
+ * values, so reload them along with the reconciliation. */
+async function refreshLedgerIfCash() {
+  if (account.value && isCash.value) await cashflowStore.refreshAfterLedgerChange(account.value.id)
+}
+
+watch(
+  () => (isCash.value ? account.value?.id : undefined),
+  (accountId) => {
+    if (accountId === undefined) return
+    cashflowStore.fetchTransactions({ account_id: accountId })
+    cashflowStore.fetchReconciliation(accountId)
+  },
+  { immediate: true },
+)
+
+async function useFileBalance() {
+  const r = reconciliation.value
+  if (!account.value || !r?.file_balance || !r.file_balance_date) return
+  try {
+    await valuationsStore.create({ account_id: account.value.id, date: r.file_balance_date, value: r.file_balance, note: null })
+    await refreshLedgerIfCash()
+  } catch (error) {
+    toast.add({ title: t('entities.valuation.saveError'), description: errorMessage(error), color: 'rust' })
+  }
+}
+
+function removeTransaction(transaction: Transaction) {
+  return deleteTransaction(t('cashflow.deleteConfirm', { label: transaction.label_clean }), () =>
+    cashflowStore.removeTransaction(transaction),
   )
 }
 
@@ -204,7 +272,7 @@ const assetForm = useCrudForm<Asset, AssetFormValues, AssetUpdate>({
   update: (id, payload) => assetsStore.update(id, payload),
 })
 
-const activeTab = ref<'history' | 'holdings'>('history')
+const activeTab = ref<'history' | 'holdings' | 'transactions'>('history')
 
 // A fresh id in the route (navigating from one account's page straight to
 // another's) should reset both forms and land back on the History tab.
@@ -295,6 +363,7 @@ const holdingsColumns = computed<TableColumn<Asset>[]>(() => [
 
 const detailTabs = computed(() => [
   { label: t('accountDetail.tabHistory'), value: 'history', slot: 'history' as const },
+  ...(isCash.value ? [{ label: t('cashflow.tabTransactions'), value: 'transactions', slot: 'transactions' as const }] : []),
   { label: t('accountDetail.tabHoldings'), value: 'holdings', slot: 'holdings' as const },
 ])
 </script>
@@ -410,7 +479,43 @@ const detailTabs = computed(() => [
       </div>
     </section>
 
+    <template v-if="isCash">
+      <TransactionFormModal ref="transactionForm" :accounts="[account]" />
+      <ImportSlideover v-model:open="importOpen" :accounts="[account]" :account-id="account.id" />
+      <ReconciliationAlert
+        v-if="showReconciliation && reconciliation"
+        :reconciliation="reconciliation"
+        :currency="account.currency"
+        @use-file-balance="useFileBalance"
+      />
+    </template>
+
     <UTabs v-model="activeTab" :items="detailTabs" class="w-full">
+      <template #transactions>
+        <div class="flex flex-col gap-3.5 pt-4">
+          <div class="flex flex-wrap justify-end gap-2.5">
+            <UButton variant="outline" color="neutral" size="sm" icon="i-lucide-plus" @click="transactionForm?.openCreate(account.id)">
+              {{ t('cashflow.addTitle') }}
+            </UButton>
+            <UButton size="sm" icon="i-lucide-file-up" @click="importOpen = true">{{ t('cashflow.importAction') }}</UButton>
+          </div>
+          <TransactionsTable
+            v-if="accountTransactions.length"
+            :transactions="accountTransactions"
+            :accounts="[account]"
+            @edit="transactionForm?.openEdit($event)"
+            @remove="removeTransaction"
+          />
+          <UEmpty
+            v-else
+            icon="i-lucide-arrow-left-right"
+            :title="t('cashflow.emptyAccountTitle')"
+            :description="t('cashflow.emptyAccountDescription')"
+            class="neu-inset"
+          />
+        </div>
+      </template>
+
       <template #history>
         <div class="flex flex-col gap-3.5 pt-4">
           <p v-if="hasHoldings" class="text-sm text-muted">
@@ -454,6 +559,9 @@ const detailTabs = computed(() => [
               <span class="text-sm text-muted">
                 <UBadge v-if="row.original.note === AUTO_VALUATION_NOTE" variant="outline" size="sm" icon="i-lucide-refresh-cw">
                   {{ t('accountDetail.autoHoldingsBadge') }}
+                </UBadge>
+                <UBadge v-else-if="row.original.note === LEDGER_VALUATION_NOTE" variant="outline" size="sm" icon="i-lucide-arrow-left-right">
+                  {{ t('accountDetail.ledgerBadge') }}
                 </UBadge>
                 <template v-else>{{ row.original.note }}</template>
               </span>
