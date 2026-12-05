@@ -178,7 +178,9 @@ docker compose up -d --build
 Running behind a reverse proxy (Traefik, Caddy, nginx...) instead? See
 [docs/REVERSE_PROXY.md](./docs/REVERSE_PROXY.md) for `docker-compose.override.yml`
 examples of each. Whatever you set
-`CORS_ORIGINS` to, make sure it still includes `tauri://localhost` (and
+`CORS_ORIGINS` to, make sure it still includes the web frontend's origin
+(`http://localhost:<FRONTEND_PORT>` by default, or your public domain) —
+otherwise the browser can't reach the API — and `tauri://localhost` (and
 `http://tauri.localhost` for Windows builds) if you want desktop remote mode
 to keep working — those are the origins a packaged desktop app is served
 from, and they're easy to drop when overriding the value for a custom

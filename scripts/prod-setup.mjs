@@ -9,6 +9,7 @@ import { copyFileSync, existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
 import * as p from '@clack/prompts'
+import { localWebOrigin, remoteModeOrigins } from './lib/cors.mjs'
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const envPath = path.join(repoRoot, '.env')
@@ -146,15 +147,18 @@ const remoteMode = cancelIfNeeded(
 )
 
 if (remoteMode) {
+  // The web frontend is always served too, so its origin is always allowed:
+  // the public one if you have it, else localhost on FRONTEND_PORT.
+  const frontendPort = getEnv(env, 'FRONTEND_PORT')
+  const localOrigin = localWebOrigin(frontendPort)
   const webOrigin = cancelIfNeeded(
     await p.text({
-      message: "Web frontend origin, if you also serve one (e.g. https://croesus.example.com)",
-      placeholder: 'leave blank to skip',
+      message: 'Web frontend origin (its public URL if you have one, e.g. https://croesus.example.com)',
+      defaultValue: localOrigin,
+      placeholder: localOrigin,
     }),
   )
-  const origins = ['tauri://localhost', 'http://tauri.localhost']
-  if (webOrigin) origins.unshift(webOrigin)
-  const corsValue = JSON.stringify(origins)
+  const corsValue = JSON.stringify(remoteModeOrigins({ webOrigin, frontendPort }))
   env = setEnv(env, 'CORS_ORIGINS', corsValue)
   writeFileSync(envPath, env)
   p.log.info(`Set CORS_ORIGINS=${corsValue}`)
