@@ -7,6 +7,7 @@ from sqlalchemy import DateTime, Enum, ForeignKey, Numeric, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
+from app.core.ownership import Owned
 
 if TYPE_CHECKING:
     from app.modules.wealth.models.account import Account
@@ -20,7 +21,7 @@ class AssetClass(str, enum.Enum):
     OTHER = "other"
 
 
-class Asset(Base):
+class Asset(Owned, Base):
     __tablename__ = "assets"
 
     id: Mapped[int] = mapped_column(primary_key=True)

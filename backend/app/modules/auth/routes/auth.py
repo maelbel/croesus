@@ -6,24 +6,21 @@ import httpx
 import jwt
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import RedirectResponse
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core import oidc
 from app.core.config import get_settings
 from app.core.database import get_db
+from app.core.ownership import adopt_single_owner_data
 from app.core.rate_limit import auth_rate_limit, limiter
 from app.core.security import create_access_token, hash_password, verify_password
-from app.modules.auth.models.user import User
+from app.core.users import User, configured_owner_username, get_or_create_user, get_user
 from app.modules.auth.schemas.auth import AuthStatus, LoginRequest, TokenResponse
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/auth", tags=["auth"])
 
-# Deployments with no ADMIN_USERNAME configured still need a single account
-# row for OIDC-only logins to mint tokens against.
-_SSO_ONLY_USERNAME = "sso"
 _DUMMY_PASSWORD_HASH = hash_password(secrets.token_hex(32))
 
 
@@ -147,16 +144,12 @@ async def oidc_callback(
     if id_claims.get("nonce") != claims["nonce"]:
         return error_redirect("nonce_mismatch")
 
-    username = settings.admin_username or _SSO_ONLY_USERNAME
-    user = db.query(User).filter(User.username == username).first()
-    if user is None:
-        user = User(username=username, password_hash=None)
-        db.add(user)
-        try:
-            db.commit()
-        except IntegrityError:
-            db.rollback()
-            user = db.query(User).filter(User.username == username).first()
+    username = configured_owner_username(settings)
+    if get_user(db, username) is None:
+        # First login of the OIDC owner: create the account and take over the instance's
+        # existing data, as startup does for the other auth modes.
+        adopt_single_owner_data(db, get_or_create_user(db, username))
+    user = get_user(db, username)
 
     access_token = create_access_token(user.username)
     return RedirectResponse(oidc.build_client_redirect(app_redirect_uri, token=access_token))

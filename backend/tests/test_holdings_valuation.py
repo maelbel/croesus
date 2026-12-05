@@ -7,9 +7,12 @@ from app.modules.wealth.models.currency import Currency
 from app.modules.wealth.models.valuation import Valuation
 from app.modules.wealth.services import holdings_valuation
 
+# The db_session fixture creates this user; every row in these tests belongs to it.
+OWNER_ID = 1
+
 
 def _account(db) -> Account:
-    account = Account(name="Brokerage", type=AccountType.BROKERAGE, currency=Currency.EUR)
+    account = Account(user_id=OWNER_ID, name="Brokerage", type=AccountType.BROKERAGE, currency=Currency.EUR)
     db.add(account)
     db.flush()
     return account
@@ -17,6 +20,7 @@ def _account(db) -> Account:
 
 def _asset(db, account, symbol, current_price=None, quantity="1", unit_cost="10") -> Asset:
     asset = Asset(
+        user_id=OWNER_ID,
         account_id=account.id,
         name=symbol or "Unnamed holding",
         symbol=symbol,
@@ -114,7 +118,7 @@ class TestSyncAccountValuationFromHoldings:
         account = _account(db_session)
         _asset(db_session, account, "BADSYM", current_price=None, unit_cost="42.00")
         today = datetime.now(UTC).date()
-        db_session.add(Valuation(account_id=account.id, date=today, value=Decimal("999.00")))
+        db_session.add(Valuation(user_id=OWNER_ID, account_id=account.id, date=today, value=Decimal("999.00")))
         db_session.commit()
 
         holdings_valuation.sync_account_valuation_from_holdings(db_session, account.id)

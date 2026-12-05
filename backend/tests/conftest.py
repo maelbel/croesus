@@ -3,23 +3,30 @@ import tempfile
 from collections.abc import Generator
 from pathlib import Path
 
-# Settings are read once and cached, so the test database must be configured
-# before anything imports the app. A throwaway SQLite file keeps tests away
-# from the developer's croesus.db and needs no running server.
+# Settings are read once and cached, so they must be configured before anything imports the
+# app. A throwaway SQLite file keeps tests away from the developer's croesus.db and needs no
+# running server; auth is forced off whatever the developer's .env says.
 _TEST_DB = Path(tempfile.mkdtemp(prefix="croesus-tests-")) / "test.db"
 os.environ["DATABASE_URL"] = f"sqlite:///{_TEST_DB.as_posix()}"
+for _auth_var in ("ADMIN_USERNAME", "ADMIN_PASSWORD", "OIDC_ISSUER", "OIDC_CLIENT_ID"):
+    os.environ[_auth_var] = ""
 
 import pytest
+from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
+from sqlalchemy.pool import StaticPool
 
 # Importing each module's models package registers its tables on Base.metadata
 # before create_all, mirroring alembic/env.py.
-import app.modules.auth.models
+import app.core.users
 import app.modules.budget.models
 import app.modules.dashboard.models
 import app.modules.wealth.models  # noqa: F401
-from app.core.database import Base
+from app.core.current_user import get_current_user
+from app.core.database import Base, get_db
+from app.core.users import User
+from app.main import app as fastapi_app
 
 
 @pytest.fixture
@@ -30,8 +37,62 @@ def db_session() -> Generator[Session]:
     Base.metadata.create_all(engine)
     session_factory = sessionmaker(autocommit=False, autoflush=False, bind=engine)
     session = session_factory()
+    session.add(User(id=1, username="owner"))
+    session.flush()
     try:
         yield session
     finally:
         session.close()
+        engine.dispose()
+
+
+class ApiClient:
+    """A TestClient on a fresh in-memory database, acting as whichever user `act_as` names."""
+
+    def __init__(self, session_factory: sessionmaker) -> None:
+        self.session_factory = session_factory
+        self.http = TestClient(fastapi_app)
+        self._user: User | None = None
+        fastapi_app.dependency_overrides[get_current_user] = self._current_user
+
+    def _current_user(self) -> User:
+        assert self._user is not None, "call act_as() first"
+        with self.session_factory() as db:
+            return db.get(User, self._user.id)
+
+    def create_user(self, username: str) -> User:
+        with self.session_factory() as db:
+            user = User(username=username)
+            db.add(user)
+            db.commit()
+            db.refresh(user)
+            db.expunge(user)
+            return user
+
+    def act_as(self, user: User) -> TestClient:
+        self._user = user
+        return self.http
+
+
+@pytest.fixture
+def api() -> Generator[ApiClient]:
+    # StaticPool: every session shares the one connection, so the in-memory DB persists.
+    engine = create_engine(
+        "sqlite://", connect_args={"check_same_thread": False}, poolclass=StaticPool
+    )
+    Base.metadata.create_all(engine)
+    session_factory = sessionmaker(autocommit=False, autoflush=False, bind=engine)
+
+    def override_get_db() -> Generator[Session]:
+        db = session_factory()
+        try:
+            yield db
+        finally:
+            db.close()
+
+    fastapi_app.dependency_overrides[get_db] = override_get_db
+    try:
+        yield ApiClient(session_factory)
+    finally:
+        fastapi_app.dependency_overrides.clear()
         engine.dispose()

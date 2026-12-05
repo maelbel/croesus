@@ -14,9 +14,16 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from app.core import oidc
 from app.core.config import DEFAULT_JWT_SECRET, get_settings
 from app.core.database import SessionLocal
+from app.core.ownership import adopt_single_owner_data
 from app.core.rate_limit import limiter
 from app.core.security import decode_access_token, hash_password
-from app.modules.auth.models.user import User
+from app.core.users import (
+    LOCAL_USERNAME,
+    User,
+    configured_owner_username,
+    get_or_create_user,
+    get_user,
+)
 from app.modules.auth.routes import auth
 from app.modules.budget.routes import envelopes
 from app.modules.dashboard.routes import dashboard_layout
@@ -84,6 +91,20 @@ def _seed_admin_user() -> None:
         db.close()
 
 
+def _adopt_existing_data() -> None:
+    """Keep a single-owner instance's data visible after its auth configuration changes (see
+    adopt_single_owner_data). The OIDC-only owner may not exist until its first login; the
+    OIDC callback runs the same adoption when it creates that user."""
+    db = SessionLocal()
+    try:
+        username = configured_owner_username(settings)
+        owner = get_or_create_user(db, username) if username == LOCAL_USERNAME else get_user(db, username)
+        if owner is not None:
+            adopt_single_owner_data(db, owner)
+    finally:
+        db.close()
+
+
 def _refresh_asset_prices_job() -> None:
     db = SessionLocal()
     try:
@@ -107,6 +128,7 @@ scheduler = BackgroundScheduler()
 async def lifespan(app: FastAPI):
     _check_jwt_secret()
     _seed_admin_user()
+    _adopt_existing_data()
     if settings.price_refresh_enabled:
         scheduler.add_job(
             _refresh_asset_prices_job,

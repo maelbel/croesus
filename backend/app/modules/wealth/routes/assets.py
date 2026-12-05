@@ -1,9 +1,10 @@
-from fastapi import Depends, HTTPException
+from fastapi import Depends
 from sqlalchemy.orm import Session
 
 from app.api.crud_router import make_crud_router
+from app.core.current_user import get_current_user
 from app.core.database import get_db
-from app.modules.wealth.models.account import Account
+from app.core.users import User
 from app.modules.wealth.models.asset import Asset
 from app.modules.wealth.schemas.asset import (
     AssetCreate,
@@ -11,15 +12,11 @@ from app.modules.wealth.schemas.asset import (
     AssetUpdate,
     PriceRefreshResult,
 )
+from app.modules.wealth.services.accounts import require_owned_account
 from app.modules.wealth.services.holdings_valuation import (
     sync_account_valuation_from_holdings,
 )
 from app.modules.wealth.services.pricing import refresh_all_asset_prices
-
-
-def _require_account(db: Session, payload: AssetCreate) -> None:
-    if db.get(Account, payload.account_id) is None:
-        raise HTTPException(status_code=404, detail="Account not found")
 
 
 def _sync_valuation(db: Session, item: Asset, _action: str) -> None:
@@ -36,15 +33,16 @@ router = make_crud_router(
     entity_name="Asset",
     order_by=Asset.name,
     filter_column=Asset.account_id,
-    validate_create=_require_account,
+    validate_write=require_owned_account,
     after_write=_sync_valuation,
 )
 
 
 @router.post("/refresh-prices", response_model=PriceRefreshResult)
-def refresh_prices(db: Session = Depends(get_db)):
-    """Manual trigger alongside the automatic background refresh (see app/main.py)."""
-    result = refresh_all_asset_prices(db)
+def refresh_prices(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Manual trigger alongside the automatic background refresh (see app/main.py). Only
+    refreshes the current user's assets, so the result never lists another owner's symbols."""
+    result = refresh_all_asset_prices(db, user_id=user.id)
     return PriceRefreshResult(
         updated=result.updated,
         failed=result.failed,
