@@ -5,6 +5,8 @@ import { useToast } from '@nuxt/ui/composables'
 import type { Account, Rule, RuleTestResult } from '../../api/types'
 import { useCategoriesStore } from '../../stores/categories'
 import { usePayeesStore } from '../../stores/payees'
+import { useLiabilitiesStore } from '../../stores/liabilities'
+import { useAccountsStore } from '../../stores/accounts'
 import { useCashflowStore } from '../../stores/cashflow'
 import { useDeleteAction } from '../../composables/useDeleteAction'
 import { categoryPath } from '../../lib/categories'
@@ -19,6 +21,8 @@ const { t, te } = useI18n()
 const toast = useToast()
 const categoriesStore = useCategoriesStore()
 const payeesStore = usePayeesStore()
+const liabilitiesStore = useLiabilitiesStore()
+const allAccounts = computed(() => useAccountsStore().accounts)
 const cashflowStore = useCashflowStore()
 const remove = useDeleteAction('rule')
 
@@ -35,6 +39,14 @@ function outcome(rule: Rule): string {
   const parts = []
   if (rule.category_id !== null) parts.push(categoryLabel(rule.category_id))
   if (rule.payee_id !== null) parts.push(t('rules.setsPayee', { payee: payeesStore.byId.get(rule.payee_id)?.name ?? '—' }))
+  if (rule.contribution_account_id !== null) {
+    const name = allAccounts.value.find((a) => a.id === rule.contribution_account_id)?.name ?? '—'
+    parts.push(t('allocations.contributionTo', { name }))
+  }
+  if (rule.repayment_liability_id !== null) {
+    const name = liabilitiesStore.liabilities.find((l) => l.id === rule.repayment_liability_id)?.name ?? '—'
+    parts.push(t('allocations.repaymentOf', { name }))
+  }
   return parts.join(' · ')
 }
 

@@ -26,8 +26,10 @@ export function transactionQueryString(query: TransactionQuery): string {
 }
 
 /** Money in and out over a list of transactions, as numbers (amounts arrive as strings).
- * Transfers between your own accounts are neither income nor spending, so they're left out. */
-export function totals(transactions: { amount: string; transfer_with?: number | null }[]): {
+ * Transfers and contributions are neither income nor spending, so they're left out. */
+export function totals(
+  transactions: { amount: string; transfer_with?: number | null; contribution_to?: number | null }[],
+): {
   inflow: number
   outflow: number
   net: number
@@ -35,7 +37,8 @@ export function totals(transactions: { amount: string; transfer_with?: number | 
   let inflow = 0
   let outflow = 0
   for (const transaction of transactions) {
-    if (transaction.transfer_with != null) continue
+    // Transfers and contributions move money between your own accounts: never income or spending.
+    if (transaction.transfer_with != null || transaction.contribution_to != null) continue
     const amount = Number(transaction.amount)
     if (amount >= 0) inflow += amount
     else outflow += amount

@@ -7,6 +7,9 @@ import { deltaColorClass, formatCurrency, formatDate } from '../../lib/format'
 import EllipsisMenu from '../EllipsisMenu.vue'
 import CategoryPicker from './CategoryPicker.vue'
 import { usePayeesStore } from '../../stores/payees'
+import { useAccountsStore } from '../../stores/accounts'
+import { useLiabilitiesStore } from '../../stores/liabilities'
+import type { AllocationKind } from './AllocationModal.vue'
 
 const props = withDefaults(
   defineProps<{
@@ -29,12 +32,41 @@ const emit = defineEmits<{
   categorize: [transaction: Transaction, categoryId: number | null]
   pair: [transaction: Transaction]
   unpair: [transaction: Transaction]
+  allocate: [transaction: Transaction, kind: AllocationKind]
+  unallocate: [transaction: Transaction, kind: AllocationKind]
 }>()
 
 const { t } = useI18n()
 
 const accountsById = computed(() => new Map(props.accounts.map((account) => [account.id, account])))
 const payeesStore = usePayeesStore()
+const accountsStore = useAccountsStore()
+const liabilitiesStore = useLiabilitiesStore()
+
+/** "Contribution to PEA" / "Repayment of Prêt auto", when the debit is one. */
+function allocation(transaction: Transaction): string | null {
+  if (transaction.contribution_to != null) {
+    const name = accountsStore.accounts.find((a) => a.id === transaction.contribution_to)?.name ?? '…'
+    return t('allocations.contributionTo', { name })
+  }
+  if (transaction.repayment_of != null) {
+    const name = liabilitiesStore.liabilities.find((l) => l.id === transaction.repayment_of)?.name ?? '…'
+    return t('allocations.repaymentOf', { name })
+  }
+  return null
+}
+
+function allocationItems(transaction: Transaction) {
+  if (Number(transaction.amount) >= 0 || transaction.transfer_with != null) return []
+  return [
+    transaction.contribution_to == null
+      ? { label: t('allocations.markContribution'), icon: 'i-lucide-piggy-bank', onSelect: () => emit('allocate', transaction, 'contribution') }
+      : { label: t('allocations.unmarkContribution'), icon: 'i-lucide-unlink', onSelect: () => emit('unallocate', transaction, 'contribution') },
+    transaction.repayment_of == null
+      ? { label: t('allocations.markRepayment'), icon: 'i-lucide-landmark', onSelect: () => emit('allocate', transaction, 'repayment') }
+      : { label: t('allocations.unmarkRepayment'), icon: 'i-lucide-unlink', onSelect: () => emit('unallocate', transaction, 'repayment') },
+  ]
+}
 const transactionsById = computed(
   () => new Map([...props.lookup, ...props.transactions].map((transaction) => [transaction.id, transaction])),
 )
@@ -63,6 +95,7 @@ function menuItems(transaction: Transaction) {
     transaction.transfer_with == null
       ? { label: t('transfers.markAsTransfer'), icon: 'i-lucide-arrow-left-right', onSelect: () => emit('pair', transaction) }
       : { label: t('transfers.notATransfer'), icon: 'i-lucide-unlink', onSelect: () => emit('unpair', transaction) },
+    ...allocationItems(transaction),
     { label: t('common.delete'), icon: 'i-lucide-trash-2', color: 'rust' as const, onSelect: () => emit('remove', transaction) },
   ]
 }
@@ -87,6 +120,7 @@ function menuItems(transaction: Transaction) {
         >
           {{ payeesStore.byId.get(row.original.payee_id)?.name }}
         </RouterLink>
+        <span v-if="allocation(row.original)" class="truncate text-sm text-muted">{{ allocation(row.original) }}</span>
         <span v-if="row.original.note" class="truncate text-sm text-muted">{{ row.original.note }}</span>
       </div>
     </template>
@@ -96,6 +130,7 @@ function menuItems(transaction: Transaction) {
     <template #category-cell="{ row }: { row: TableRow<Transaction> }">
       <!-- A transfer is neither income nor spending: it needs no category. -->
       <UBadge v-if="row.original.transfer_with !== null" variant="outline" color="neutral" size="sm">{{ t('transfers.badge') }}</UBadge>
+      <UBadge v-else-if="row.original.contribution_to !== null" variant="outline" color="neutral" size="sm">{{ t('allocations.contributionBadge') }}</UBadge>
       <span v-else class="inline-flex items-center gap-1">
         <CategoryPicker
           :model-value="row.original.category_id"

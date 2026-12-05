@@ -74,6 +74,10 @@ export interface Transaction {
   payee_id: number | null
   /** The other transaction of the transfer between your own accounts this one is part of. */
   transfer_with: number | null
+  /** The investment account this debit was paid into (never spending). */
+  contribution_to: number | null
+  /** The loan this debit repaid. */
+  repayment_of: number | null
   created_at: string
 }
 
@@ -123,6 +127,10 @@ export interface Rule {
   /** A rule sets a category, a payee, or both. */
   category_id: number | null
   payee_id: number | null
+  /** Matching debits are contributions to this investment account. */
+  contribution_account_id: number | null
+  /** Matching debits are repayments of this loan. */
+  repayment_liability_id: number | null
   enabled: boolean
   created_at: string
 }
@@ -142,6 +150,23 @@ export interface Payee {
 export interface PayeeDetail extends Payee {
   monthly: { month: string; total: string }[]
   top_category_id: number | null
+}
+
+/** A loan's balance on a date: typed by hand, or derived from its repayments. */
+export interface LiabilityBalance {
+  id: number
+  date: string
+  amount: string
+  note: string | null
+  derived: boolean
+  created_at: string
+}
+
+/** Transactions linked to an investment account (contributions) or a loan (repayments). */
+export interface LinkedTransactions {
+  transactions: Transaction[]
+  /** What was paid in, as a positive amount. */
+  total: string
 }
 
 export interface RuleTestResult {

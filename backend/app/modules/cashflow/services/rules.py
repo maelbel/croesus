@@ -13,8 +13,15 @@ from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
 from app.modules.cashflow.models import CategorySource, LabelOperator, Rule, Transaction
+from app.modules.cashflow.services.allocations import (
+    CONTRIBUTION,
+    REPAYMENT,
+    resync_liability,
+)
 from app.modules.cashflow.services.labels import normalize_label
+from app.modules.cashflow.services.transfers import TRANSFER, paired_ids
 from app.platform.events import TRANSACTION_CATEGORIZED, publish
+from app.platform.links import Link, LinkOrigin, add_link
 
 MAX_PATTERN_LENGTH = 200
 
@@ -97,10 +104,39 @@ def apply_rules(db: Session, user_id: int, transaction_ids: list[int] | None = N
         query = query.filter(Transaction.id.in_(transaction_ids))
     active = matchers(db, user_id)
     changed = 0
-    for transaction in query:
+    rows = query.all()
+    already = {
+        (link.kind, link.source_id)
+        for link in db.query(Link).filter(
+            Link.user_id == user_id,
+            Link.kind.in_([CONTRIBUTION, REPAYMENT, TRANSFER]),
+            Link.source_type == "transaction",
+            Link.source_id.in_([t.id for t in rows] or [0]),
+        )
+    }
+    transfers = paired_ids(db, user_id, [t.id for t in rows])
+    loans_touched: set[int] = set()
+    for transaction in rows:
         payee_rule = first_match(active, transaction.label_clean, transaction.amount, transaction.account_id, "payee_id")
         if payee_rule is not None:
             transaction.payee_id = payee_rule.payee_id
+        # A debit a rule recognises as a contribution or a repayment, unless it's already linked
+        # (by hand or as a transfer): those choices are never overridden.
+        if transaction.amount < 0 and transaction.id not in transfers:
+            args = (active, transaction.label_clean, transaction.amount, transaction.account_id)
+            rule = first_match(*args, "contribution_account_id")
+            if rule is not None and (CONTRIBUTION, transaction.id) not in already:
+                add_link(
+                    db, user_id, ("transaction", transaction.id), ("account", rule.contribution_account_id),
+                    CONTRIBUTION, LinkOrigin.RULE,
+                )
+            rule = first_match(*args, "repayment_liability_id")
+            if rule is not None and (REPAYMENT, transaction.id) not in already:
+                add_link(
+                    db, user_id, ("transaction", transaction.id), ("liability", rule.repayment_liability_id),
+                    REPAYMENT, LinkOrigin.RULE,
+                )
+                loans_touched.add(rule.repayment_liability_id)
         if transaction.category_source == CategorySource.MANUAL:
             continue
         rule = first_match(active, transaction.label_clean, transaction.amount, transaction.account_id)
@@ -113,4 +149,6 @@ def apply_rules(db: Session, user_id: int, transaction_ids: list[int] | None = N
         db.flush()
         publish(db, TRANSACTION_CATEGORIZED, user_id=user_id, transaction_id=transaction.id)
     db.flush()
+    for liability_id in loans_touched:
+        resync_liability(db, user_id, liability_id)
     return changed

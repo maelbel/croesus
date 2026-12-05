@@ -8,6 +8,7 @@ from app.core.ownership import get_owned_or_404, scoped
 from app.core.users import User
 from app.modules.cashflow.models import Category, Payee, Rule, Transaction
 from app.modules.cashflow.schemas.category import (
+    NO_ACTION,
     ApplyResult,
     CategoryCreate,
     CategoryRead,
@@ -18,6 +19,11 @@ from app.modules.cashflow.schemas.category import (
     RuleTest,
     RuleTestResult,
     RuleUpdate,
+    has_action,
+)
+from app.modules.cashflow.services.allocations import (
+    require_investment_account,
+    require_liability,
 )
 from app.modules.cashflow.services.categories import (
     check_parent,
@@ -106,8 +112,14 @@ def delete_category(category_id: int, db: Session = Depends(get_db), user: User 
     db.query(Transaction).filter(Transaction.user_id == user.id, Transaction.category_id.in_(ids)).update(
         {Transaction.category_id: None, Transaction.category_source: None}, synchronize_session=False
     )
-    # A rule that also sets a payee keeps that; one that only set this category goes.
-    db.query(Rule).filter(Rule.user_id == user.id, Rule.category_id.in_(ids), Rule.payee_id.is_(None)).delete(
+    # A rule with other actions keeps them; one that only set this category goes.
+    db.query(Rule).filter(
+        Rule.user_id == user.id,
+        Rule.category_id.in_(ids),
+        Rule.payee_id.is_(None),
+        Rule.contribution_account_id.is_(None),
+        Rule.repayment_liability_id.is_(None),
+    ).delete(
         synchronize_session=False
     )
     db.query(Rule).filter(Rule.user_id == user.id, Rule.category_id.in_(ids)).update(
@@ -131,6 +143,10 @@ def _check_rule_targets(db: Session, user: User, fields: dict) -> None:
         get_owned_or_404(db, Payee, fields["payee_id"], user, "Payee")
     if fields.get("account_id") is not None:
         require_cash_account(db, user, fields["account_id"])
+    if fields.get("contribution_account_id") is not None:
+        require_investment_account(db, user, fields["contribution_account_id"])
+    if fields.get("repayment_liability_id") is not None:
+        require_liability(db, user, fields["repayment_liability_id"])
 
 
 @router.get("/rules", response_model=list[RuleRead])
@@ -162,8 +178,8 @@ def update_rule(rule_id: int, payload: RuleUpdate, db: Session = Depends(get_db)
     compile_pattern(rule.label_operator, rule.label_value)
     if rule.amount_min is not None and rule.amount_max is not None and rule.amount_min > rule.amount_max:
         raise HTTPException(status_code=422, detail="The minimum amount is above the maximum.")
-    if rule.category_id is None and rule.payee_id is None:
-        raise HTTPException(status_code=422, detail="A rule must set a category, a payee, or both.")
+    if not has_action(rule):
+        raise HTTPException(status_code=422, detail=NO_ACTION)
     db.commit()
     db.refresh(rule)
     return rule

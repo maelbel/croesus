@@ -46,4 +46,6 @@ class TransactionRead(BaseModel):
     transfer_with: int | None = Field(
         default=None, description="The other transaction of the transfer this one is part of"
     )
+    contribution_to: int | None = Field(default=None, description="Investment account it was paid into")
+    repayment_of: int | None = Field(default=None, description="Loan it repaid")
     created_at: datetime

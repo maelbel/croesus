@@ -3,6 +3,7 @@ from app.modules.wealth.models.asset import Asset, AssetClass
 from app.modules.wealth.models.currency import Currency
 from app.modules.wealth.models.fx_rate_cache import FxRateCache
 from app.modules.wealth.models.liability import Liability, LiabilityType
+from app.modules.wealth.models.liability_balance import LiabilityBalance
 from app.modules.wealth.models.price_cache import PriceCache
 from app.modules.wealth.models.valuation import Valuation
 
@@ -14,6 +15,7 @@ __all__ = [
     "Currency",
     "FxRateCache",
     "Liability",
+    "LiabilityBalance",
     "LiabilityType",
     "PriceCache",
     "Valuation",

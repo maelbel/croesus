@@ -40,6 +40,8 @@ import TransactionFormModal from '../components/cashflow/TransactionFormModal.vu
 import ImportSlideover from '../components/cashflow/ImportSlideover.vue'
 import ReconciliationAlert from '../components/cashflow/ReconciliationAlert.vue'
 import TransferPairModal from '../components/cashflow/TransferPairModal.vue'
+import AllocationModal, { type AllocationKind } from '../components/cashflow/AllocationModal.vue'
+import AccountContributions from '../components/AccountContributions.vue'
 import { cashAccounts } from '../lib/cashflow'
 import { usePayeesStore } from '../stores/payees'
 import { useCategories } from '../composables/useCategories'
@@ -58,6 +60,16 @@ useCategories()
 const payeesStore = usePayeesStore()
 if (!payeesStore.loaded) payeesStore.fetchAll()
 const pairing = ref<Transaction | null>(null)
+const allocating = ref<{ transaction: Transaction; kind: AllocationKind } | null>(null)
+
+async function unallocate(transaction: Transaction, kind: AllocationKind) {
+  try {
+    if (kind === 'contribution') await cashflowStore.setContribution(transaction, null)
+    else await cashflowStore.setRepayment(transaction, null)
+  } catch (error) {
+    toast.add({ title: t('allocations.saveFailed'), description: errorMessage(error), color: 'rust' })
+  }
+}
 
 const account = computed<Account | null>(
   () => accountsStore.accounts.find((a) => a.id === Number(props.id)) ?? null,
@@ -490,6 +502,7 @@ const detailTabs = computed(() => [
     <template v-if="isCash">
       <TransactionFormModal ref="transactionForm" :accounts="[account]" />
       <TransferPairModal :transaction="pairing" :accounts="cashAccounts(accountsStore.accounts)" @close="pairing = null" />
+      <AllocationModal :transaction="allocating?.transaction ?? null" :kind="allocating?.kind ?? 'contribution'" @close="allocating = null" />
       <ImportSlideover v-model:open="importOpen" :accounts="[account]" :account-id="account.id" />
       <ReconciliationAlert
         v-if="showReconciliation && reconciliation"
@@ -498,6 +511,8 @@ const detailTabs = computed(() => [
         @use-file-balance="useFileBalance"
       />
     </template>
+
+    <AccountContributions v-if="!isCash" :account="account" />
 
     <UTabs v-model="activeTab" :items="detailTabs" class="w-full">
       <template #transactions>
@@ -517,6 +532,8 @@ const detailTabs = computed(() => [
             @categorize="(transaction, categoryId) => cashflowStore.categorize([transaction.id], categoryId)"
             @pair="pairing = $event"
             @unpair="(transaction) => cashflowStore.unpairTransfer(transaction)"
+            @allocate="(transaction, kind) => (allocating = { transaction, kind })"
+            @unallocate="unallocate"
           />
           <UEmpty
             v-else

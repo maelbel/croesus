@@ -17,6 +17,7 @@ import {
 import { formatCurrency, formatDate, formatRate } from '../lib/format'
 import { paidRatio, paymentsLeft } from '../lib/liabilityMath'
 import PageLoadingSkeleton from '../components/PageLoadingSkeleton.vue'
+import LoanRepayments from '../components/LoanRepayments.vue'
 
 const props = defineProps<{ id: string }>()
 
@@ -144,6 +145,8 @@ watch(
         </span>
       </div>
     </section>
+
+    <LoanRepayments :liability="liability" />
 
     <section class="flex flex-col gap-4">
       <div class="flex items-center justify-between gap-4">

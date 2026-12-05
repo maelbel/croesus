@@ -9,6 +9,7 @@ from app.core.config import get_settings
 from app.modules.wealth.models.liability import Liability
 from app.modules.wealth.models.valuation import Valuation
 from app.modules.wealth.services import fx
+from app.modules.wealth.services.liability_balances import balance_history, balance_on
 
 logger = logging.getLogger(__name__)
 
@@ -132,28 +133,37 @@ def get_net_worth_history(db: Session, user_id: int, reference_currency: str | N
     pivot = pivot.sort_index().ffill()
     total_assets_by_date = pivot.sum(axis=1)
 
-    # (start_date, converted remaining_amount) per liability, so a loan only counts against
-    # history points on or after it actually started — get_total_liabilities() has no date
-    # filter at all, which would otherwise subtract every loan's present-day balance even from
-    # dates years before it existed.
+    # Per liability: its start date and its balance history (converted), so each history point
+    # subtracts the balance in effect on that date — not today's balance projected backward — and
+    # a loan only counts from the date it started. A loan without recorded balances falls back to
+    # its current remaining_amount.
+    liabilities = db.query(Liability).filter(Liability.user_id == user_id).all()
+    histories = balance_history(db, [liability.id for liability in liabilities])
     liability_balances = []
-    for liability in db.query(Liability).filter(Liability.user_id == user_id).all():
+    for liability in liabilities:
+        entries = histories.get(liability.id) or [(liability.start_date or date.min, liability.remaining_amount)]
         try:
-            amount = fx.convert(db, liability.remaining_amount, liability.currency, reference_currency)
+            converted = [
+                (day, fx.convert(db, amount, liability.currency, reference_currency)) for day, amount in entries
+            ]
         except fx.FxRateUnavailableError:
             logger.warning(
                 "Dropping liability %s (%s) from net worth history: no FX rate available",
                 liability.id, liability.currency,
             )
             continue
-        liability_balances.append((liability.start_date, amount))
+        liability_balances.append((liability.start_date, converted))
 
     history = []
     for d, assets in total_assets_by_date.items():
         history_date = d if isinstance(d, date) else pd.Timestamp(d).date()
         total_assets = Decimal(str(round(assets, 2)))
         total_liabilities = sum(
-            (amount for start_date, amount in liability_balances if start_date <= history_date),
+            (
+                balance_on(entries, history_date)
+                for start_date, entries in liability_balances
+                if start_date is None or start_date <= history_date
+            ),
             Decimal(0),
         )
         history.append(

@@ -11,7 +11,9 @@ export {}
 /* prettier-ignore */
 declare module 'vue' {
   export interface GlobalComponents {
+    AccountContributions: typeof import('./src/components/AccountContributions.vue')['default']
     AddWidgetSlideover: typeof import('./src/components/AddWidgetSlideover.vue')['default']
+    AllocationModal: typeof import('./src/components/cashflow/AllocationModal.vue')['default']
     AppTopBar: typeof import('./src/components/AppTopBar.vue')['default']
     AssetsByClassWidget: typeof import('./src/components/widgets/AssetsByClassWidget.vue')['default']
     BreakdownDonutWidget: typeof import('./src/components/widgets/BreakdownDonutWidget.vue')['default']
@@ -31,6 +33,7 @@ declare module 'vue' {
     ImportsList: typeof import('./src/components/cashflow/ImportsList.vue')['default']
     LiabilitiesVsAssetsWidget: typeof import('./src/components/widgets/LiabilitiesVsAssetsWidget.vue')['default']
     ListWidget: typeof import('./src/components/widgets/ListWidget.vue')['default']
+    LoanRepayments: typeof import('./src/components/LoanRepayments.vue')['default']
     LoginForm: typeof import('./src/components/LoginForm.vue')['default']
     NetWorthRings: typeof import('./src/components/NetWorthRings.vue')['default']
     OnboardingScreen: typeof import('./src/components/OnboardingScreen.vue')['default']
