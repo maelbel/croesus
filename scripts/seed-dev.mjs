@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Fills the dev Docker stack's database (docker-compose.dev.yml) with
-// realistic sample net worth data. Wipes existing accounts, assets,
-// valuations, liabilities, and envelopes in that database first.
+// realistic sample data. Wipes existing accounts, valuations, assets, liabilities,
+// envelopes and all cash flow data (transactions, imports, payees, rules,
+// categories) in that database first.
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import path from 'node:path'
@@ -13,8 +14,8 @@ const autoYes = process.argv.includes('--yes') || process.argv.includes('-y')
 p.intro('Croesus dev database seed')
 
 const warning =
-  'This wipes all accounts, assets, valuations, liabilities, and envelopes ' +
-  'in the DEV database and replaces them with sample data.'
+  'This wipes all accounts, assets, valuations, liabilities, envelopes and cash flow data ' +
+  '(transactions, imports, payees, rules, categories) in the DEV database and replaces them with sample data.'
 
 if (autoYes) {
   p.log.warn(`${warning} Continuing (--yes passed).`)
