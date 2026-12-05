@@ -19,6 +19,8 @@ import { useValuationsStore } from './valuations'
 import { useNetWorthStore } from './networth'
 import { useEnvelopesStore } from './envelopes'
 import { useLiabilitiesStore } from './liabilities'
+import { useRecurringStore } from './recurring'
+import { useBudgetStore } from './budget'
 
 // The cash flow ledger. Every change here also changes cash accounts' derived valuations on the
 // server (and so net worth), which is why each mutation reloads those stores afterwards.
@@ -54,8 +56,8 @@ export const useCashflowStore = defineStore('cashflow', () => {
     }
   }
 
-  /** Reload everything a ledger change affects, linked envelopes included (they follow the
-   * spending in their categories). */
+  /** Reload everything a ledger change affects: linked envelopes (they follow the spending in
+   * their categories), recurring payments (new payments move their due dates) and left to spend. */
   async function refreshAfterLedgerChange(accountId?: number) {
     await Promise.all([
       fetchTransactions(),
@@ -63,13 +65,16 @@ export const useCashflowStore = defineStore('cashflow', () => {
       useValuationsStore().fetchAll(),
       useNetWorthStore().fetchAll(),
       useEnvelopesStore().fetchAll(),
+      useRecurringStore().refresh(),
+      useBudgetStore().refresh(),
       ...(accountId !== undefined ? [fetchReconciliation(accountId)] : []),
     ])
   }
 
-  /** Reload what a category change affects: the listed transactions and linked envelopes. */
+  /** Reload what a category change affects: the listed transactions, linked envelopes and left to
+   * spend (transfers and repayments aren't spending either). */
   async function refreshAfterCategorizing() {
-    await Promise.all([fetchTransactions(), useEnvelopesStore().fetchAll()])
+    await Promise.all([fetchTransactions(), useEnvelopesStore().fetchAll(), useBudgetStore().refresh()])
   }
 
   /** Mark two transactions as one transfer between your own accounts. */

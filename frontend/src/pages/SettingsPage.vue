@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { isTauri } from '@tauri-apps/api/core'
 import { useI18n } from 'vue-i18n'
 import { useToast } from '@nuxt/ui/composables'
@@ -14,6 +14,8 @@ import { useEnvelopesStore } from '../stores/envelopes'
 import { useAuthStore } from '../stores/auth'
 import { useUpdateCheckStore } from '../stores/updateCheck'
 import { useAppsStore } from '../stores/apps'
+import { useBudgetStore } from '../stores/budget'
+import { parseAmount } from '../lib/recurring'
 import { useAppLabel } from '../composables/useAppLabel'
 import type { AppInfo } from '../api/types'
 import { resolveBaseUrl } from '../api/client'
@@ -55,7 +57,7 @@ async function toggleApp(app: AppInfo, enabled: boolean) {
 // server — the self-hosted/browser build always just talks to VITE_API_URL.
 const isTauriApp = isTauri()
 
-type Category = 'appearance' | 'apps' | 'connection' | 'account' | 'danger' | 'about'
+type Category = 'appearance' | 'apps' | 'budget' | 'connection' | 'account' | 'danger' | 'about'
 const activeCategory = ref<Category>('appearance')
 
 // `onSelect` sets the active category explicitly rather than relying on
@@ -75,6 +77,7 @@ function select(value: Category) {
 const categories = computed<NavigationMenuItem[]>(() => [
   { label: t('settings.appearanceTitle'), icon: 'i-lucide-palette', value: 'appearance' },
   { label: t('settings.appsTitle'), icon: 'i-lucide-layout-grid', value: 'apps' },
+  { label: t('settings.budgetTitle'), icon: 'i-lucide-piggy-bank', value: 'budget' },
   ...(isTauriApp ? [{ label: t('settings.connectionTitle'), icon: 'i-lucide-server', value: 'connection' }] : []),
   ...(authStore.authEnabled ? [{ label: t('settings.accountTitle'), icon: 'i-lucide-user', value: 'account' }] : []),
   { label: t('settings.dangerZoneTitle'), icon: 'i-lucide-trash-2', value: 'danger' },
@@ -90,6 +93,37 @@ const categories = computed<NavigationMenuItem[]>(() => [
     ? { trailingIcon: 'i-lucide-arrow-up-circle' }
     : {}),
 })))
+
+// The "everything else" monthly budget used by "left to spend": loaded with its section.
+const budgetStore = useBudgetStore()
+const everythingElse = ref('')
+const savingBudget = ref(false)
+const everythingElseInvalid = computed(() => everythingElse.value.trim() !== '' && parseAmount(everythingElse.value, true) === null)
+
+watch(activeCategory, async (category) => {
+  if (category !== 'budget') return
+  try {
+    await budgetStore.fetchSettings()
+    everythingElse.value = budgetStore.settings?.everything_else_monthly ?? ''
+  } catch {
+    toast.add({ title: t('settings.budgetLoadFailed'), color: 'rust' })
+  }
+})
+
+async function saveEverythingElse() {
+  if (everythingElseInvalid.value) return
+  const amount = everythingElse.value.trim() === '' ? null : parseAmount(everythingElse.value, true)
+  savingBudget.value = true
+  try {
+    await budgetStore.saveEverythingElse(amount === null ? null : amount.toFixed(2))
+    everythingElse.value = budgetStore.settings?.everything_else_monthly ?? ''
+    toast.add({ title: t('settings.budgetSaved'), color: 'primary' })
+  } catch {
+    toast.add({ title: t('settings.budgetSaveFailed'), color: 'rust' })
+  } finally {
+    savingBudget.value = false
+  }
+}
 
 const {
   mode: pendingMode,
@@ -214,6 +248,19 @@ async function deleteAllData() {
           </div>
         </div>
       </div>
+
+      <form v-else-if="activeCategory === 'budget'" class="neu-surface flex flex-col gap-4 bg-default p-5" @submit.prevent="saveEverythingElse">
+        <span class="flex flex-col gap-0.5">
+          <span class="text-[14.5px] font-semibold">{{ t('settings.everythingElseTitle') }}</span>
+          <span class="text-[12.5px] text-muted">{{ t('settings.everythingElseDescription') }}</span>
+        </span>
+        <UFormField :label="t('settings.everythingElseLabel')" :error="everythingElseInvalid ? t('settings.everythingElseInvalid') : undefined">
+          <UInput v-model="everythingElse" inputmode="decimal" :placeholder="t('settings.everythingElsePlaceholder')" class="w-48" />
+        </UFormField>
+        <div>
+          <UButton type="submit" :loading="savingBudget" :disabled="everythingElseInvalid">{{ t('common.save') }}</UButton>
+        </div>
+      </form>
 
       <div v-else-if="activeCategory === 'connection'" class="neu-surface flex flex-col gap-4 bg-default p-5">
         <span class="text-[12.5px] text-muted">{{ t('settings.connectionDescription') }}</span>

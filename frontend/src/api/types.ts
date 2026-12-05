@@ -421,3 +421,121 @@ export interface TokenResponse {
   access_token: string
   token_type: string
 }
+
+// --- Recurring payments, upcoming bills, left to spend (#92) ---
+
+export type RecurringKind = 'income' | 'expense'
+export type RecurringStatus = 'suggested' | 'confirmed' | 'dismissed'
+export type RecurringInterval = 'weekly' | 'monthly' | 'yearly'
+
+export interface PriceChange {
+  /** The first payment at the new amount. */
+  date: string
+  previous_amount: string
+  amount: string
+  went_up: boolean
+}
+
+/** A payment expected to repeat. Amounts are positive; `kind` says which way the money goes. */
+export interface Recurring {
+  id: number
+  account_id: number
+  payee_id: number
+  payee_name: string
+  kind: RecurringKind
+  status: RecurringStatus
+  interval: RecurringInterval
+  /** Weekday (0 = Monday) when weekly, else day of the month (1-31). */
+  anchor_day: number
+  /** Month (1-12), yearly only. */
+  anchor_month: number | null
+  amount: string
+  monthly_amount: string
+  yearly_amount: string
+  next_date: string
+  last_paid: string | null
+  /** Payments seen so far, oldest first. */
+  payment_dates: string[]
+  last_price_change: PriceChange | null
+}
+
+export interface RecurringUpdate {
+  amount?: string
+  interval?: RecurringInterval
+  anchor_day?: number
+  anchor_month?: number | null
+}
+
+export interface Subscriptions {
+  items: Recurring[]
+  monthly_total: string
+  yearly_total: string
+}
+
+export interface ExpectedPayment {
+  recurring_id: number
+  payee_id: number
+  payee_name: string
+  kind: RecurringKind
+  interval: RecurringInterval
+  date: string
+  /** Signed: money out is negative. */
+  amount: string
+}
+
+export interface ProjectedDay {
+  date: string
+  balance: string
+}
+
+/** The next 30 days on one cash account. Without a valuation to start from, `balance` is null and
+ * there's no projection. */
+export interface Upcoming {
+  account_id: number
+  today: string
+  balance: string | null
+  daily_spending: string
+  payments: ExpectedPayment[]
+  projection: ProjectedDay[]
+  lowest: ProjectedDay | null
+  next_income: string | null
+}
+
+export interface BudgetSettings {
+  /** Monthly budget for day-to-day spending outside envelopes filled by categories; null: none. */
+  everything_else_monthly: string | null
+}
+
+export interface BudgetLine {
+  /** null: the "everything else" budget. */
+  envelope_id: number | null
+  name: string
+  budget: string
+  spent: string
+  left: string
+}
+
+/** The lower of what the budget allows and what the cash allows, until payday. A side that can't be
+ * worked out is null and the other one is used. */
+export interface LeftToSpend {
+  today: string
+  currency: Currency
+  payday: string
+  /** false: no income expected, the 1st of next month is used. */
+  payday_is_income: boolean
+  days_until_payday: number
+  budget_total: string | null
+  spent: string | null
+  budget_left: string | null
+  balance: string | null
+  bills_before_payday: string
+  cash_left: string | null
+  left: string | null
+  limited_by: 'budget' | 'cash' | null
+  per_day: string | null
+  /** Share of the budget spent, 0-1. */
+  budget_used: string | null
+  /** Share of the month gone, 0-1: the even-spending pace. */
+  month_elapsed: string
+  lines: BudgetLine[]
+}
