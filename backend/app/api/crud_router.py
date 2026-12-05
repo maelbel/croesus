@@ -11,6 +11,28 @@ from app.core.users import User
 from app.platform.links import remove_links_of
 
 
+def _add_list_route(
+    router: APIRouter,
+    model: type[Owned],
+    read_schema: type,
+    order_by: Column,
+    filter_column: Column | None,
+    filter_param_name: str,
+) -> None:
+    @router.get("", response_model=list[read_schema])
+    def list_items(
+        filter_value: int | None = Query(
+            default=None, alias=filter_param_name, include_in_schema=filter_column is not None
+        ),
+        db: Session = Depends(get_db),
+        user: User = Depends(get_current_user),
+    ):
+        query = scoped(db, model, user)
+        if filter_column is not None and filter_value is not None:
+            query = query.filter(filter_column == filter_value)
+        return query.order_by(order_by).all()
+
+
 def make_crud_router(
     *,
     prefix: str,
@@ -26,6 +48,7 @@ def make_crud_router(
     filter_param_name: str = "account_id",
     validate_write: Callable[[Session, dict, User], None] | None = None,
     include_get_by_id: bool = False,
+    include_list: bool = True,
     after_write: Callable[[Session, object, str], None] | None = None,
 ) -> APIRouter:
     """CRUD routes over an owned model. Every route acts for the current user: lists only
@@ -41,22 +64,15 @@ def make_crud_router(
     that point (flush, unlike commit, doesn't expire ORM objects).
 
     `link_type` names this model's rows in the links table (default: entity_name lowercased);
-    deleting a row removes its links."""
+    deleting a row removes its links.
+
+    `include_list=False` leaves out GET "" for a router that needs its own list filters; it must
+    still scope the query to the current user."""
     router = APIRouter(prefix=prefix, tags=[tag])
     link_type = link_type or entity_name.lower()
 
-    @router.get("", response_model=list[read_schema])
-    def list_items(
-        filter_value: int | None = Query(
-            default=None, alias=filter_param_name, include_in_schema=filter_column is not None
-        ),
-        db: Session = Depends(get_db),
-        user: User = Depends(get_current_user),
-    ):
-        query = scoped(db, model, user)
-        if filter_column is not None and filter_value is not None:
-            query = query.filter(filter_column == filter_value)
-        return query.order_by(order_by).all()
+    if include_list:
+        _add_list_route(router, model, read_schema, order_by, filter_column, filter_param_name)
 
     @router.post("", response_model=read_schema, status_code=201)
     def create_item(

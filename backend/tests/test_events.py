@@ -133,3 +133,13 @@ def test_asset_changes_and_price_refresh_publish(api, monkeypatch):
         (VALUATION_RECORDED, {"user_id": user.id, "account_id": account_id}),
         (PRICES_REFRESHED, {"user_id": user.id}),
     ]
+
+
+def test_handlers_without_an_app_always_run(db_session):
+    calls = []
+    subscribe(VALUATION_RECORDED, lambda db, **_: calls.append("integrity"), app_id=None)
+    set_app_enabled(db_session, OWNER_ID, "envelopes", False)
+
+    publish(db_session, VALUATION_RECORDED, user_id=OWNER_ID, account_id=1)
+
+    assert calls == ["integrity"]
