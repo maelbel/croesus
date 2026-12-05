@@ -21,6 +21,8 @@ import CashflowInbox from '../components/cashflow/CashflowInbox.vue'
 import CategoriesManager from '../components/cashflow/CategoriesManager.vue'
 import RulesManager from '../components/cashflow/RulesManager.vue'
 import CategoryPicker from '../components/cashflow/CategoryPicker.vue'
+import LeftToSpendCard from '../components/cashflow/LeftToSpendCard.vue'
+import UpcomingPanel from '../components/cashflow/UpcomingPanel.vue'
 import { useCategories } from '../composables/useCategories'
 import { errorMessage } from '../lib/errors'
 import { useToast } from '@nuxt/ui/composables'
@@ -54,7 +56,7 @@ const search = ref('')
 const dateFrom = ref('')
 const dateTo = ref('')
 const categoryFilter = ref<number | null>(null)
-const activeTab = ref<'transactions' | 'inbox' | 'payees' | 'imports' | 'categories'>('transactions')
+const activeTab = ref<'transactions' | 'upcoming' | 'inbox' | 'payees' | 'imports' | 'categories'>('transactions')
 const importOpen = ref(false)
 const transactionForm = ref<InstanceType<typeof TransactionFormModal> | null>(null)
 
@@ -100,6 +102,7 @@ useSecondaryPageAction(() => t('cashflow.addTitle'), () => transactionForm.value
 
 const tabs = computed(() => [
   { label: t('cashflow.tabTransactions'), value: 'transactions', slot: 'transactions' as const },
+  { label: t('upcoming.tab'), value: 'upcoming', slot: 'upcoming' as const },
   { label: t('inbox.tab'), value: 'inbox', slot: 'inbox' as const },
   { label: t('payees.tab'), value: 'payees', slot: 'payees' as const },
   { label: t('cashflow.tabImports'), value: 'imports', slot: 'imports' as const },
@@ -145,7 +148,9 @@ function removeTransaction(transaction: Transaction) {
       class="neu-inset"
     />
 
-    <UTabs v-else v-model="activeTab" :items="tabs" class="w-full">
+    <LeftToSpendCard v-if="accounts.length" />
+
+    <UTabs v-if="accounts.length || accountsStore.loading" v-model="activeTab" :items="tabs" class="w-full">
       <template #transactions>
         <div class="flex flex-col gap-4 pt-4">
           <div class="neu-inset flex flex-wrap items-end gap-3 p-4">
@@ -194,6 +199,12 @@ function removeTransaction(transaction: Transaction) {
             :description="t('cashflow.emptyDescription')"
             class="neu-inset"
           />
+        </div>
+      </template>
+
+      <template #upcoming>
+        <div class="pt-4">
+          <UpcomingPanel v-if="activeTab === 'upcoming'" :accounts="accounts" />
         </div>
       </template>
 
