@@ -3,6 +3,9 @@ import { ref } from 'vue'
 import { api } from '../api/client'
 import type {
   BankImport,
+  CsvDelimiter,
+  CsvLayout,
+  FileInspection,
   ImportPreview,
   Reconciliation,
   Transaction,
@@ -83,14 +86,28 @@ export const useCashflowStore = defineStore('cashflow', () => {
     return form
   }
 
-  /** What importing the file would add; saves nothing. */
-  function previewImport(accountId: number, file: File) {
-    return api.postForm<ImportPreview>('/cashflow/imports/preview', uploadForm(accountId, file))
+  function layoutForm(accountId: number, file: File, csvLayout?: CsvLayout | null): FormData {
+    const form = uploadForm(accountId, file)
+    if (csvLayout) form.append('csv_layout', JSON.stringify(csvLayout))
+    return form
   }
 
-  /** Imports the file (the server re-reads it: nothing is kept between preview and confirm). */
-  async function commitImport(accountId: number, file: File) {
-    const created = await api.postForm<BankImport>('/cashflow/imports', uploadForm(accountId, file))
+  /** OFX or CSV; for CSV, its first rows, the guessed layout and the account's saved one. */
+  function inspectImport(accountId: number, file: File, delimiter?: CsvDelimiter | null) {
+    const form = uploadForm(accountId, file)
+    if (delimiter) form.append('delimiter', delimiter)
+    return api.postForm<FileInspection>('/cashflow/imports/inspect', form)
+  }
+
+  /** What importing the file would add; saves nothing. A CSV file needs its layout. */
+  function previewImport(accountId: number, file: File, csvLayout?: CsvLayout | null) {
+    return api.postForm<ImportPreview>('/cashflow/imports/preview', layoutForm(accountId, file, csvLayout))
+  }
+
+  /** Imports the file (the server re-reads it: nothing is kept between preview and confirm). A
+   * CSV layout is remembered for the account's next file. */
+  async function commitImport(accountId: number, file: File, csvLayout?: CsvLayout | null) {
+    const created = await api.postForm<BankImport>('/cashflow/imports', layoutForm(accountId, file, csvLayout))
     await refreshAfterLedgerChange(accountId)
     return created
   }
@@ -113,6 +130,7 @@ export const useCashflowStore = defineStore('cashflow', () => {
     createTransaction,
     updateTransaction,
     removeTransaction,
+    inspectImport,
     previewImport,
     commitImport,
     undoImport,

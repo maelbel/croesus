@@ -11,6 +11,7 @@ from fastapi import (
     Request,
     UploadFile,
 )
+from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
 from app.core.current_user import get_current_user
@@ -19,24 +20,33 @@ from app.core.ownership import get_owned_or_404, scoped
 from app.core.rate_limit import limiter
 from app.core.users import User
 from app.modules.cashflow.models import Import
+from app.modules.cashflow.schemas.csv import CsvLayout, Delimiter, FileInspection
 from app.modules.cashflow.schemas.imports import (
     ImportPreview,
     ImportRead,
     PreviewRow,
     ReconciliationRead,
 )
+from app.modules.cashflow.services.csv_import import (
+    decode_csv,
+    detect_layout,
+    inspect_rows,
+)
+from app.modules.cashflow.services.errors import ImportFileError
 from app.modules.cashflow.services.importer import (
     ImportPlan,
     can_undo,
     commit_import,
+    is_ofx_file,
     plan_import,
+    saved_csv_layout,
     undo_import,
 )
 from app.modules.cashflow.services.ledger import (
     account_reconciliation,
     require_cash_account,
 )
-from app.modules.cashflow.services.ofx import MAX_FILE_BYTES, OfxError
+from app.modules.cashflow.services.ofx import MAX_FILE_BYTES
 from app.modules.wealth.models import Account
 
 router = APIRouter(prefix="/cashflow", tags=["cashflow"])
@@ -57,12 +67,29 @@ def _read_upload(request: Request, file: UploadFile) -> bytes:
     return data
 
 
-def _plan(db: Session, user: User, account_id: int, request: Request, file: UploadFile) -> tuple[Account, ImportPlan]:
+def _file_name(file: UploadFile) -> str:
+    return PurePath(file.filename or "statement").name[:255]
+
+
+def _csv_layout(raw: str | None) -> CsvLayout | None:
+    """The `csv_layout` form field: a JSON CsvLayout, required for CSV files only."""
+    if not raw:
+        return None
+    try:
+        return CsvLayout.model_validate_json(raw)
+    except ValidationError as exc:
+        reasons = "; ".join(error["msg"].removeprefix("Value error, ") for error in exc.errors())
+        raise HTTPException(status_code=422, detail=f"Invalid CSV settings: {reasons}") from None
+
+
+def _plan(
+    db: Session, user: User, account_id: int, request: Request, file: UploadFile, csv_layout: CsvLayout | None
+) -> tuple[Account, ImportPlan]:
     account = require_cash_account(db, user, account_id)
     data = _read_upload(request, file)
     try:
-        return account, plan_import(db, account, data)
-    except OfxError as exc:
+        return account, plan_import(db, account, data, _file_name(file), csv_layout)
+    except ImportFileError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
 
 
@@ -100,13 +127,50 @@ def preview_import(
     request: Request,
     account_id: int = Form(...),
     file: UploadFile = File(...),
+    csv_layout: str | None = Form(None, description="JSON CsvLayout; required for a CSV file"),
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    """What importing this OFX/QFX file would add, without saving anything. The file isn't kept:
-    send it again to POST /cashflow/imports to confirm."""
-    _, plan = _plan(db, user, account_id, request, file)
+    """What importing this OFX, QFX or CSV file would add, without saving anything. The file
+    isn't kept: send it again to POST /cashflow/imports to confirm. Each row shows how it was
+    read, so this is also the live check of a CSV layout."""
+    _, plan = _plan(db, user, account_id, request, file, _csv_layout(csv_layout))
     return _preview_read(plan)
+
+
+@router.post("/imports/inspect", response_model=FileInspection)
+@limiter.limit(IMPORT_RATE_LIMIT)
+def inspect_import(
+    request: Request,
+    account_id: int = Form(...),
+    file: UploadFile = File(...),
+    delimiter: Delimiter | None = Form(None, description="Split the rows with this separator instead"),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """Whether the file is OFX or CSV. For CSV: its first lines split into cells, the settings
+    Croesus guesses, and the layout saved for this account (if it still fits this file)."""
+    account = require_cash_account(db, user, account_id)
+    data = _read_upload(request, file)
+    if is_ofx_file(data, _file_name(file)):
+        return FileInspection(format="ofx")
+    try:
+        text = decode_csv(data)
+        detected = detect_layout(text)
+        saved = saved_csv_layout(db, account)
+        split_with = delimiter or (saved.delimiter if saved else None) or detected.delimiter or ";"
+        rows = inspect_rows(text, split_with)
+    except ImportFileError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from None
+    column_count = max((len(row) for row in rows), default=0)
+    return FileInspection(
+        format="csv",
+        rows=rows,
+        column_count=column_count,
+        detected=detected,
+        saved_layout=saved,
+        saved_layout_fits=saved is not None and saved.columns_needed() <= column_count,
+    )
 
 
 @router.post("/imports", response_model=ImportRead, status_code=201)
@@ -115,13 +179,15 @@ def create_import(
     request: Request,
     account_id: int = Form(...),
     file: UploadFile = File(...),
+    csv_layout: str | None = Form(None, description="JSON CsvLayout; required for a CSV file"),
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    """Import an OFX/QFX file into a cash account. Rows already imported are skipped."""
-    account, plan = _plan(db, user, account_id, request, file)
-    file_name = PurePath(file.filename or "statement.ofx").name[:255]
-    bank_import = commit_import(db, account, plan, file_name)
+    """Import an OFX, QFX or CSV file into a cash account. Rows already imported are skipped. A
+    CSV layout is remembered for the account's next file."""
+    layout = _csv_layout(csv_layout)
+    account, plan = _plan(db, user, account_id, request, file, layout)
+    bank_import = commit_import(db, account, plan, _file_name(file), layout)
     db.commit()
     db.refresh(bank_import)
     return _import_read(bank_import)

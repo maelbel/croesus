@@ -119,6 +119,43 @@ export interface ImportPreview {
   reconciliation: Reconciliation
 }
 
+export const CSV_DELIMITERS = [';', ',', '\t', '|'] as const
+export type CsvDelimiter = (typeof CSV_DELIMITERS)[number]
+export const CSV_DECIMAL_MARKS = [',', '.'] as const
+export type CsvDecimalMark = (typeof CSV_DECIMAL_MARKS)[number]
+export const CSV_DATE_FORMATS = ['dd/mm/yyyy', 'dd-mm-yyyy', 'dd.mm.yyyy', 'dd/mm/yy', 'yyyy-mm-dd', 'mm/dd/yyyy'] as const
+export type CsvDateFormat = (typeof CSV_DATE_FORMATS)[number]
+
+/** How to read one bank's CSV export (backend: schemas/csv.py's CsvLayout). Columns are 0-based;
+ * the amount is either `amount_column` or `debit_column` + `credit_column`. */
+export interface CsvLayout {
+  delimiter: CsvDelimiter
+  decimal_mark: CsvDecimalMark
+  date_format: CsvDateFormat
+  skip_rows: number
+  has_header: boolean
+  date_column: number
+  label_columns: number[]
+  amount_column: number | null
+  debit_column: number | null
+  credit_column: number | null
+  balance_column: number | null
+}
+
+/** A layout being chosen: anything may still be missing. */
+export type CsvLayoutDraft = {
+  [K in keyof CsvLayout]: K extends 'skip_rows' | 'has_header' | 'label_columns' ? CsvLayout[K] : CsvLayout[K] | null
+}
+
+export interface FileInspection {
+  format: 'ofx' | 'csv'
+  rows: string[][]
+  column_count: number
+  detected: CsvLayoutDraft | null
+  saved_layout: CsvLayout | null
+  saved_layout_fits: boolean
+}
+
 export interface BankImport {
   id: number
   account_id: number

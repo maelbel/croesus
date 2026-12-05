@@ -2,7 +2,7 @@
 
 from sqlalchemy.orm import Session
 
-from app.modules.cashflow.models import Import, Transaction
+from app.modules.cashflow.models import CsvLayout, Import, Transaction
 from app.modules.cashflow.services.ledger import sync_ledger_valuations
 from app.platform.events import ACCOUNT_DELETED, VALUATION_RECORDED, subscribe
 from app.platform.links import remove_links_of_many
@@ -18,6 +18,7 @@ def _remove_account_ledger(db: Session, *, user_id: int, account_id: int) -> Non
     remove_links_of_many(db, user_id, "transaction", ids)
     db.query(Transaction).filter(Transaction.account_id == account_id).delete(synchronize_session=False)
     db.query(Import).filter(Import.account_id == account_id).delete(synchronize_session=False)
+    db.query(CsvLayout).filter(CsvLayout.account_id == account_id).delete(synchronize_session=False)
 
 
 def _resync_ledger(db: Session, *, user_id: int | None, account_id: int) -> None:

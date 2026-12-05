@@ -12,7 +12,10 @@ from decimal import Decimal
 
 from sqlalchemy.orm import Session
 
-from app.modules.cashflow.models import Import, Transaction
+from app.modules.cashflow.models import CsvLayout, Import, Transaction
+from app.modules.cashflow.schemas.csv import CsvLayout as CsvLayoutSettings
+from app.modules.cashflow.services.csv_import import read_csv
+from app.modules.cashflow.services.errors import ImportFileError
 from app.modules.cashflow.services.labels import normalize_label
 from app.modules.cashflow.services.ledger import (
     Movements,
@@ -23,9 +26,9 @@ from app.modules.cashflow.services.ledger import (
     sync_ledger_valuations,
 )
 from app.modules.cashflow.services.ofx import (
-    OfxError,
     ParsedTransaction,
     Statement,
+    looks_like_ofx,
     parse_ofx,
 )
 from app.modules.wealth.models import Account
@@ -89,12 +92,31 @@ def _existing_keys(db: Session, account_id: int, keys: list[str]) -> set[str]:
     return found
 
 
-def plan_import(db: Session, account: Account, data: bytes) -> ImportPlan:
-    """Parse the file and classify every row; writes nothing. Raises OfxError for a file that
-    can't be imported at all."""
-    statement = parse_ofx(data)
+OFX_EXTENSIONS = (".ofx", ".qfx")
+
+
+def is_ofx_file(data: bytes, file_name: str) -> bool:
+    """OFX/QFX by content, or by an .ofx/.qfx name (so such a file that isn't really OFX is
+    refused as OFX rather than misread as CSV). Everything else is treated as CSV."""
+    return looks_like_ofx(data) or file_name.lower().endswith(OFX_EXTENSIONS)
+
+
+def parse_statement(data: bytes, file_name: str, csv_layout: CsvLayoutSettings | None) -> Statement:
+    if is_ofx_file(data, file_name):
+        return parse_ofx(data)
+    if csv_layout is None:
+        raise ImportFileError("This is a CSV file: choose how to read its columns first.")
+    return read_csv(data, csv_layout)
+
+
+def plan_import(
+    db: Session, account: Account, data: bytes, file_name: str = "", csv_layout: CsvLayoutSettings | None = None
+) -> ImportPlan:
+    """Parse the file and classify every row; writes nothing. Raises ImportFileError for a file
+    that can't be imported at all."""
+    statement = parse_statement(data, file_name, csv_layout)
     if statement.currency and statement.currency.upper() != account.currency.value:
-        raise OfxError(
+        raise ImportFileError(
             f"The file is in {statement.currency.upper()} but the account is in {account.currency.value}."
         )
 
@@ -112,8 +134,9 @@ def plan_import(db: Session, account: Account, data: bytes) -> ImportPlan:
             plan.duplicate_count += 1
         else:
             plan.new.append((txn, key))
+    row_word = "Line" if statement.format == "csv" else "Row"
     plan.rows += [
-        PlannedRow(status="rejected", date=None, amount=None, label=None, reason=f"Row {row.index}: {row.reason}")
+        PlannedRow(status="rejected", date=None, amount=None, label=None, reason=f"{row_word} {row.index}: {row.reason}")
         for row in statement.rejected
     ]
 
@@ -124,7 +147,30 @@ def plan_import(db: Session, account: Account, data: bytes) -> ImportPlan:
     return plan
 
 
-def commit_import(db: Session, account: Account, plan: ImportPlan, file_name: str) -> Import:
+def save_csv_layout(db: Session, account: Account, layout: CsvLayoutSettings) -> None:
+    """Remember the layout for the account's next CSV file."""
+    saved = db.query(CsvLayout).filter(CsvLayout.account_id == account.id).one_or_none()
+    if saved is None:
+        db.add(CsvLayout(user_id=account.user_id, account_id=account.id, settings=layout.model_dump()))
+    else:
+        saved.settings = layout.model_dump()
+
+
+def saved_csv_layout(db: Session, account: Account) -> CsvLayoutSettings | None:
+    saved = db.query(CsvLayout).filter(CsvLayout.account_id == account.id).one_or_none()
+    if saved is None:
+        return None
+    try:
+        return CsvLayoutSettings.model_validate(saved.settings)
+    except ValueError:
+        return None  # saved by an older version with different rules: start over
+
+
+def commit_import(
+    db: Session, account: Account, plan: ImportPlan, file_name: str, csv_layout: CsvLayoutSettings | None = None
+) -> Import:
+    if plan.statement.format == "csv" and csv_layout is not None:
+        save_csv_layout(db, account, csv_layout)
     bank_import = Import(
         user_id=account.user_id,
         account_id=account.id,

@@ -3,15 +3,19 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useToast } from '@nuxt/ui/composables'
 import type { TableColumn, TableRow } from '@nuxt/ui'
-import type { Account, ImportPreview, ImportPreviewRow } from '../../api/types'
+import type { Account, CsvLayoutDraft, FileInspection, ImportPreview, ImportPreviewRow } from '../../api/types'
 import { useCashflowStore } from '../../stores/cashflow'
 import { useValuationsStore } from '../../stores/valuations'
 import { errorMessage } from '../../lib/errors'
 import { deltaColorClass, formatCurrency, formatDate } from '../../lib/format'
+import { completeLayout, initialDraft } from '../../lib/csvLayout'
 import ReconciliationAlert from './ReconciliationAlert.vue'
+import CsvMappingForm from './CsvMappingForm.vue'
 
-// Import an OFX/QFX file in two steps: pick a file to see what it would add (nothing is saved),
-// then confirm. The server re-reads the file on confirm, so it's never kept in between.
+// Import a bank file: pick it to see what it would add (nothing is saved), then confirm. The
+// server re-reads the file on confirm, so it's never kept in between. A CSV file first needs its
+// layout (separator, decimal mark, date format, what each column holds), started from the
+// account's saved layout or from Croesus's guess; the preview below it is the live check.
 const props = defineProps<{
   open: boolean
   accounts: Account[]
@@ -33,6 +37,11 @@ const previewError = ref<string | null>(null)
 const previewing = ref(false)
 const importing = ref(false)
 const useFileBalance = ref(true)
+const inspection = ref<FileInspection | null>(null)
+const csvDraft = ref<CsvLayoutDraft | null>(null)
+const isCsv = computed(() => inspection.value?.format === 'csv')
+const csvLayout = computed(() => (csvDraft.value ? completeLayout(csvDraft.value) : null))
+const savedLayoutIgnored = computed(() => Boolean(inspection.value?.saved_layout) && !inspection.value?.saved_layout_fits)
 
 const account = computed(() => props.accounts.find((a) => a.id === selectedAccountId.value))
 const accountOptions = computed(() => props.accounts.map((a) => ({ label: a.name, value: a.id })))
@@ -46,25 +55,79 @@ watch(
     preview.value = null
     previewError.value = null
     useFileBalance.value = true
+    inspection.value = null
+    csvDraft.value = null
   },
   { immediate: true },
 )
 
-async function runPreview() {
+// Only the latest request's answer is applied: the layout can change faster than the server replies.
+let requestSeq = 0
+
+async function inspectFile() {
+  const seq = ++requestSeq
   preview.value = null
   previewError.value = null
+  inspection.value = null
+  csvDraft.value = null
   if (!file.value || selectedAccountId.value === undefined) return
   previewing.value = true
   try {
-    preview.value = await cashflowStore.previewImport(selectedAccountId.value, file.value)
+    const result = await cashflowStore.inspectImport(selectedAccountId.value, file.value)
+    if (seq !== requestSeq) return
+    inspection.value = result
+    if (result.format === 'csv') {
+      csvDraft.value = initialDraft(result)
+      previewing.value = false
+      return // the draft watcher previews once the layout is complete
+    }
   } catch (error) {
-    previewError.value = errorMessage(error, t('cashflow.previewFailed'))
+    if (seq === requestSeq) {
+      previewError.value = errorMessage(error, t('cashflow.previewFailed'))
+      previewing.value = false
+    }
+    return
+  }
+  await runPreview()
+}
+
+async function runPreview() {
+  const seq = ++requestSeq
+  preview.value = null
+  previewError.value = null
+  if (!file.value || selectedAccountId.value === undefined) return
+  if (isCsv.value && !csvLayout.value) return
+  previewing.value = true
+  try {
+    const result = await cashflowStore.previewImport(selectedAccountId.value, file.value, csvLayout.value)
+    if (seq === requestSeq) preview.value = result
+  } catch (error) {
+    if (seq === requestSeq) previewError.value = errorMessage(error, t('cashflow.previewFailed'))
   } finally {
-    previewing.value = false
+    if (seq === requestSeq) previewing.value = false
   }
 }
 
-watch([file, selectedAccountId], runPreview)
+watch([file, selectedAccountId], inspectFile)
+
+// A different separator splits the file differently: fetch its first rows again.
+async function resplit(delimiter: CsvLayoutDraft['delimiter']) {
+  if (!file.value || selectedAccountId.value === undefined || !inspection.value) return
+  const result = await cashflowStore.inspectImport(selectedAccountId.value, file.value, delimiter)
+  inspection.value = { ...inspection.value, rows: result.rows, column_count: result.column_count }
+}
+
+let previewTimer: ReturnType<typeof setTimeout> | undefined
+watch(
+  csvDraft,
+  (draft, previous) => {
+    if (!draft) return
+    if (previous && draft.delimiter !== previous.delimiter) resplit(draft.delimiter)
+    clearTimeout(previewTimer)
+    previewTimer = setTimeout(runPreview, 400)
+  },
+  { deep: true },
+)
 
 const offerStartingBalance = computed(
   () => preview.value?.reconciliation.status === 'no_anchor' && preview.value.reconciliation.file_balance !== null,
@@ -76,7 +139,7 @@ async function confirmImport() {
   const reconciliation = preview.value.reconciliation
   importing.value = true
   try {
-    const result = await cashflowStore.commitImport(accountId, file.value)
+    const result = await cashflowStore.commitImport(accountId, file.value, csvLayout.value)
     if (offerStartingBalance.value && useFileBalance.value) {
       await valuationsStore.create({
         account_id: accountId,
@@ -122,11 +185,24 @@ const columns = computed<TableColumn<ImportPreviewRow>[]>(() => [
 
         <UFileUpload
           v-model="file"
-          accept=".ofx,.qfx"
+          accept=".ofx,.qfx,.csv,.txt"
           :label="t('cashflow.dropFile')"
           :description="t('cashflow.dropFileHint')"
           class="min-h-32 w-full"
         />
+
+        <template v-if="isCsv && csvDraft && inspection">
+          <UAlert
+            v-if="savedLayoutIgnored"
+            color="neutral"
+            variant="subtle"
+            icon="i-lucide-info"
+            :description="t('csv.savedLayoutDoesntFit')"
+          />
+          <p v-else-if="inspection.saved_layout_fits" class="text-sm text-muted">{{ t('csv.usingSavedLayout') }}</p>
+          <CsvMappingForm v-model="csvDraft" :rows="inspection.rows" :column-count="inspection.column_count" />
+          <USeparator :label="t('csv.howCroesusReadsIt')" />
+        </template>
 
         <p v-if="previewing" class="text-sm text-muted">{{ t('cashflow.reading') }}</p>
         <UAlert v-if="previewError" color="rust" variant="subtle" icon="i-lucide-file-x" :title="t('cashflow.fileRejected')" :description="previewError" />

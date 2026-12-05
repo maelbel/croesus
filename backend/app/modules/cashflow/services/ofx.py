@@ -22,12 +22,20 @@ from xml.etree.ElementTree import Element
 import defusedxml.ElementTree as SafeET
 from defusedxml import DefusedXmlException
 
+from app.modules.cashflow.services.errors import ImportFileError
+
 MAX_FILE_BYTES = 5 * 1024 * 1024
 MAX_TRANSACTIONS = 20_000
 
 
-class OfxError(ValueError):
-    """The file can't be imported. The message is shown to the user as-is."""
+class OfxError(ImportFileError):
+    """The OFX/QFX file can't be imported. The message is shown to the user as-is."""
+
+
+def looks_like_ofx(data: bytes) -> bool:
+    """Whether the bytes are meant to be OFX/QFX (an XML declaration or an OFX 1.x header)."""
+    head = data[:1024].lstrip(b"\xef\xbb\xbf")
+    return bool(_XML_DECL.match(head)) or b"OFXHEADER:" in head.upper()
 
 
 @dataclass(frozen=True)
