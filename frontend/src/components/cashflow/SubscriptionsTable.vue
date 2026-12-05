@@ -20,9 +20,8 @@ const scheduleLabel = useScheduleLabel()
 
 const columns = computed<TableColumn<Recurring>[]>(() => [
   { id: 'name', header: t('recurring.columnName') },
-  { id: 'month', header: t('recurring.columnMonth'), meta: { class: { th: 'text-right', td: 'text-right whitespace-nowrap' } } },
-  { id: 'year', header: t('recurring.columnYear'), meta: { class: { th: 'text-right', td: 'text-right whitespace-nowrap text-toned' } } },
-  { id: 'actions', header: '', meta: { class: { td: 'text-right w-10' } } },
+  { id: 'cost', header: t('recurring.columnCost'), meta: { class: { th: 'text-right', td: 'text-right whitespace-nowrap' } } },
+  { id: 'actions', header: '', meta: { class: { th: 'w-10', td: 'text-right w-10 px-1' } } },
 ])
 
 function note(item: Recurring): string {
@@ -63,17 +62,17 @@ async function stopTracking(item: Recurring) {
         }}
       </span>
     </div>
-    <UTable v-if="subscriptions.items.length" :data="subscriptions.items" :columns="columns" class="overflow-x-auto">
+    <UTable v-if="subscriptions.items.length" :data="subscriptions.items" :columns="columns">
       <template #name-cell="{ row }">
-        <span class="block font-bold">{{ row.original.payee_name }}</span>
-        <span class="block text-xs" :class="row.original.last_price_change?.went_up ? 'text-rust' : 'text-muted'">
+        <span class="block font-bold whitespace-normal">{{ row.original.payee_name }}</span>
+        <span class="block text-xs whitespace-normal" :class="row.original.last_price_change?.went_up ? 'text-rust' : 'text-muted'">
           {{ note(row.original) }}
         </span>
       </template>
-      <template #month-cell="{ row }">
-        <span class="font-bold">{{ formatCurrency(row.original.monthly_amount, currency) }}</span>
+      <template #cost-cell="{ row }">
+        <span class="block font-bold">{{ t('recurring.perMonth', { amount: formatCurrency(row.original.monthly_amount, currency) }) }}</span>
+        <span class="block text-xs text-muted">{{ t('recurring.perYear', { amount: formatCurrency(row.original.yearly_amount, currency) }) }}</span>
       </template>
-      <template #year-cell="{ row }">{{ formatCurrency(row.original.yearly_amount, currency) }}</template>
       <template #actions-cell="{ row }">
         <EllipsisMenu
           :items="[{ label: t('recurring.stop'), icon: 'i-lucide-circle-off', color: 'rust', onSelect: () => stopTracking(row.original) }]"

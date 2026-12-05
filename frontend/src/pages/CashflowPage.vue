@@ -150,7 +150,13 @@ function removeTransaction(transaction: Transaction) {
 
     <LeftToSpendCard v-if="accounts.length" />
 
-    <UTabs v-if="accounts.length || accountsStore.loading" v-model="activeTab" :items="tabs" class="w-full">
+    <UTabs
+      v-if="accounts.length || accountsStore.loading"
+      v-model="activeTab"
+      :items="tabs"
+      class="w-full"
+      :ui="{ list: 'overflow-x-auto', trigger: 'flex-none sm:flex-1', label: 'whitespace-nowrap overflow-visible' }"
+    >
       <template #transactions>
         <div class="flex flex-col gap-4 pt-4">
           <div class="neu-inset flex flex-wrap items-end gap-3 p-4">
