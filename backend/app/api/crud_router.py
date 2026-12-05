@@ -1,24 +1,20 @@
 from collections.abc import Callable
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Query
 from sqlalchemy import Column
 from sqlalchemy.orm import Session
 
+from app.core.current_user import get_current_user
 from app.core.database import get_db
-
-
-def get_or_404[ModelT](db: Session, model: type[ModelT], item_id: int, entity_name: str) -> ModelT:
-    item = db.get(model, item_id)
-    if item is None:
-        raise HTTPException(status_code=404, detail=f"{entity_name} not found")
-    return item
+from app.core.ownership import Owned, get_owned_or_404, scoped
+from app.core.users import User
 
 
 def make_crud_router(
     *,
     prefix: str,
     tag: str,
-    model: type,
+    model: type[Owned],
     create_schema: type,
     update_schema: type,
     read_schema: type,
@@ -26,11 +22,18 @@ def make_crud_router(
     order_by: Column,
     filter_column: Column | None = None,
     filter_param_name: str = "account_id",
-    validate_create: Callable[[Session, object], None] | None = None,
+    validate_write: Callable[[Session, dict, User], None] | None = None,
     include_get_by_id: bool = False,
     after_write: Callable[[Session, object, str], None] | None = None,
 ) -> APIRouter:
-    """`after_write(db, item, action)`, action being "create"/"update"/"delete", runs after the
+    """CRUD routes over an owned model. Every route acts for the current user: lists only
+    return their rows, create stamps them as owner, and get/update/delete on another owner's id
+    is a 404.
+
+    `validate_write(db, fields, user)` runs before create (all fields) and update (only the
+    fields being set), e.g. to check that a referenced account belongs to the user.
+
+    `after_write(db, item, action)`, action being "create"/"update"/"delete", runs after the
     mutation is flushed (so it sees the change) but before the commit that persists it — so any
     writes it makes land in the same transaction. For "delete", `item` is still fully readable at
     that point (flush, unlike commit, doesn't expire ORM objects)."""
@@ -42,17 +45,23 @@ def make_crud_router(
             default=None, alias=filter_param_name, include_in_schema=filter_column is not None
         ),
         db: Session = Depends(get_db),
+        user: User = Depends(get_current_user),
     ):
-        query = db.query(model)
+        query = scoped(db, model, user)
         if filter_column is not None and filter_value is not None:
             query = query.filter(filter_column == filter_value)
         return query.order_by(order_by).all()
 
     @router.post("", response_model=read_schema, status_code=201)
-    def create_item(payload: create_schema, db: Session = Depends(get_db)):
-        if validate_create is not None:
-            validate_create(db, payload)
-        item = model(**payload.model_dump())
+    def create_item(
+        payload: create_schema,
+        db: Session = Depends(get_db),
+        user: User = Depends(get_current_user),
+    ):
+        fields = payload.model_dump()
+        if validate_write is not None:
+            validate_write(db, fields, user)
+        item = model(**fields, user_id=user.id)
         db.add(item)
         db.flush()
         if after_write is not None:
@@ -64,13 +73,25 @@ def make_crud_router(
     if include_get_by_id:
 
         @router.get("/{item_id}", response_model=read_schema)
-        def get_item(item_id: int, db: Session = Depends(get_db)):
-            return get_or_404(db, model, item_id, entity_name)
+        def get_item(
+            item_id: int,
+            db: Session = Depends(get_db),
+            user: User = Depends(get_current_user),
+        ):
+            return get_owned_or_404(db, model, item_id, user, entity_name)
 
     @router.patch("/{item_id}", response_model=read_schema)
-    def update_item(item_id: int, payload: update_schema, db: Session = Depends(get_db)):
-        item = get_or_404(db, model, item_id, entity_name)
-        for field, value in payload.model_dump(exclude_unset=True).items():
+    def update_item(
+        item_id: int,
+        payload: update_schema,
+        db: Session = Depends(get_db),
+        user: User = Depends(get_current_user),
+    ):
+        item = get_owned_or_404(db, model, item_id, user, entity_name)
+        fields = payload.model_dump(exclude_unset=True)
+        if validate_write is not None:
+            validate_write(db, fields, user)
+        for field, value in fields.items():
             setattr(item, field, value)
         db.flush()
         if after_write is not None:
@@ -80,8 +101,12 @@ def make_crud_router(
         return item
 
     @router.delete("/{item_id}", status_code=204)
-    def delete_item(item_id: int, db: Session = Depends(get_db)):
-        item = get_or_404(db, model, item_id, entity_name)
+    def delete_item(
+        item_id: int,
+        db: Session = Depends(get_db),
+        user: User = Depends(get_current_user),
+    ):
+        item = get_owned_or_404(db, model, item_id, user, entity_name)
         db.delete(item)
         db.flush()
         if after_write is not None:

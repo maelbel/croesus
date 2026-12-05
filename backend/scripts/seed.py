@@ -23,7 +23,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from dateutil.relativedelta import relativedelta
 
+from app.core.config import get_settings
 from app.core.database import SessionLocal
+from app.core.users import configured_owner_username, get_or_create_user
 from app.modules.budget.models.envelope import Envelope
 from app.modules.dashboard.models.dashboard_layout import DashboardLayout
 from app.modules.wealth.models.account import Account, AccountType
@@ -112,17 +114,23 @@ def seed() -> None:
         db.query(Envelope).delete()
         db.query(DashboardLayout).delete()
 
+        # Everything belongs to the owner the app will resolve requests to under the current
+        # auth configuration (the implicit local user when auth is disabled).
+        owner = get_or_create_user(db, configured_owner_username(get_settings()))
+
         today = datetime.now(UTC).date()
         now = datetime.now(UTC)
 
         accounts = [
             Account(
+                user_id=owner.id,
                 name="Compte courant",
                 type=AccountType.CHECKING,
                 institution="BoursoBank",
                 opened_at=date(2019, 1, 15),
             ),
             Account(
+                user_id=owner.id,
                 name="Livret A",
                 type=AccountType.REGULATED_SAVINGS,
                 institution="Caisse d'Épargne",
@@ -131,24 +139,28 @@ def seed() -> None:
                 emergency_fund_target=Decimal("10000.00"),
             ),
             Account(
+                user_id=owner.id,
                 name="LDDS",
                 type=AccountType.REGULATED_SAVINGS,
                 institution="Caisse d'Épargne",
                 opened_at=date(2019, 5, 1),
             ),
             Account(
+                user_id=owner.id,
                 name="PEA",
                 type=AccountType.PEA,
                 institution="Trade Republic",
                 opened_at=date(2020, 6, 1),
             ),
             Account(
+                user_id=owner.id,
                 name="Assurance-vie",
                 type=AccountType.LIFE_INSURANCE,
                 institution="Linxea",
                 opened_at=date(2017, 11, 20),
             ),
             Account(
+                user_id=owner.id,
                 name="Compte-titres",
                 type=AccountType.BROKERAGE,
                 currency=Currency.USD,
@@ -156,30 +168,35 @@ def seed() -> None:
                 opened_at=date(2021, 2, 10),
             ),
             Account(
+                user_id=owner.id,
                 name="Portefeuille crypto",
                 type=AccountType.CRYPTO,
                 institution="Kraken",
                 opened_at=date(2021, 9, 5),
             ),
             Account(
+                user_id=owner.id,
                 name="Résidence principale",
                 type=AccountType.REAL_ESTATE,
                 opened_at=date(2022, 7, 1),
                 notes="Achat 2022, estimation via DVF locale",
             ),
             Account(
+                user_id=owner.id,
                 name="SCPI Corum",
                 type=AccountType.SCPI,
                 institution="Corum",
                 opened_at=date(2023, 1, 12),
             ),
             Account(
+                user_id=owner.id,
                 name="Coffre-fort (or physique)",
                 type=AccountType.OTHER,
                 opened_at=date(2020, 11, 1),
                 notes="Lingots détenus en coffre bancaire",
             ),
             Account(
+                user_id=owner.id,
                 name="Compte épargne Londres",
                 type=AccountType.OTHER,
                 currency=Currency.GBP,
@@ -187,6 +204,7 @@ def seed() -> None:
                 opened_at=date(2022, 3, 15),
             ),
             Account(
+                user_id=owner.id,
                 name="Compte épargne Zurich",
                 type=AccountType.OTHER,
                 currency=Currency.CHF,
@@ -219,11 +237,12 @@ def seed() -> None:
             history_months = max(MIN_HISTORY_MONTHS, min(MAX_HISTORY_MONTHS, months_since(account.opened_at, today)))
             history_start = (today - relativedelta(months=history_months - 1)).replace(day=1)
             for d, value in valuation_series(history_start, today, start_value, drift, noise):
-                db.add(Valuation(account_id=account.id, date=d, value=value))
+                db.add(Valuation(user_id=owner.id, account_id=account.id, date=d, value=value))
                 n_valuations += 1
 
         assets = [
             Asset(
+                user_id=owner.id,
                 account_id=by_name["PEA"].id,
                 name="Amundi MSCI World",
                 symbol="CW8.PA",
@@ -234,6 +253,7 @@ def seed() -> None:
                 price_updated_at=now,
             ),
             Asset(
+                user_id=owner.id,
                 account_id=by_name["PEA"].id,
                 name="BNP Paribas",
                 symbol="BNP.PA",
@@ -244,6 +264,7 @@ def seed() -> None:
                 price_updated_at=now,
             ),
             Asset(
+                user_id=owner.id,
                 account_id=by_name["Compte-titres"].id,
                 name="S&P 500 UCITS ETF",
                 symbol="500.PA",
@@ -254,6 +275,7 @@ def seed() -> None:
                 price_updated_at=now,
             ),
             Asset(
+                user_id=owner.id,
                 account_id=by_name["Portefeuille crypto"].id,
                 name="Bitcoin",
                 symbol="BTC",
@@ -264,6 +286,7 @@ def seed() -> None:
                 price_updated_at=now,
             ),
             Asset(
+                user_id=owner.id,
                 account_id=by_name["Portefeuille crypto"].id,
                 name="Ethereum",
                 symbol="ETH",
@@ -274,6 +297,7 @@ def seed() -> None:
                 price_updated_at=now,
             ),
             Asset(
+                user_id=owner.id,
                 account_id=by_name["Assurance-vie"].id,
                 name="Fonds Euro Sécurité",
                 asset_class=AssetClass.FUND,
@@ -283,6 +307,7 @@ def seed() -> None:
                 price_updated_at=now,
             ),
             Asset(
+                user_id=owner.id,
                 account_id=by_name["Coffre-fort (or physique)"].id,
                 name="Lingots d'or (1kg)",
                 asset_class=AssetClass.OTHER,
@@ -296,6 +321,7 @@ def seed() -> None:
 
         liabilities = [
             Liability(
+                user_id=owner.id,
                 name="Crédit immobilier",
                 type=LiabilityType.MORTGAGE,
                 initial_amount=Decimal("280000.00"),
@@ -306,6 +332,7 @@ def seed() -> None:
                 end_date=date(2047, 7, 1),
             ),
             Liability(
+                user_id=owner.id,
                 name="Prêt auto",
                 type=LiabilityType.CONSUMER_LOAN,
                 currency=Currency.USD,
@@ -317,6 +344,7 @@ def seed() -> None:
                 end_date=date(2027, 4, 1),
             ),
             Liability(
+                user_id=owner.id,
                 name="Prêt personnel",
                 type=LiabilityType.OTHER,
                 initial_amount=Decimal("8000.00"),
@@ -331,6 +359,7 @@ def seed() -> None:
 
         envelopes = [
             Envelope(
+                user_id=owner.id,
                 name="Fonds d'urgence",
                 target_amount=Decimal("10000.00"),
                 current_amount=Decimal("8500.00"),
@@ -338,6 +367,7 @@ def seed() -> None:
                 icon="shield",
             ),
             Envelope(
+                user_id=owner.id,
                 name="Vacances",
                 target_amount=Decimal("3000.00"),
                 current_amount=Decimal("1150.00"),
@@ -345,6 +375,7 @@ def seed() -> None:
                 icon="plane",
             ),
             Envelope(
+                user_id=owner.id,
                 name="Travaux maison",
                 target_amount=Decimal("15000.00"),
                 current_amount=Decimal("4200.00"),
@@ -352,6 +383,7 @@ def seed() -> None:
                 icon="hammer",
             ),
             Envelope(
+                user_id=owner.id,
                 name="Nouvelle voiture",
                 target_amount=Decimal("20000.00"),
                 current_amount=Decimal("0.00"),
@@ -359,6 +391,7 @@ def seed() -> None:
                 icon="car",
             ),
             Envelope(
+                user_id=owner.id,
                 name="Cadeaux de Noël",
                 target_amount=Decimal("500.00"),
                 current_amount=Decimal("680.00"),
@@ -368,7 +401,7 @@ def seed() -> None:
         ]
         db.add_all(envelopes)
 
-        db.add(DashboardLayout(id=1, widgets=DASHBOARD_WIDGETS))
+        db.add(DashboardLayout(user_id=owner.id, widgets=DASHBOARD_WIDGETS))
 
         db.commit()
 

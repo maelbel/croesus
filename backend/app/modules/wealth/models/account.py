@@ -7,6 +7,7 @@ from sqlalchemy import Boolean, Date, DateTime, Enum, Numeric, String, Text
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
+from app.core.ownership import Owned
 from app.modules.wealth.models.currency import Currency
 
 if TYPE_CHECKING:
@@ -26,7 +27,7 @@ class AccountType(str, enum.Enum):
     OTHER = "other"
 
 
-class Account(Base):
+class Account(Owned, Base):
     __tablename__ = "accounts"
 
     id: Mapped[int] = mapped_column(primary_key=True)

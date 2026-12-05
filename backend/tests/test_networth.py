@@ -12,16 +12,19 @@ from app.modules.wealth.models import (
 from app.modules.wealth.services import networth
 from app.modules.wealth.services.fx import FxRateUnavailableError
 
+# The db_session fixture creates this user; every row in these tests belongs to it.
+OWNER_ID = 1
+
 
 def _account(db, name="Checking", currency=Currency.EUR, type_=AccountType.CHECKING) -> Account:
-    account = Account(name=name, type=type_, currency=currency)
+    account = Account(user_id=OWNER_ID, name=name, type=type_, currency=currency)
     db.add(account)
     db.flush()
     return account
 
 
 def _valuation(db, account: Account, value: str, on_date: date) -> Valuation:
-    valuation = Valuation(account_id=account.id, date=on_date, value=Decimal(value))
+    valuation = Valuation(user_id=OWNER_ID, account_id=account.id, date=on_date, value=Decimal(value))
     db.add(valuation)
     db.flush()
     return valuation
@@ -29,6 +32,7 @@ def _valuation(db, account: Account, value: str, on_date: date) -> Valuation:
 
 def _liability(db, remaining: str, start_date: date, currency=Currency.EUR) -> Liability:
     liability = Liability(
+        user_id=OWNER_ID,
         name="Loan",
         type=LiabilityType.CONSUMER_LOAN,
         currency=currency,
@@ -47,7 +51,7 @@ class TestGetTotalLiabilities:
         _liability(db_session, "500", start_date=date(2020, 1, 1))
         db_session.commit()
 
-        total, unconverted = networth.get_total_liabilities(db_session, reference_currency="EUR")
+        total, unconverted = networth.get_total_liabilities(db_session, OWNER_ID, reference_currency="EUR")
 
         assert total == Decimal(1500)
         assert unconverted == []
@@ -64,7 +68,7 @@ class TestGetTotalLiabilities:
 
         monkeypatch.setattr(networth.fx, "get_rate", get_rate)
 
-        total, unconverted = networth.get_total_liabilities(db_session, reference_currency="EUR")
+        total, unconverted = networth.get_total_liabilities(db_session, OWNER_ID, reference_currency="EUR")
 
         assert total == Decimal(1000)
         assert unconverted == [unavailable.id]
@@ -77,7 +81,7 @@ class TestGetCurrentNetWorth:
         _valuation(db_session, account, "1200.00", date(2026, 2, 1))
         db_session.commit()
 
-        result = networth.get_current_net_worth(db_session, reference_currency="EUR")
+        result = networth.get_current_net_worth(db_session, OWNER_ID, reference_currency="EUR")
 
         assert result["total_assets"] == Decimal("1200.00")
         assert result["net_worth"] == Decimal("1200.00")
@@ -88,7 +92,7 @@ class TestGetCurrentNetWorth:
         _valuation(db_session, account, "999", date(2026, 1, 1))
         db_session.commit()
 
-        result = networth.get_current_net_worth(db_session, reference_currency="EUR")
+        result = networth.get_current_net_worth(db_session, OWNER_ID, reference_currency="EUR")
 
         assert result["total_assets"] == Decimal(999)
 
@@ -99,7 +103,7 @@ class TestGetCurrentNetWorth:
         _valuation(db_session, savings, "5000", date(2026, 1, 1))
         db_session.commit()
 
-        result = networth.get_current_net_worth(db_session, reference_currency="EUR")
+        result = networth.get_current_net_worth(db_session, OWNER_ID, reference_currency="EUR")
 
         assert result["total_assets"] == Decimal(6000)
 
@@ -109,7 +113,7 @@ class TestGetCurrentNetWorth:
         _liability(db_session, "1500", start_date=date(2020, 1, 1))
         db_session.commit()
 
-        result = networth.get_current_net_worth(db_session, reference_currency="EUR")
+        result = networth.get_current_net_worth(db_session, OWNER_ID, reference_currency="EUR")
 
         assert result["total_liabilities"] == Decimal(1500)
         assert result["net_worth"] == Decimal(3500)
@@ -120,12 +124,12 @@ class TestGetCurrentNetWorth:
         db_session.commit()
         monkeypatch.setattr(networth.fx, "get_rate", lambda *a, **k: Decimal("0.5"))
 
-        result = networth.get_current_net_worth(db_session, reference_currency="EUR")
+        result = networth.get_current_net_worth(db_session, OWNER_ID, reference_currency="EUR")
 
         assert result["total_assets"] == Decimal("50.0")
 
     def test_no_data_is_zero_net_worth(self, db_session):
-        result = networth.get_current_net_worth(db_session, reference_currency="EUR")
+        result = networth.get_current_net_worth(db_session, OWNER_ID, reference_currency="EUR")
 
         assert result == {
             "total_assets": Decimal(0),
@@ -149,7 +153,7 @@ class TestGetCurrentNetWorth:
 
         monkeypatch.setattr(networth.fx, "get_rate", get_rate)
 
-        result = networth.get_current_net_worth(db_session, reference_currency="EUR")
+        result = networth.get_current_net_worth(db_session, OWNER_ID, reference_currency="EUR")
 
         # The EUR account still counts; the USD account is excluded rather than
         # summed in as if 1 USD = 1 EUR, and its account id is reported.
@@ -170,7 +174,7 @@ class TestGetCurrentNetWorth:
 
         monkeypatch.setattr(networth.fx, "get_rate", get_rate)
 
-        result = networth.get_current_net_worth(db_session, reference_currency="EUR")
+        result = networth.get_current_net_worth(db_session, OWNER_ID, reference_currency="EUR")
 
         assert result["total_liabilities"] == Decimal(0)
         assert result["net_worth"] == Decimal(5000)
@@ -179,7 +183,7 @@ class TestGetCurrentNetWorth:
 
 class TestGetNetWorthHistory:
     def test_empty_when_no_valuations(self, db_session):
-        assert networth.get_net_worth_history(db_session, reference_currency="EUR") == []
+        assert networth.get_net_worth_history(db_session, OWNER_ID, reference_currency="EUR") == []
 
     def test_forward_fills_gaps_across_accounts_with_different_valuation_dates(self, db_session):
         account_a = _account(db_session, name="A")
@@ -189,7 +193,7 @@ class TestGetNetWorthHistory:
         _valuation(db_session, account_b, "500", date(2026, 2, 1))
         db_session.commit()
 
-        history = {h["date"]: h for h in networth.get_net_worth_history(db_session, reference_currency="EUR")}
+        history = {h["date"]: h for h in networth.get_net_worth_history(db_session, OWNER_ID, reference_currency="EUR")}
 
         # Feb 1: B has just been valued (500); A has no valuation yet on this
         # date, so its Jan 1 value (1000) is forward-filled rather than
@@ -205,7 +209,7 @@ class TestGetNetWorthHistory:
         _liability(db_session, "300", start_date=date(2026, 3, 1))
         db_session.commit()
 
-        history = {h["date"]: h for h in networth.get_net_worth_history(db_session, reference_currency="EUR")}
+        history = {h["date"]: h for h in networth.get_net_worth_history(db_session, OWNER_ID, reference_currency="EUR")}
 
         assert history["2026-01-01"]["total_liabilities"] == Decimal(0)
         assert history["2026-01-01"]["net_worth"] == Decimal("1000.00")
@@ -218,7 +222,7 @@ class TestGetNetWorthHistory:
         db_session.commit()
         monkeypatch.setattr(networth.fx, "get_rate", lambda *a, **k: Decimal("0.5"))
 
-        history = networth.get_net_worth_history(db_session, reference_currency="EUR")
+        history = networth.get_net_worth_history(db_session, OWNER_ID, reference_currency="EUR")
 
         assert history[0]["total_assets"] == Decimal("50.00")
 
@@ -236,7 +240,7 @@ class TestGetNetWorthHistory:
 
         monkeypatch.setattr(networth.fx, "get_rate", get_rate)
 
-        history = networth.get_net_worth_history(db_session, reference_currency="EUR")
+        history = networth.get_net_worth_history(db_session, OWNER_ID, reference_currency="EUR")
 
         # The USD account's valuation is dropped entirely rather than counted as if 1 USD = 1 EUR.
         assert history[0]["total_assets"] == Decimal("1000.00")
@@ -251,4 +255,4 @@ class TestGetNetWorthHistory:
 
         monkeypatch.setattr(networth.fx, "get_rate", always_unavailable)
 
-        assert networth.get_net_worth_history(db_session, reference_currency="EUR") == []
+        assert networth.get_net_worth_history(db_session, OWNER_ID, reference_currency="EUR") == []

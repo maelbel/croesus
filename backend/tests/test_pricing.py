@@ -7,9 +7,12 @@ from app.modules.wealth.models.currency import Currency
 from app.modules.wealth.models.price_cache import PriceCache
 from app.modules.wealth.services import pricing
 
+# The db_session fixture creates this user; every row in these tests belongs to it.
+OWNER_ID = 1
+
 
 def _account(db) -> Account:
-    account = Account(name="Brokerage", type=AccountType.BROKERAGE, currency=Currency.EUR)
+    account = Account(user_id=OWNER_ID, name="Brokerage", type=AccountType.BROKERAGE, currency=Currency.EUR)
     db.add(account)
     db.flush()
     return account
@@ -17,6 +20,7 @@ def _account(db) -> Account:
 
 def _asset(db, account: Account, symbol: str | None, asset_class=AssetClass.STOCK, quantity="1", unit_cost="10") -> Asset:
     asset = Asset(
+        user_id=OWNER_ID,
         account_id=account.id,
         name=symbol or "Unnamed holding",
         symbol=symbol,

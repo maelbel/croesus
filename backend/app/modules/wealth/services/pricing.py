@@ -129,14 +129,20 @@ def _cache_store(db: Session, source: str, symbol: str, price: Decimal, now: dat
         db.add(PriceCache(source=source, symbol=symbol, price=price, fetched_at=now))
 
 
-def refresh_all_asset_prices(db: Session, cache_ttl_minutes: int | None = None) -> PriceRefreshResult:
-    """Refreshes every priceable asset's current_price. Never raises — a single
+def refresh_all_asset_prices(
+    db: Session, cache_ttl_minutes: int | None = None, user_id: int | None = None
+) -> PriceRefreshResult:
+    """Refreshes every priceable asset's current_price — only `user_id`'s assets when given
+    (the manual refresh route), every owner's otherwise (the background job). Never raises — a single
     bad/unknown symbol is recorded in the result and skipped, not fatal to the
     rest of the batch. Consults/populates PriceCache first, so a symbol
     fetched within cache_ttl_minutes (default: settings.price_cache_ttl_minutes)
     doesn't trigger another external call."""
     result = PriceRefreshResult()
-    assets = db.query(Asset).all()
+    query = db.query(Asset)
+    if user_id is not None:
+        query = query.filter(Asset.user_id == user_id)
+    assets = query.all()
     now = datetime.now(UTC).replace(tzinfo=None)
     ttl = cache_ttl_minutes if cache_ttl_minutes is not None else get_settings().price_cache_ttl_minutes
 
@@ -197,6 +203,6 @@ def refresh_all_asset_prices(db: Session, cache_ttl_minutes: int | None = None) 
         asset.price_updated_at = now
         result.updated.append(asset.symbol)
 
-    sync_all_account_valuations_from_holdings(db)
+    sync_all_account_valuations_from_holdings(db, user_id)
     db.commit()
     return result

@@ -13,12 +13,14 @@ from app.modules.wealth.services import fx
 logger = logging.getLogger(__name__)
 
 
-def get_total_liabilities(db: Session, reference_currency: str | None = None) -> tuple[Decimal, list[int]]:
+def get_total_liabilities(
+    db: Session, user_id: int, reference_currency: str | None = None
+) -> tuple[Decimal, list[int]]:
     """Returns (total, unconverted_liability_ids). A liability whose currency has no available FX
     rate (see fx.FxRateUnavailableError) is excluded from the total — never fabricated as 1:1 —
     and its id is reported so the caller can surface that the total is partial."""
     reference_currency = reference_currency or get_settings().reference_currency
-    liabilities = db.query(Liability).all()
+    liabilities = db.query(Liability).filter(Liability.user_id == user_id).all()
     total = Decimal(0)
     unconverted: list[int] = []
     for liability in liabilities:
@@ -29,7 +31,7 @@ def get_total_liabilities(db: Session, reference_currency: str | None = None) ->
     return total, unconverted
 
 
-def get_current_net_worth(db: Session, reference_currency: str | None = None) -> dict:
+def get_current_net_worth(db: Session, user_id: int, reference_currency: str | None = None) -> dict:
     """Latest known valuation of each account, minus total liabilities. All
     values converted into reference_currency (default: settings.reference_currency)
     from each account's/liability's own currency, using the current spot FX rate.
@@ -43,6 +45,7 @@ def get_current_net_worth(db: Session, reference_currency: str | None = None) ->
     latest_per_account = (
         db.query(Valuation)
         .options(joinedload(Valuation.account))
+        .filter(Valuation.user_id == user_id)
         .order_by(Valuation.account_id, Valuation.date.desc(), Valuation.id.desc())
         .all()
     )
@@ -58,7 +61,7 @@ def get_current_net_worth(db: Session, reference_currency: str | None = None) ->
         except fx.FxRateUnavailableError:
             unconverted_accounts.append(valuation.account_id)
 
-    total_liabilities, unconverted_liabilities = get_total_liabilities(db, reference_currency)
+    total_liabilities, unconverted_liabilities = get_total_liabilities(db, user_id, reference_currency)
 
     return {
         "total_assets": total_assets,
@@ -69,7 +72,7 @@ def get_current_net_worth(db: Session, reference_currency: str | None = None) ->
     }
 
 
-def get_net_worth_history(db: Session, reference_currency: str | None = None) -> list[dict]:
+def get_net_worth_history(db: Session, user_id: int, reference_currency: str | None = None) -> list[dict]:
     """
     Net worth over time, built from valuation history. Each account is
     forward-filled between two known valuations to reconstruct a continuous
@@ -99,6 +102,7 @@ def get_net_worth_history(db: Session, reference_currency: str | None = None) ->
     valuations = (
         db.query(Valuation)
         .options(joinedload(Valuation.account))
+        .filter(Valuation.user_id == user_id)
         .order_by(Valuation.account_id, Valuation.date, Valuation.id)
         .all()
     )
@@ -133,7 +137,7 @@ def get_net_worth_history(db: Session, reference_currency: str | None = None) ->
     # filter at all, which would otherwise subtract every loan's present-day balance even from
     # dates years before it existed.
     liability_balances = []
-    for liability in db.query(Liability).all():
+    for liability in db.query(Liability).filter(Liability.user_id == user_id).all():
         try:
             amount = fx.convert(db, liability.remaining_amount, liability.currency, reference_currency)
         except fx.FxRateUnavailableError:

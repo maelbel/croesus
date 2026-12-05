@@ -6,12 +6,13 @@ from sqlalchemy import Boolean, Date, DateTime, ForeignKey, Numeric, String
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.core.database import Base
+from app.core.ownership import Owned
 
 if TYPE_CHECKING:
     from app.modules.wealth.models.account import Account
 
 
-class Valuation(Base):
+class Valuation(Owned, Base):
     __tablename__ = "valuations"
 
     id: Mapped[int] = mapped_column(primary_key=True)

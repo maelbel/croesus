@@ -5,9 +5,10 @@ from sqlalchemy import DateTime, Numeric, String
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.core.database import Base
+from app.core.ownership import Owned
 
 
-class Envelope(Base):
+class Envelope(Owned, Base):
     """YNAB-style budget allocation bucket — distinct from account type."""
 
     __tablename__ = "envelopes"

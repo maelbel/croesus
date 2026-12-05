@@ -1778,7 +1778,7 @@
     },
     "/assets/refresh-prices": {
       "post": {
-        "description": "Manual trigger alongside the automatic background refresh (see app/main.py).",
+        "description": "Manual trigger alongside the automatic background refresh (see app/main.py). Only\nrefreshes the current user's assets, so the result never lists another owner's symbols.",
         "operationId": "refresh_prices_assets_refresh_prices_post",
         "responses": {
           "200": {

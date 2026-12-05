@@ -16,6 +16,7 @@ from decimal import Decimal
 
 from sqlalchemy.orm import Session
 
+from app.modules.wealth.models.account import Account
 from app.modules.wealth.models.asset import Asset
 from app.modules.wealth.models.valuation import Valuation
 
@@ -69,6 +70,7 @@ def sync_account_valuation_from_holdings(db: Session, account_id: int) -> None:
     else:
         db.add(
             Valuation(
+                user_id=db.get(Account, account_id).user_id,
                 account_id=account_id,
                 date=today,
                 value=total,
@@ -78,7 +80,11 @@ def sync_account_valuation_from_holdings(db: Session, account_id: int) -> None:
         )
 
 
-def sync_all_account_valuations_from_holdings(db: Session) -> None:
-    account_ids = [row[0] for row in db.query(Asset.account_id).distinct().all()]
+def sync_all_account_valuations_from_holdings(db: Session, user_id: int | None = None) -> None:
+    """Every owner's accounts, or only `user_id`'s when given."""
+    query = db.query(Asset.account_id)
+    if user_id is not None:
+        query = query.filter(Asset.user_id == user_id)
+    account_ids = [row[0] for row in query.distinct().all()]
     for account_id in account_ids:
         sync_account_valuation_from_holdings(db, account_id)
