@@ -2,10 +2,15 @@ from logging.config import fileConfig
 
 from sqlalchemy import engine_from_config, pool
 
+# Importing each module's models package registers its tables on Base.metadata,
+# which autogenerate compares against. A new module must be added here.
+import app.modules.auth.models
+import app.modules.budget.models
+import app.modules.dashboard.models
+import app.modules.wealth.models  # noqa: F401
 from alembic import context
 from app.core.config import get_settings
 from app.core.database import Base
-from app.models import *
 
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.

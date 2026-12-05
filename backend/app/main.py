@@ -8,23 +8,23 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware
 
-from app.api.routes import (
-    accounts,
-    assets,
-    auth,
-    dashboard,
-    dashboard_layout,
-    envelopes,
-    fx,
-    liabilities,
-    valuations,
-)
 from app.core import oidc
 from app.core.config import DEFAULT_JWT_SECRET, get_settings
 from app.core.database import SessionLocal
 from app.core.security import decode_access_token, hash_password
-from app.models.user import User
-from app.services.pricing import refresh_all_asset_prices
+from app.modules.auth.models.user import User
+from app.modules.auth.routes import auth
+from app.modules.budget.routes import envelopes
+from app.modules.dashboard.routes import dashboard_layout
+from app.modules.wealth.routes import (
+    accounts,
+    assets,
+    dashboard,
+    fx,
+    liabilities,
+    valuations,
+)
+from app.modules.wealth.services.pricing import refresh_all_asset_prices
 
 logger = logging.getLogger(__name__)
 
@@ -55,7 +55,7 @@ def _seed_admin_user() -> None:
     ADMIN_PASSWORD and restarting, with no separate admin CLI/flow.
 
     OIDC-only accounts aren't seeded here — they're created lazily on first
-    successful OIDC login instead (see api/routes/auth.py).
+    successful OIDC login instead (see modules/auth/routes/auth.py).
     """
     if not settings.password_enabled:
         return

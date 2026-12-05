@@ -22,6 +22,7 @@ jobs:
       - run: uv run python -c "from app.main import app"
         env:
           DATABASE_URL: sqlite:///./ci.db
+      - run: uv run pytest
 
   frontend:
     runs-on: ubuntu-latest
