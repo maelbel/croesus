@@ -1,4 +1,4 @@
-"""Brute-force throttle for /auth/login and /auth/oidc/callback (see app/api/routes/auth.py) — a
+"""Brute-force throttle for /auth/login and /auth/oidc/callback (see app/modules/auth/routes/auth.py) — a
 single-admin self-hosted instance with password auth enabled otherwise has no limit on login
 attempts. Deliberately in-process/in-memory (slowapi's default), not Redis-backed — this project
 targets a single backend instance (Docker container or desktop sidecar), not a multi-instance

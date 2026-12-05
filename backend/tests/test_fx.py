@@ -3,8 +3,8 @@ from decimal import Decimal
 
 import pytest
 
-from app.models.fx_rate_cache import FxRateCache
-from app.services import fx
+from app.modules.wealth.models.fx_rate_cache import FxRateCache
+from app.modules.wealth.services import fx
 
 
 def _fresh(db, base: str, quote: str, rate: str, age: timedelta = timedelta(minutes=1)) -> FxRateCache:

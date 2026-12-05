@@ -24,13 +24,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from dateutil.relativedelta import relativedelta
 
 from app.core.database import SessionLocal
-from app.models.account import Account, AccountType
-from app.models.asset import Asset, AssetClass
-from app.models.currency import Currency
-from app.models.dashboard_layout import DashboardLayout
-from app.models.envelope import Envelope
-from app.models.liability import Liability, LiabilityType
-from app.models.valuation import Valuation
+from app.modules.budget.models.envelope import Envelope
+from app.modules.dashboard.models.dashboard_layout import DashboardLayout
+from app.modules.wealth.models.account import Account, AccountType
+from app.modules.wealth.models.asset import Asset, AssetClass
+from app.modules.wealth.models.currency import Currency
+from app.modules.wealth.models.liability import Liability, LiabilityType
+from app.modules.wealth.models.valuation import Valuation
 
 random.seed(42)
 

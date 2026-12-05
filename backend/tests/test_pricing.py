@@ -1,11 +1,11 @@
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
-from app.models.account import Account, AccountType
-from app.models.asset import Asset, AssetClass
-from app.models.currency import Currency
-from app.models.price_cache import PriceCache
-from app.services import pricing
+from app.modules.wealth.models.account import Account, AccountType
+from app.modules.wealth.models.asset import Asset, AssetClass
+from app.modules.wealth.models.currency import Currency
+from app.modules.wealth.models.price_cache import PriceCache
+from app.modules.wealth.services import pricing
 
 
 def _account(db) -> Account:

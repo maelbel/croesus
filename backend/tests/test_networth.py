@@ -1,7 +1,7 @@
 from datetime import date
 from decimal import Decimal
 
-from app.models import (
+from app.modules.wealth.models import (
     Account,
     AccountType,
     Currency,
@@ -9,8 +9,8 @@ from app.models import (
     LiabilityType,
     Valuation,
 )
-from app.services import networth
-from app.services.fx import FxRateUnavailableError
+from app.modules.wealth.services import networth
+from app.modules.wealth.services.fx import FxRateUnavailableError
 
 
 def _account(db, name="Checking", currency=Currency.EUR, type_=AccountType.CHECKING) -> Account:
