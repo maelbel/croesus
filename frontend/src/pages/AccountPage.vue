@@ -39,6 +39,7 @@ import TransactionsTable from '../components/cashflow/TransactionsTable.vue'
 import TransactionFormModal from '../components/cashflow/TransactionFormModal.vue'
 import ImportSlideover from '../components/cashflow/ImportSlideover.vue'
 import ReconciliationAlert from '../components/cashflow/ReconciliationAlert.vue'
+import { useCategories } from '../composables/useCategories'
 
 const props = defineProps<{ id: string }>()
 
@@ -50,6 +51,7 @@ const currencyStore = useCurrencyStore()
 const valuationsStore = useValuationsStore()
 const assetsStore = useAssetsStore()
 const cashflowStore = useCashflowStore()
+useCategories()
 
 const account = computed<Account | null>(
   () => accountsStore.accounts.find((a) => a.id === Number(props.id)) ?? null,
@@ -505,6 +507,7 @@ const detailTabs = computed(() => [
             :accounts="[account]"
             @edit="transactionForm?.openEdit($event)"
             @remove="removeTransaction"
+            @categorize="(transaction, categoryId) => cashflowStore.categorize([transaction.id], categoryId)"
           />
           <UEmpty
             v-else

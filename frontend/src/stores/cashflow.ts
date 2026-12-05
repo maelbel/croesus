@@ -16,6 +16,7 @@ import type {
 import { transactionQueryString } from '../lib/cashflow'
 import { useValuationsStore } from './valuations'
 import { useNetWorthStore } from './networth'
+import { useEnvelopesStore } from './envelopes'
 
 // The cash flow ledger. Every change here also changes cash accounts' derived valuations on the
 // server (and so net worth), which is why each mutation reloads those stores afterwards.
@@ -51,15 +52,37 @@ export const useCashflowStore = defineStore('cashflow', () => {
     }
   }
 
-  /** Reload everything a ledger change affects. */
+  /** Reload everything a ledger change affects, linked envelopes included (they follow the
+   * spending in their categories). */
   async function refreshAfterLedgerChange(accountId?: number) {
     await Promise.all([
       fetchTransactions(),
       fetchImports(),
       useValuationsStore().fetchAll(),
       useNetWorthStore().fetchAll(),
+      useEnvelopesStore().fetchAll(),
       ...(accountId !== undefined ? [fetchReconciliation(accountId)] : []),
     ])
+  }
+
+  /** Reload what a category change affects: the listed transactions and linked envelopes. */
+  async function refreshAfterCategorizing() {
+    await Promise.all([fetchTransactions(), useEnvelopesStore().fetchAll()])
+  }
+
+  /** The uncategorized inbox (up to 1000 rows), without touching the filtered list above. */
+  function fetchUncategorized() {
+    return api.get<Transaction[]>(`/cashflow/transactions?uncategorized=true&limit=1000`)
+  }
+
+  /** Set (or clear, with null) the category of several transactions by hand. */
+  async function categorize(transactionIds: number[], categoryId: number | null) {
+    if (transactionIds.length === 0) return
+    await api.post<Transaction[]>('/cashflow/transactions/categorize', {
+      transaction_ids: transactionIds,
+      category_id: categoryId,
+    })
+    await refreshAfterCategorizing()
   }
 
   async function createTransaction(payload: TransactionCreate) {
@@ -127,6 +150,9 @@ export const useCashflowStore = defineStore('cashflow', () => {
     fetchImports,
     fetchReconciliation,
     refreshAfterLedgerChange,
+    refreshAfterCategorizing,
+    categorize,
+    fetchUncategorized,
     createTransaction,
     updateTransaction,
     removeTransaction,

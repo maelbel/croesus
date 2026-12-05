@@ -13,11 +13,20 @@ import TransactionFormModal from '../components/cashflow/TransactionFormModal.vu
 import ImportSlideover from '../components/cashflow/ImportSlideover.vue'
 import ImportsList from '../components/cashflow/ImportsList.vue'
 import PageLoadingSkeleton from '../components/PageLoadingSkeleton.vue'
+import CashflowInbox from '../components/cashflow/CashflowInbox.vue'
+import CategoriesManager from '../components/cashflow/CategoriesManager.vue'
+import RulesManager from '../components/cashflow/RulesManager.vue'
+import CategoryPicker from '../components/cashflow/CategoryPicker.vue'
+import { useCategories } from '../composables/useCategories'
+import { errorMessage } from '../lib/errors'
+import { useToast } from '@nuxt/ui/composables'
 
 const { t } = useI18n()
 const accountsStore = useAccountsStore()
 const cashflowStore = useCashflowStore()
 const remove = useDeleteAction('transaction')
+const toast = useToast()
+useCategories({ withRules: true })
 
 const accounts = computed(() => cashAccounts(accountsStore.accounts))
 const allAccounts = 'all'
@@ -25,7 +34,8 @@ const accountFilter = ref<number | typeof allAccounts>(allAccounts)
 const search = ref('')
 const dateFrom = ref('')
 const dateTo = ref('')
-const activeTab = ref<'transactions' | 'imports'>('transactions')
+const categoryFilter = ref<number | null>(null)
+const activeTab = ref<'transactions' | 'inbox' | 'imports' | 'categories'>('transactions')
 const importOpen = ref(false)
 const transactionForm = ref<InstanceType<typeof TransactionFormModal> | null>(null)
 
@@ -40,6 +50,7 @@ function load() {
     date_from: dateFrom.value || undefined,
     date_to: dateTo.value || undefined,
     search: search.value || undefined,
+    category_id: categoryFilter.value ?? undefined,
   })
 }
 
@@ -49,7 +60,7 @@ watch(search, () => {
   clearTimeout(searchTimer)
   searchTimer = setTimeout(load, 300)
 })
-watch([accountFilter, dateFrom, dateTo], load)
+watch([accountFilter, dateFrom, dateTo, categoryFilter], load)
 
 onMounted(() => {
   load()
@@ -70,8 +81,18 @@ useSecondaryPageAction(() => t('cashflow.addTitle'), () => transactionForm.value
 
 const tabs = computed(() => [
   { label: t('cashflow.tabTransactions'), value: 'transactions', slot: 'transactions' as const },
+  { label: t('inbox.tab'), value: 'inbox', slot: 'inbox' as const },
   { label: t('cashflow.tabImports'), value: 'imports', slot: 'imports' as const },
+  { label: t('categories.tab'), value: 'categories', slot: 'categories' as const },
 ])
+
+async function categorize(transaction: Transaction, categoryId: number | null) {
+  try {
+    await cashflowStore.categorize([transaction.id], categoryId)
+  } catch (error) {
+    toast.add({ title: t('entities.transaction.saveError'), description: errorMessage(error), color: 'rust' })
+  }
+}
 
 function removeTransaction(transaction: Transaction) {
   return remove(t('cashflow.deleteConfirm', { label: transaction.label_clean }), () =>
@@ -107,6 +128,9 @@ function removeTransaction(transaction: Transaction) {
             <UFormField :label="t('cashflow.filterTo')">
               <UInput v-model="dateTo" type="date" class="w-40" />
             </UFormField>
+            <UFormField :label="t('cashflow.columnCategory')">
+              <CategoryPicker v-model="categoryFilter" :none-label="t('categories.all')" />
+            </UFormField>
             <UFormField :label="t('cashflow.filterSearch')" class="min-w-48 flex-1">
               <UInput v-model="search" icon="i-lucide-search" :placeholder="t('cashflow.filterSearchPlaceholder')" class="w-full" />
             </UFormField>
@@ -126,6 +150,7 @@ function removeTransaction(transaction: Transaction) {
             show-account
             @edit="transactionForm?.openEdit($event)"
             @remove="removeTransaction"
+            @categorize="categorize"
           />
           <UEmpty
             v-else
@@ -134,6 +159,19 @@ function removeTransaction(transaction: Transaction) {
             :description="t('cashflow.emptyDescription')"
             class="neu-inset"
           />
+        </div>
+      </template>
+
+      <template #inbox>
+        <div class="pt-4">
+          <CashflowInbox v-if="activeTab === 'inbox'" :accounts="accounts" />
+        </div>
+      </template>
+
+      <template #categories>
+        <div class="flex flex-col gap-10 pt-4">
+          <RulesManager :accounts="accounts" />
+          <CategoriesManager />
         </div>
       </template>
 
