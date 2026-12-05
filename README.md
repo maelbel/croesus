@@ -64,6 +64,8 @@ means exactly one thing: **wealth, tracked over the long run.**
 - 💹 **Automatic price tracking** — give a stock, ETF, fund, or crypto
   holding a symbol and its market value (and the account it's in) updates
   itself from Yahoo Finance/CoinGecko, on a schedule or on demand.
+  Multi-currency accounts are converted to your reference currency using
+  exchange rates from Frankfurter (ECB daily rates).
 - 🆘 **Emergency fund tracking** — a target goal with a progress bar, not
   just another line in a spreadsheet.
 - ✉️ **Budget envelopes** — YNAB-style allocation buckets, kept distinct from
@@ -300,6 +302,9 @@ Nuxt UI · Pinia · Tauri · PostgreSQL · Docker
 Contributions are welcome — see [CONTRIBUTING.md](./CONTRIBUTING.md) for the
 workflow and commit message conventions. Releases are fully automated; see
 [docs/RELEASING.md](./docs/RELEASING.md) if you're a maintainer.
+
+Found a security issue? See [SECURITY.md](./SECURITY.md) for how to report
+it privately.
 
 ## License
 

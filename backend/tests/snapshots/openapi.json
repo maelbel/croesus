@@ -811,6 +811,24 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "LatestRelease": {
+        "properties": {
+          "url": {
+            "title": "Url",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "string"
+          }
+        },
+        "required": [
+          "version",
+          "url"
+        ],
+        "title": "LatestRelease",
+        "type": "object"
+      },
       "LiabilityCreate": {
         "properties": {
           "currency": {
@@ -1312,6 +1330,10 @@
             "title": "Date",
             "type": "string"
           },
+          "fully_priced": {
+            "title": "Fully Priced",
+            "type": "boolean"
+          },
           "id": {
             "title": "Id",
             "type": "integer"
@@ -1338,6 +1360,7 @@
           "value",
           "id",
           "account_id",
+          "fully_priced",
           "created_at"
         ],
         "title": "ValuationRead",
@@ -2720,6 +2743,35 @@
         "summary": "Update Item",
         "tags": [
           "valuations"
+        ]
+      }
+    },
+    "/version/latest-release": {
+      "get": {
+        "operationId": "latest_release_version_latest_release_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/LatestRelease"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ],
+                  "title": "Response Latest Release Version Latest Release Get"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Latest Release",
+        "tags": [
+          "version"
         ]
       }
     }

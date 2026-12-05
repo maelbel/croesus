@@ -64,7 +64,7 @@ def _boundary_violations(source_dir: Path, allowed: tuple[str, ...]) -> list[str
 
 
 def test_modules_are_discovered():
-    assert {"auth", "budget", "dashboard", "wealth"} <= set(MODULE_NAMES)
+    assert {"auth", "budget", "dashboard", "system", "wealth"} <= set(MODULE_NAMES)
 
 
 @pytest.mark.parametrize("module", MODULE_NAMES)

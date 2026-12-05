@@ -19,10 +19,12 @@ jobs:
       - run: uv run alembic upgrade head
         env:
           DATABASE_URL: sqlite:///./ci.db
+      - run: uv run pytest
+        env:
+          DATABASE_URL: sqlite:///./ci.db
       - run: uv run python -c "from app.main import app"
         env:
           DATABASE_URL: sqlite:///./ci.db
-      - run: uv run pytest
 
   frontend:
     runs-on: ubuntu-latest
@@ -39,6 +41,7 @@ jobs:
           cache-dependency-path: frontend/pnpm-lock.yaml
       - run: pnpm install --frozen-lockfile
       - run: pnpm lint
+      - run: pnpm test
       - run: pnpm build
 
   tauri-check:

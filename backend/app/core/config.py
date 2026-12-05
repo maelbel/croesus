@@ -19,6 +19,11 @@ class Settings(BaseSettings):
     admin_password: str | None = None
     jwt_secret: str = DEFAULT_JWT_SECRET
     jwt_expires_minutes: int = 60
+    # Per-client-IP throttle on /auth/login and /auth/oidc/callback (see app/core/rate_limit.py) —
+    # brute-force protection for the single admin account. High enough that a real user
+    # mistyping their password a few times, or the desktop app's OIDC redirect flow, is never
+    # affected.
+    rate_limit_auth_per_minute: int = 10
 
     oidc_issuer: str | None = None
     oidc_client_id: str | None = None
@@ -42,6 +47,13 @@ class Settings(BaseSettings):
     reference_currency: str = "EUR"
     # Frankfurter (ECB rates) only updates ~once/day, so a long TTL is fine.
     fx_rate_cache_ttl_minutes: int = 720
+
+    # Periodically checks GitHub for a newer Croesus release, surfaced as an "update available"
+    # indicator in Settings -> About. Disable for an air-gapped self-hosted instance, or one that
+    # just doesn't want the outbound call.
+    update_check_enabled: bool = True
+    # GitHub releases are infrequent, so a long TTL is fine.
+    update_check_cache_ttl_minutes: int = 720
 
     @property
     def password_enabled(self) -> bool:
