@@ -1,9 +1,13 @@
 """Fill the database with realistic sample data for local/dev use.
 
-Wipes existing accounts/assets/valuations/liabilities/envelopes/dashboard
-layout and replaces them with a fixed, reproducible sample net worth (same
-output every run). Never run this against a real/production database — it
-deletes data.
+Wipes everything these tables hold — accounts, valuations, assets, liabilities and their
+balance history, envelopes, the dashboard layout, and all cash flow data (transactions, imports,
+CSV layouts, payees, rules, categories and the links between them) — and replaces it with a
+fixed, reproducible sample (same output every run). Never run this against a real/production
+database — it deletes data.
+
+The cash flow part (scripts/seed_cashflow.py) generates six months of transactions and runs them
+through the app's own services, so every Phase 5 screen has data that behaves like a real import.
 
 Usage:
     uv run python scripts/seed.py --yes
@@ -27,14 +31,26 @@ from app.core.config import get_settings
 from app.core.database import SessionLocal
 from app.core.users import configured_owner_username, get_or_create_user
 from app.modules.budget.models.envelope import Envelope
+from app.modules.cashflow.models import (
+    Category,
+    CsvLayout,
+    Import,
+    Payee,
+    PayeeAlias,
+    Rule,
+    Transaction,
+)
 from app.modules.dashboard.models.dashboard_layout import DashboardLayout
 from app.modules.wealth.models.account import Account, AccountType
 from app.modules.wealth.models.asset import Asset, AssetClass
 from app.modules.wealth.models.currency import Currency
 from app.modules.wealth.models.liability import Liability, LiabilityType
+from app.modules.wealth.models.liability_balance import LiabilityBalance
 from app.modules.wealth.models.valuation import Valuation
+from app.platform.links import Link
+from scripts.seed_cashflow import seed_cash_flow
 
-random.seed(42)
+RANDOM_SEED = 42
 
 MIN_HISTORY_MONTHS = 12
 MAX_HISTORY_MONTHS = 60
@@ -104,15 +120,42 @@ def valuation_series(
     return out
 
 
+# Every table the seed fills, in an order that respects their foreign keys (links point at rows of
+# any type, so they go first). Deleting explicitly matters on SQLite, which doesn't enforce the
+# foreign keys' ON DELETE CASCADE and would otherwise keep orphaned rows.
+WIPE_ORDER = [
+    Link,
+    Transaction,
+    Import,
+    CsvLayout,
+    Rule,
+    PayeeAlias,
+    Payee,
+    Category,
+    LiabilityBalance,
+    Valuation,
+    Asset,
+    Account,
+    Liability,
+    Envelope,
+    DashboardLayout,
+]
+
+
+def wipe(db) -> None:
+    for model in WIPE_ORDER:
+        if model is Category:
+            # Subcategories before their parents (one statement per level keeps PostgreSQL happy too).
+            db.query(Category).filter(Category.parent_id.isnot(None)).delete(synchronize_session=False)
+        db.query(model).delete(synchronize_session=False)
+
+
 def seed() -> None:
+    # Reset here, not at import: seeding twice in one process must give the same data both times.
+    random.seed(RANDOM_SEED)
     db = SessionLocal()
     try:
-        db.query(Valuation).delete()
-        db.query(Asset).delete()
-        db.query(Account).delete()
-        db.query(Liability).delete()
-        db.query(Envelope).delete()
-        db.query(DashboardLayout).delete()
+        wipe(db)
 
         # Everything belongs to the owner the app will resolve requests to under the current
         # auth configuration (the implicit local user when auth is disabled).
@@ -402,13 +445,24 @@ def seed() -> None:
         db.add_all(envelopes)
 
         db.add(DashboardLayout(user_id=owner.id, widgets=DASHBOARD_WIDGETS))
+        db.flush()
+
+        cash_flow = seed_cash_flow(
+            db,
+            owner,
+            accounts={account.name: account for account in accounts},
+            liabilities={liability.name: liability for liability in liabilities},
+            envelope_color="#22c55e",
+            today=today,
+        )
 
         db.commit()
 
         print(
             f"Seeded {len(accounts)} accounts, {n_valuations} valuations, "
-            f"{len(assets)} assets, {len(liabilities)} liabilities, {len(envelopes)} envelopes, "
-            f"{len(DASHBOARD_WIDGETS)} dashboard widgets."
+            f"{len(assets)} assets, {len(liabilities)} liabilities, {len(envelopes) + cash_flow['linked envelopes']} envelopes, "
+            f"{len(DASHBOARD_WIDGETS)} dashboard widgets, {cash_flow['transactions']} transactions, "
+            f"{cash_flow['rules']} rules, {cash_flow['transfers']} transfers."
         )
     finally:
         db.close()
