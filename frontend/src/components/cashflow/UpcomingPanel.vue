@@ -2,7 +2,8 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useToast } from '@nuxt/ui/composables'
-import type { Account } from '../../api/types'
+import type { TableColumn } from '@nuxt/ui'
+import type { Account, ExpectedPayment } from '../../api/types'
 import { useRecurringStore } from '../../stores/recurring'
 import { errorMessage } from '../../lib/errors'
 import { formatCurrency, formatDate, formatSignedCurrency } from '../../lib/format'
@@ -27,6 +28,12 @@ const currency = computed(() => account.value?.currency)
 const upcoming = computed(() => (accountId.value !== undefined ? recurringStore.upcoming[accountId.value] : undefined))
 const suggestions = computed(() => suggestionsFor(recurringStore.items, accountId.value))
 const loading = ref(false)
+
+const expectedColumns = computed<TableColumn<ExpectedPayment>[]>(() => [
+  { id: 'date', header: t('upcoming.columnDate'), meta: { class: { td: 'whitespace-nowrap text-muted font-bold' } } },
+  { id: 'payee', header: t('upcoming.columnPayee') },
+  { id: 'amount', header: t('upcoming.columnAmount'), meta: { class: { th: 'text-right', td: 'text-right whitespace-nowrap' } } },
+])
 const detecting = ref(false)
 
 async function load() {
@@ -102,22 +109,20 @@ watch(accountId, load)
             <h2 id="expected-title" class="text-lg font-extrabold">{{ t('upcoming.expectedTitle') }}</h2>
             <span class="text-sm text-muted">{{ t('upcoming.expectedHint') }}</span>
           </div>
-          <ul v-if="upcoming.payments.length">
-            <li
-              v-for="payment in upcoming.payments"
-              :key="`${payment.recurring_id}-${payment.date}`"
-              class="flex items-center gap-4 border-t border-default px-5 py-3"
-            >
-              <span class="w-24 flex-none text-sm font-bold text-muted">{{ formatDate(payment.date) }}</span>
-              <span class="min-w-0 flex-1">
-                <span class="block truncate font-bold">{{ payment.payee_name }}</span>
-                <span class="block text-xs text-muted">{{ t(`recurring.kind.${payment.kind}`) }} · {{ t(`recurring.interval.${payment.interval}`) }}</span>
+          <UTable v-if="upcoming.payments.length" :data="upcoming.payments" :columns="expectedColumns">
+            <template #date-cell="{ row }">{{ formatDate(row.original.date) }}</template>
+            <template #payee-cell="{ row }">
+              <span class="block font-bold whitespace-normal">{{ row.original.payee_name }}</span>
+              <span class="block text-xs text-muted">
+                {{ t(`recurring.kind.${row.original.kind}`) }} · {{ t(`recurring.interval.${row.original.interval}`) }}
               </span>
-              <span class="flex-none font-extrabold" :class="payment.kind === 'income' ? 'text-primary' : ''">
-                {{ formatSignedCurrency(Number(payment.amount), currency) }}
+            </template>
+            <template #amount-cell="{ row }">
+              <span class="font-extrabold" :class="row.original.kind === 'income' ? 'text-primary' : ''">
+                {{ formatSignedCurrency(Number(row.original.amount), currency) }}
               </span>
-            </li>
-          </ul>
+            </template>
+          </UTable>
           <p v-else class="border-t border-default px-5 py-4 text-sm text-muted">{{ t('upcoming.expectedEmpty') }}</p>
         </section>
 

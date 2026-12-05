@@ -8,7 +8,7 @@ import { useScheduleLabel } from '../../composables/useScheduleLabel'
 import { errorMessage } from '../../lib/errors'
 import { formatCurrency, formatDate } from '../../lib/format'
 
-defineProps<{ suggestions: Recurring[]; currency?: Currency }>()
+const props = defineProps<{ suggestions: Recurring[]; currency?: Currency }>()
 const { t } = useI18n()
 const toast = useToast()
 const recurringStore = useRecurringStore()
@@ -31,39 +31,52 @@ async function answer(suggestion: Recurring, confirmed: boolean) {
     pending.value = null
   }
 }
+
+function title(suggestion: Recurring): string {
+  return `${suggestion.payee_name} · ${formatCurrency(suggestion.amount, props.currency)} · ${t(`recurring.kind.${suggestion.kind}`)}`
+}
+
+function description(suggestion: Recurring): string {
+  return t('recurring.suggestionSeen', {
+    schedule: scheduleLabel(suggestion),
+    dates: suggestion.payment_dates.slice(-3).map(formatDate).join(', '),
+    next: formatDate(suggestion.next_date),
+  })
+}
+
+function actions(suggestion: Recurring) {
+  return [
+    {
+      label: t(suggestion.kind === 'income' ? 'recurring.confirmIncome' : 'recurring.confirmExpense'),
+      color: 'primary' as const,
+      loading: pending.value === suggestion.id,
+      disabled: pending.value !== null,
+      onClick: () => answer(suggestion, true),
+    },
+    {
+      label: t('recurring.notRecurring'),
+      color: 'neutral' as const,
+      variant: 'outline' as const,
+      disabled: pending.value !== null,
+      onClick: () => answer(suggestion, false),
+    },
+  ]
+}
 </script>
 
 <template>
-  <section
-    v-if="suggestions.length"
-    :aria-label="t('recurring.suggestionsTitle')"
-    class="flex flex-col gap-4 rounded-2xl border border-dashed border-primary/50 bg-primary/5 p-5"
-  >
+  <section v-if="suggestions.length" :aria-label="t('recurring.suggestionsTitle')" class="flex flex-col gap-3">
     <h2 class="text-xs font-bold tracking-wider text-primary uppercase">{{ t('recurring.suggestionsTitle') }}</h2>
-    <div v-for="suggestion in suggestions" :key="suggestion.id" class="flex flex-col gap-3">
-      <div>
-        <p class="text-[16px] font-extrabold">
-          {{ suggestion.payee_name }} · {{ formatCurrency(suggestion.amount, currency) }}
-          <span class="text-sm font-bold text-muted">{{ t(`recurring.kind.${suggestion.kind}`) }}</span>
-        </p>
-        <p class="mt-1 text-sm text-toned">
-          {{
-            t('recurring.suggestionSeen', {
-              schedule: scheduleLabel(suggestion),
-              dates: suggestion.payment_dates.slice(-3).map(formatDate).join(', '),
-              next: formatDate(suggestion.next_date),
-            })
-          }}
-        </p>
-      </div>
-      <div class="flex flex-wrap gap-2">
-        <UButton :loading="pending === suggestion.id" :disabled="pending !== null" @click="answer(suggestion, true)">
-          {{ t(suggestion.kind === 'income' ? 'recurring.confirmIncome' : 'recurring.confirmExpense') }}
-        </UButton>
-        <UButton color="neutral" variant="outline" :disabled="pending !== null" @click="answer(suggestion, false)">
-          {{ t('recurring.notRecurring') }}
-        </UButton>
-      </div>
-    </div>
+    <UAlert
+      v-for="suggestion in suggestions"
+      :key="suggestion.id"
+      color="primary"
+      variant="subtle"
+      icon="i-lucide-repeat"
+      orientation="vertical"
+      :title="title(suggestion)"
+      :description="description(suggestion)"
+      :actions="actions(suggestion)"
+    />
   </section>
 </template>
