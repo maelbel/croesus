@@ -27,6 +27,12 @@ const router = createRouter({
       // set dynamically via usePageTitle (see composables/usePageTitle.ts).
     },
     {
+      path: '/cashflow',
+      name: 'cashflow',
+      component: () => import('../pages/CashflowPage.vue'),
+      meta: { kicker: 'router.cashflow.kicker', title: 'router.cashflow.title' },
+    },
+    {
       path: '/liabilities',
       name: 'liabilities',
       component: () => import('../pages/LiabilitiesPage.vue'),

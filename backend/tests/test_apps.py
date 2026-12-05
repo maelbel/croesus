@@ -18,12 +18,13 @@ def test_lists_every_app_in_navigation_order_all_on_by_default(users):
     api, alice, _ = users
     apps = api.act_as(alice).get("/apps").json()
 
-    assert [app["id"] for app in apps] == ["dashboard", "accounts", "liabilities", "envelopes"]
+    assert [app["id"] for app in apps] == ["dashboard", "accounts", "cashflow", "liabilities", "envelopes"]
     assert all(app["enabled"] for app in apps)
-    assert [app["route"] for app in apps] == ["/", "/accounts", "/liabilities", "/envelopes"]
+    assert [app["route"] for app in apps] == ["/", "/accounts", "/cashflow", "/liabilities", "/envelopes"]
     assert {app["id"]: app["can_hide"] for app in apps} == {
         "dashboard": False,
         "accounts": False,
+        "cashflow": True,
         "liabilities": True,
         "envelopes": True,
     }
