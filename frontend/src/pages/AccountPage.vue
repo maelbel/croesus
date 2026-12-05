@@ -39,6 +39,9 @@ import TransactionsTable from '../components/cashflow/TransactionsTable.vue'
 import TransactionFormModal from '../components/cashflow/TransactionFormModal.vue'
 import ImportSlideover from '../components/cashflow/ImportSlideover.vue'
 import ReconciliationAlert from '../components/cashflow/ReconciliationAlert.vue'
+import TransferPairModal from '../components/cashflow/TransferPairModal.vue'
+import { cashAccounts } from '../lib/cashflow'
+import { usePayeesStore } from '../stores/payees'
 import { useCategories } from '../composables/useCategories'
 
 const props = defineProps<{ id: string }>()
@@ -52,6 +55,9 @@ const valuationsStore = useValuationsStore()
 const assetsStore = useAssetsStore()
 const cashflowStore = useCashflowStore()
 useCategories()
+const payeesStore = usePayeesStore()
+if (!payeesStore.loaded) payeesStore.fetchAll()
+const pairing = ref<Transaction | null>(null)
 
 const account = computed<Account | null>(
   () => accountsStore.accounts.find((a) => a.id === Number(props.id)) ?? null,
@@ -483,6 +489,7 @@ const detailTabs = computed(() => [
 
     <template v-if="isCash">
       <TransactionFormModal ref="transactionForm" :accounts="[account]" />
+      <TransferPairModal :transaction="pairing" :accounts="cashAccounts(accountsStore.accounts)" @close="pairing = null" />
       <ImportSlideover v-model:open="importOpen" :accounts="[account]" :account-id="account.id" />
       <ReconciliationAlert
         v-if="showReconciliation && reconciliation"
@@ -508,6 +515,8 @@ const detailTabs = computed(() => [
             @edit="transactionForm?.openEdit($event)"
             @remove="removeTransaction"
             @categorize="(transaction, categoryId) => cashflowStore.categorize([transaction.id], categoryId)"
+            @pair="pairing = $event"
+            @unpair="(transaction) => cashflowStore.unpairTransfer(transaction)"
           />
           <UEmpty
             v-else

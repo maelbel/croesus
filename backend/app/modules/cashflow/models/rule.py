@@ -16,8 +16,9 @@ class LabelOperator(str, enum.Enum):
 
 
 class Rule(Owned, Base):
-    """Sets a category on transactions that match. Rules are tried in `position` order and the
-    first match wins; a category set by hand is never changed by a rule."""
+    """Sets a category and/or a payee on transactions that match. Rules are tried in `position`
+    order and, for each of the two, the first matching rule that sets it wins; a category set by
+    hand is never changed by a rule."""
 
     __tablename__ = "rules"
 
@@ -30,6 +31,10 @@ class Rule(Owned, Base):
     account_id: Mapped[int | None] = mapped_column(
         ForeignKey("accounts.id", ondelete="CASCADE"), default=None
     )
-    category_id: Mapped[int] = mapped_column(ForeignKey("categories.id", ondelete="CASCADE"))
+    # What a match sets: a category, a payee, or both (at least one).
+    category_id: Mapped[int | None] = mapped_column(
+        ForeignKey("categories.id", ondelete="CASCADE"), default=None
+    )
+    payee_id: Mapped[int | None] = mapped_column(ForeignKey("payees.id", ondelete="CASCADE"), default=None)
     enabled: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)

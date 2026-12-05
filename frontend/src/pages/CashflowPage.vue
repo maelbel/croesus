@@ -5,10 +5,13 @@ import { useAccountsStore } from '../stores/accounts'
 import { useCashflowStore } from '../stores/cashflow'
 import { usePageAction, useSecondaryPageAction } from '../composables/usePageAction'
 import { useDeleteAction } from '../composables/useDeleteAction'
-import { cashAccounts, totals } from '../lib/cashflow'
+import { cashAccounts, collapseTransfers, totals } from '../lib/cashflow'
 import { deltaColorClass, formatCurrency } from '../lib/format'
 import type { Transaction } from '../api/types'
 import TransactionsTable from '../components/cashflow/TransactionsTable.vue'
+import TransferPairModal from '../components/cashflow/TransferPairModal.vue'
+import PayeesList from '../components/cashflow/PayeesList.vue'
+import { usePayeesStore } from '../stores/payees'
 import TransactionFormModal from '../components/cashflow/TransactionFormModal.vue'
 import ImportSlideover from '../components/cashflow/ImportSlideover.vue'
 import ImportsList from '../components/cashflow/ImportsList.vue'
@@ -27,6 +30,11 @@ const cashflowStore = useCashflowStore()
 const remove = useDeleteAction('transaction')
 const toast = useToast()
 useCategories({ withRules: true })
+const payeesStore = usePayeesStore()
+if (!payeesStore.loaded) payeesStore.fetchAll()
+const pairing = ref<Transaction | null>(null)
+// A transfer between two listed accounts is shown once, on its money-out side.
+const rows = computed(() => collapseTransfers(cashflowStore.transactions))
 
 const accounts = computed(() => cashAccounts(accountsStore.accounts))
 const allAccounts = 'all'
@@ -35,7 +43,7 @@ const search = ref('')
 const dateFrom = ref('')
 const dateTo = ref('')
 const categoryFilter = ref<number | null>(null)
-const activeTab = ref<'transactions' | 'inbox' | 'imports' | 'categories'>('transactions')
+const activeTab = ref<'transactions' | 'inbox' | 'payees' | 'imports' | 'categories'>('transactions')
 const importOpen = ref(false)
 const transactionForm = ref<InstanceType<typeof TransactionFormModal> | null>(null)
 
@@ -82,9 +90,18 @@ useSecondaryPageAction(() => t('cashflow.addTitle'), () => transactionForm.value
 const tabs = computed(() => [
   { label: t('cashflow.tabTransactions'), value: 'transactions', slot: 'transactions' as const },
   { label: t('inbox.tab'), value: 'inbox', slot: 'inbox' as const },
+  { label: t('payees.tab'), value: 'payees', slot: 'payees' as const },
   { label: t('cashflow.tabImports'), value: 'imports', slot: 'imports' as const },
   { label: t('categories.tab'), value: 'categories', slot: 'categories' as const },
 ])
+
+async function unpair(transaction: Transaction) {
+  try {
+    await cashflowStore.unpairTransfer(transaction)
+  } catch (error) {
+    toast.add({ title: t('transfers.pairFailed'), description: errorMessage(error), color: 'rust' })
+  }
+}
 
 async function categorize(transaction: Transaction, categoryId: number | null) {
   try {
@@ -104,6 +121,7 @@ function removeTransaction(transaction: Transaction) {
 <template>
   <div class="flex flex-col gap-7">
     <TransactionFormModal ref="transactionForm" :accounts="accounts" />
+    <TransferPairModal :transaction="pairing" :accounts="accounts" @close="pairing = null" />
     <ImportSlideover v-model:open="importOpen" :accounts="accounts" />
 
     <UEmpty
@@ -145,12 +163,15 @@ function removeTransaction(transaction: Transaction) {
           <PageLoadingSkeleton v-if="initialLoading" :rows="6" />
           <TransactionsTable
             v-else-if="cashflowStore.transactions.length"
-            :transactions="cashflowStore.transactions"
+            :transactions="rows"
+            :lookup="cashflowStore.transactions"
             :accounts="accounts"
             show-account
             @edit="transactionForm?.openEdit($event)"
             @remove="removeTransaction"
             @categorize="categorize"
+            @pair="pairing = $event"
+            @unpair="unpair"
           />
           <UEmpty
             v-else
@@ -172,6 +193,12 @@ function removeTransaction(transaction: Transaction) {
         <div class="flex flex-col gap-10 pt-4">
           <RulesManager :accounts="accounts" />
           <CategoriesManager />
+        </div>
+      </template>
+
+      <template #payees>
+        <div class="pt-4">
+          <PayeesList v-if="activeTab === 'payees'" />
         </div>
       </template>
 

@@ -36,13 +36,16 @@ class RuleBase(BaseModel):
     amount_min: Decimal | None = Field(default=None, max_digits=14, decimal_places=2)
     amount_max: Decimal | None = Field(default=None, max_digits=14, decimal_places=2)
     account_id: int | None = None
-    category_id: int
+    category_id: int | None = None
+    payee_id: int | None = None
     enabled: bool = True
 
     @model_validator(mode="after")
-    def _check_amounts(self) -> "RuleBase":
+    def _check_rule(self) -> "RuleBase":
         if self.amount_min is not None and self.amount_max is not None and self.amount_min > self.amount_max:
             raise ValueError("The minimum amount is above the maximum.")
+        if self.category_id is None and self.payee_id is None:
+            raise ValueError("A rule must set a category, a payee, or both.")
         return self
 
 
@@ -57,6 +60,7 @@ class RuleUpdate(BaseModel):
     amount_max: Decimal | None = Field(default=None, max_digits=14, decimal_places=2)
     account_id: int | None = None
     category_id: int | None = None
+    payee_id: int | None = None
     enabled: bool | None = None
 
 
@@ -81,8 +85,15 @@ class RuleTest(BaseModel):
 
 
 class RuleTestResult(BaseModel):
+    """The rule that would set the category (`rule_id`), and the payee a rule would set."""
+
     rule_id: int | None
     category_id: int | None
+    payee_id: int | None = None
+
+
+class TransferPair(BaseModel):
+    with_transaction_id: int
 
 
 class ApplyResult(BaseModel):

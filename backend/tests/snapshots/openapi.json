@@ -2038,6 +2038,161 @@
         "title": "LoginRequest",
         "type": "object"
       },
+      "MonthTotal": {
+        "properties": {
+          "month": {
+            "title": "Month",
+            "type": "string"
+          },
+          "total": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Total",
+            "type": "string"
+          }
+        },
+        "required": [
+          "month",
+          "total"
+        ],
+        "title": "MonthTotal",
+        "type": "object"
+      },
+      "PayeeDetail": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "last_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Date"
+          },
+          "monthly": {
+            "description": "Net total per month, oldest first, months with activity only",
+            "items": {
+              "$ref": "#/components/schemas/MonthTotal"
+            },
+            "title": "Monthly",
+            "type": "array"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "top_category_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The category most of its transactions have",
+            "title": "Top Category Id"
+          },
+          "total": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Total",
+            "type": "string"
+          },
+          "transaction_count": {
+            "title": "Transaction Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "transaction_count",
+          "total",
+          "last_date",
+          "monthly",
+          "top_category_id"
+        ],
+        "title": "PayeeDetail",
+        "type": "object"
+      },
+      "PayeeMerge": {
+        "description": "Fold this payee into another; its label then goes to that payee on future imports too.",
+        "properties": {
+          "into_payee_id": {
+            "title": "Into Payee Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "into_payee_id"
+        ],
+        "title": "PayeeMerge",
+        "type": "object"
+      },
+      "PayeeRead": {
+        "description": "A payee with what it adds up to (transfers between your own accounts left out).",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "last_date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Date"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "total": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Total",
+            "type": "string"
+          },
+          "transaction_count": {
+            "title": "Transaction Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "transaction_count",
+          "total",
+          "last_date"
+        ],
+        "title": "PayeeRead",
+        "type": "object"
+      },
+      "PayeeRename": {
+        "properties": {
+          "name": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "PayeeRename",
+        "type": "object"
+      },
       "PreviewRow": {
         "properties": {
           "amount": {
@@ -2257,8 +2412,15 @@
             "title": "Amount Min"
           },
           "category_id": {
-            "title": "Category Id",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Id"
           },
           "enabled": {
             "default": true,
@@ -2273,12 +2435,22 @@
             "minLength": 1,
             "title": "Label Value",
             "type": "string"
+          },
+          "payee_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payee Id"
           }
         },
         "required": [
           "label_operator",
-          "label_value",
-          "category_id"
+          "label_value"
         ],
         "title": "RuleCreate",
         "type": "object"
@@ -2338,8 +2510,15 @@
             "title": "Amount Min"
           },
           "category_id": {
-            "title": "Category Id",
-            "type": "integer"
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Id"
           },
           "created_at": {
             "format": "date-time",
@@ -2364,6 +2543,17 @@
             "title": "Label Value",
             "type": "string"
           },
+          "payee_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payee Id"
+          },
           "position": {
             "title": "Position",
             "type": "integer"
@@ -2372,7 +2562,6 @@
         "required": [
           "label_operator",
           "label_value",
-          "category_id",
           "id",
           "position",
           "created_at"
@@ -2422,6 +2611,7 @@
         "type": "object"
       },
       "RuleTestResult": {
+        "description": "The rule that would set the category (`rule_id`), and the payee a rule would set.",
         "properties": {
           "category_id": {
             "anyOf": [
@@ -2433,6 +2623,17 @@
               }
             ],
             "title": "Category Id"
+          },
+          "payee_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payee Id"
           },
           "rule_id": {
             "anyOf": [
@@ -2540,6 +2741,17 @@
               }
             ],
             "title": "Label Value"
+          },
+          "payee_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payee Id"
           }
         },
         "title": "RuleUpdate",
@@ -2613,6 +2825,17 @@
               }
             ],
             "title": "Note"
+          },
+          "payee_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payee Id"
           }
         },
         "required": [
@@ -2699,6 +2922,29 @@
               }
             ],
             "title": "Note"
+          },
+          "payee_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payee Id"
+          },
+          "transfer_with": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The other transaction of the transfer this one is part of",
+            "title": "Transfer With"
           }
         },
         "required": [
@@ -2712,6 +2958,7 @@
           "import_id",
           "category_id",
           "category_source",
+          "payee_id",
           "created_at"
         ],
         "title": "TransactionRead",
@@ -2781,9 +3028,33 @@
               }
             ],
             "title": "Note"
+          },
+          "payee_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payee Id"
           }
         },
         "title": "TransactionUpdate",
+        "type": "object"
+      },
+      "TransferPair": {
+        "properties": {
+          "with_transaction_id": {
+            "title": "With Transaction Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "with_transaction_id"
+        ],
+        "title": "TransferPair",
         "type": "object"
       },
       "ValidationError": {
@@ -4077,6 +4348,212 @@
         ]
       }
     },
+    "/cashflow/payees": {
+      "get": {
+        "description": "Every payee with its number of transactions, net total and last date, by name.",
+        "operationId": "list_payees_cashflow_payees_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PayeeRead"
+                  },
+                  "title": "Response List Payees Cashflow Payees Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Payees",
+        "tags": [
+          "cashflow"
+        ]
+      }
+    },
+    "/cashflow/payees/{payee_id}": {
+      "delete": {
+        "description": "Its transactions are kept, without a payee.",
+        "operationId": "remove_payee_cashflow_payees__payee_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "payee_id",
+            "required": true,
+            "schema": {
+              "title": "Payee Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Payee",
+        "tags": [
+          "cashflow"
+        ]
+      },
+      "get": {
+        "description": "One payee with its net total per month and its most frequent category. Its transactions\nare at GET /cashflow/transactions?payee_id=\u2026",
+        "operationId": "get_payee_cashflow_payees__payee_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "payee_id",
+            "required": true,
+            "schema": {
+              "title": "Payee Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayeeDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Payee",
+        "tags": [
+          "cashflow"
+        ]
+      },
+      "patch": {
+        "operationId": "rename_payee_cashflow_payees__payee_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "payee_id",
+            "required": true,
+            "schema": {
+              "title": "Payee Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayeeRename"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayeeRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Rename Payee",
+        "tags": [
+          "cashflow"
+        ]
+      }
+    },
+    "/cashflow/payees/{payee_id}/merge": {
+      "post": {
+        "description": "Fold this payee into `into_payee_id`. Returns the payee that remains.",
+        "operationId": "merge_payee_cashflow_payees__payee_id__merge_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "payee_id",
+            "required": true,
+            "schema": {
+              "title": "Payee Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayeeMerge"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PayeeRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Merge Payee",
+        "tags": [
+          "cashflow"
+        ]
+      }
+    },
     "/cashflow/rules": {
       "get": {
         "description": "Rules in the order they're tried.",
@@ -4212,7 +4689,7 @@
     },
     "/cashflow/rules/test": {
       "post": {
-        "description": "Which rule (and so which category) a bank label would get, without saving anything.",
+        "description": "Which rule (and so which category), and which payee, a bank label would get, without\nsaving anything.",
         "operationId": "test_rules_cashflow_rules_test_post",
         "requestBody": {
           "content": {
@@ -4442,6 +4919,22 @@
           },
           {
             "in": "query",
+            "name": "payee_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Payee Id"
+            }
+          },
+          {
+            "in": "query",
             "name": "limit",
             "required": false,
             "schema": {
@@ -4661,6 +5154,97 @@
           }
         },
         "summary": "Update Item",
+        "tags": [
+          "cashflow"
+        ]
+      }
+    },
+    "/cashflow/transactions/{transaction_id}/transfer": {
+      "delete": {
+        "description": "Undo a transfer: both transactions count as income and spending again.",
+        "operationId": "unpair_transfer_cashflow_transactions__transaction_id__transfer_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "transaction_id",
+            "required": true,
+            "schema": {
+              "title": "Transaction Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Unpair Transfer",
+        "tags": [
+          "cashflow"
+        ]
+      },
+      "post": {
+        "description": "Mark two transactions as one transfer between your accounts (same amount, one out and one\nin). Returns both.",
+        "operationId": "pair_transfer_cashflow_transactions__transaction_id__transfer_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "transaction_id",
+            "required": true,
+            "schema": {
+              "title": "Transaction Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransferPair"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TransactionRead"
+                  },
+                  "title": "Response Pair Transfer Cashflow Transactions  Transaction Id  Transfer Post",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Pair Transfer",
         "tags": [
           "cashflow"
         ]

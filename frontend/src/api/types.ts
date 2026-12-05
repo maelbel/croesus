@@ -71,6 +71,9 @@ export interface Transaction {
   category_id: number | null
   /** Who chose the category: rules never change a manual one. */
   category_source: 'manual' | 'rule' | null
+  payee_id: number | null
+  /** The other transaction of the transfer between your own accounts this one is part of. */
+  transfer_with: number | null
   created_at: string
 }
 
@@ -93,6 +96,7 @@ export interface TransactionQuery {
   category_id?: number
   /** Only transactions without a category: the inbox. */
   uncategorized?: boolean
+  payee_id?: number
 }
 
 /** Default categories have a translation `key` (e.g. "food.groceries"); `name` is set once the
@@ -116,7 +120,9 @@ export interface Rule {
   amount_min: string | null
   amount_max: string | null
   account_id: number | null
-  category_id: number
+  /** A rule sets a category, a payee, or both. */
+  category_id: number | null
+  payee_id: number | null
   enabled: boolean
   created_at: string
 }
@@ -124,9 +130,24 @@ export interface Rule {
 export type RuleCreate = Omit<Rule, 'id' | 'position' | 'created_at'>
 export type RuleUpdate = Partial<RuleCreate>
 
+export interface Payee {
+  id: number
+  name: string
+  transaction_count: number
+  /** Net total, transfers between your own accounts left out. */
+  total: string
+  last_date: string | null
+}
+
+export interface PayeeDetail extends Payee {
+  monthly: { month: string; total: string }[]
+  top_category_id: number | null
+}
+
 export interface RuleTestResult {
   rule_id: number | null
   category_id: number | null
+  payee_id: number | null
 }
 
 export type ReconciliationStatus = 'matched' | 'mismatch' | 'no_anchor' | 'no_file_balance'

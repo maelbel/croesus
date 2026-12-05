@@ -31,7 +31,9 @@ from app.modules.cashflow.services.ofx import (
     looks_like_ofx,
     parse_ofx,
 )
+from app.modules.cashflow.services.payees import assign_payees
 from app.modules.cashflow.services.rules import apply_rules
+from app.modules.cashflow.services.transfers import pair_transfers
 from app.modules.wealth.models import Account
 from app.platform.events import TRANSACTIONS_IMPORTED, publish
 from app.platform.links import remove_links_of_many
@@ -199,7 +201,10 @@ def commit_import(
     ]
     db.add_all(transactions)
     db.flush()
-    apply_rules(db, account.user_id, [t.id for t in transactions])
+    new_ids = [t.id for t in transactions]
+    assign_payees(db, account.user_id, new_ids)
+    apply_rules(db, account.user_id, new_ids)  # after payees: a rule's payee wins over the guessed one
+    pair_transfers(db, account.user_id, new_ids)
     sync_ledger_valuations(db, account.id)
     publish(
         db,

@@ -162,7 +162,7 @@ class TestRules:
         groceries = _categories(user)["food.groceries"]
         rule = _rule(user, "  cb   boulangerie ", groceries["id"])
         result = user.post("/cashflow/rules/test", json={"label": "CB BOULANGERIE 05/03"}).json()
-        assert result == {"rule_id": rule["id"], "category_id": groceries["id"]}
+        assert result == {"rule_id": rule["id"], "category_id": groceries["id"], "payee_id": None}
 
     def test_amount_range_and_account_conditions(self, user):
         categories = _categories(user)

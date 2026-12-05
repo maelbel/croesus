@@ -70,6 +70,35 @@ export const useCashflowStore = defineStore('cashflow', () => {
     await Promise.all([fetchTransactions(), useEnvelopesStore().fetchAll()])
   }
 
+  /** Mark two transactions as one transfer between your own accounts. */
+  async function pairTransfer(transaction: Transaction, other: Transaction) {
+    await api.post<Transaction[]>(`/cashflow/transactions/${transaction.id}/transfer`, {
+      with_transaction_id: other.id,
+    })
+    await refreshAfterCategorizing()
+  }
+
+  /** Undo a transfer: both sides count as income and spending again. */
+  async function unpairTransfer(transaction: Transaction) {
+    await api.delete(`/cashflow/transactions/${transaction.id}/transfer`)
+    await refreshAfterCategorizing()
+  }
+
+  /** Transactions on other accounts that could be the other side of `transaction`'s transfer:
+   * the opposite amount, not already part of a transfer, closest dates first. */
+  async function transferCandidates(transaction: Transaction) {
+    const all = await api.get<Transaction[]>('/cashflow/transactions?limit=1000')
+    const day = (value: string) => new Date(value).getTime()
+    return all
+      .filter(
+        (t) =>
+          t.account_id !== transaction.account_id &&
+          t.transfer_with == null &&
+          Number(t.amount) === -Number(transaction.amount),
+      )
+      .sort((a, b) => Math.abs(day(a.date) - day(transaction.date)) - Math.abs(day(b.date) - day(transaction.date)))
+  }
+
   /** The uncategorized inbox (up to 1000 rows), without touching the filtered list above. */
   function fetchUncategorized() {
     return api.get<Transaction[]>(`/cashflow/transactions?uncategorized=true&limit=1000`)
@@ -153,6 +182,9 @@ export const useCashflowStore = defineStore('cashflow', () => {
     refreshAfterCategorizing,
     categorize,
     fetchUncategorized,
+    pairTransfer,
+    unpairTransfer,
+    transferCandidates,
     createTransaction,
     updateTransaction,
     removeTransaction,

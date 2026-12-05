@@ -33,6 +33,7 @@ from app.modules.cashflow.handlers import (
 from app.modules.cashflow.manifest import MANIFESTS as CASHFLOW_APPS
 from app.modules.cashflow.routes import categories as cashflow_categories
 from app.modules.cashflow.routes import imports as cashflow_imports
+from app.modules.cashflow.routes import payees as cashflow_payees
 from app.modules.cashflow.routes import transactions as cashflow_transactions
 from app.modules.dashboard.manifest import MANIFESTS as DASHBOARD_APPS
 from app.modules.dashboard.routes import dashboard_layout
@@ -209,6 +210,7 @@ app.include_router(apps.router)
 app.include_router(cashflow_transactions.router)
 app.include_router(cashflow_imports.router)
 app.include_router(cashflow_categories.router)
+app.include_router(cashflow_payees.router)
 
 register_apps(*DASHBOARD_APPS, *WEALTH_APPS, *CASHFLOW_APPS, *BUDGET_APPS)
 register_cashflow_handlers()

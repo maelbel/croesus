@@ -14,6 +14,7 @@ class TransactionCreate(BaseModel):
     label: str = Field(min_length=1, max_length=500)
     note: str | None = None
     category_id: int | None = None
+    payee_id: int | None = None
 
 
 class TransactionUpdate(BaseModel):
@@ -25,6 +26,7 @@ class TransactionUpdate(BaseModel):
     label: str | None = Field(default=None, min_length=1, max_length=500)
     note: str | None = None
     category_id: int | None = None
+    payee_id: int | None = None
 
 
 class TransactionRead(BaseModel):
@@ -40,4 +42,8 @@ class TransactionRead(BaseModel):
     import_id: int | None
     category_id: int | None
     category_source: CategorySource | None
+    payee_id: int | None
+    transfer_with: int | None = Field(
+        default=None, description="The other transaction of the transfer this one is part of"
+    )
     created_at: datetime

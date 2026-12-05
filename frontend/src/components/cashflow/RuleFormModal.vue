@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { LABEL_OPERATORS, type Account, type Rule, type RuleCreate } from '../../api/types'
 import { useCrudForm } from '../../composables/useCrudForm'
 import { useCategoriesStore } from '../../stores/categories'
+import { usePayeesStore } from '../../stores/payees'
 import EntityFormModal from '../EntityFormModal.vue'
 import CategoryPicker from './CategoryPicker.vue'
 
@@ -11,6 +12,7 @@ const props = defineProps<{ accounts: Account[] }>()
 
 const { t } = useI18n()
 const categoriesStore = useCategoriesStore()
+const payeesStore = usePayeesStore()
 
 const ANY_ACCOUNT = -1
 
@@ -22,7 +24,8 @@ const form = useCrudForm<Rule, RuleCreate>({
     amount_min: null,
     amount_max: null,
     account_id: null,
-    category_id: categoriesStore.categories[0]?.id ?? 0,
+    category_id: null,
+    payee_id: null,
     enabled: true,
   }),
   toFormValues: (rule) => ({
@@ -32,6 +35,7 @@ const form = useCrudForm<Rule, RuleCreate>({
     amount_max: rule.amount_max,
     account_id: rule.account_id,
     category_id: rule.category_id,
+    payee_id: rule.payee_id,
     enabled: rule.enabled,
   }),
   create: (payload) => categoriesStore.createRule(clean(payload)),
@@ -47,6 +51,17 @@ const accountOptions = computed(() => [
   { value: ANY_ACCOUNT, label: t('rules.anyAccount') },
   ...props.accounts.map((account) => ({ value: account.id, label: account.name })),
 ])
+const NO_PAYEE = -1
+const payeeOptions = computed(() => [
+  { value: NO_PAYEE, label: t('rules.noPayee') },
+  ...payeesStore.payees.map((payee) => ({ value: payee.id, label: payee.name })),
+])
+const payeeValue = computed({
+  get: () => form.state.form.payee_id ?? NO_PAYEE,
+  set: (value: number) => (form.state.form.payee_id = value === NO_PAYEE ? null : value),
+})
+const nothingSet = computed(() => form.state.form.category_id === null && form.state.form.payee_id === null)
+
 const accountValue = computed({
   get: () => form.state.form.account_id ?? ANY_ACCOUNT,
   set: (value: number) => (form.state.form.account_id = value === ANY_ACCOUNT ? null : value),
@@ -66,7 +81,7 @@ defineExpose({ openCreate, openEdit: form.openEdit })
     :title="form.state.isEditing ? t('rules.editTitle') : t('rules.addTitle')"
     :loading="form.state.submitting"
     @update:open="form.state.open = $event"
-    @submit="form.submit()"
+    @submit="!nothingSet && form.submit()"
   >
     <UFormField :label="t('rules.fieldLabel')">
       <USelect v-model="form.state.form.label_operator" :items="operatorOptions" class="w-full" />
@@ -74,9 +89,13 @@ defineExpose({ openCreate, openEdit: form.openEdit })
     <UFormField :label="t('rules.fieldValue')" :hint="form.state.form.label_operator === 'regex' ? t('rules.regexHint') : undefined">
       <UInput v-model="form.state.form.label_value" required maxlength="200" class="w-full" />
     </UFormField>
-    <UFormField :label="t('rules.fieldCategory')" class="sm:col-span-2">
-      <CategoryPicker v-model="form.state.form.category_id as number | null" required class="w-full" />
+    <UFormField :label="t('rules.fieldCategory')">
+      <CategoryPicker v-model="form.state.form.category_id" :none-label="t('rules.noCategory')" class="w-full" />
     </UFormField>
+    <UFormField :label="t('rules.fieldPayee')">
+      <USelectMenu v-model="payeeValue" :items="payeeOptions" value-key="value" class="w-full" />
+    </UFormField>
+    <p v-if="nothingSet" class="text-sm text-rust sm:col-span-2">{{ t('rules.setSomething') }}</p>
     <UFormField :label="t('rules.fieldAmountMin')" :hint="t('rules.amountHint')">
       <UInput v-model="form.state.form.amount_min" type="number" step="0.01" class="w-full" />
     </UFormField>
