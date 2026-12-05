@@ -7,7 +7,9 @@ from sqlalchemy import engine_from_config, pool
 import app.core.users
 import app.modules.budget.models
 import app.modules.dashboard.models
-import app.modules.wealth.models  # noqa: F401
+import app.modules.wealth.models
+import app.platform.apps
+import app.platform.links  # noqa: F401
 from alembic import context
 from app.core.config import get_settings
 from app.core.database import Base

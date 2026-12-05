@@ -392,6 +392,11 @@ export default {
     deleteAllFailedTitle: "{count} of {total} item couldn't be deleted | {count} of {total} items couldn't be deleted",
     deleteAllFailedDescription: 'Check your connection and try again.',
     aboutTitle: 'About',
+    appsTitle: 'Apps',
+    appsDescription:
+      "Hide the apps you don't use. Their data is kept, and net worth still counts your debts.",
+    appAlwaysOn: 'Always on',
+    appToggleFailed: "Couldn't update {app}. Please try again.",
     selfHostedInstanceTitle: 'Self-hosted instance',
     selfHostedInstanceDescription: 'The backend this app is talking to.',
     versionTitle: 'Version',

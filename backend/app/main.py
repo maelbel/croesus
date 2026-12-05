@@ -25,9 +25,12 @@ from app.core.users import (
     get_user,
 )
 from app.modules.auth.routes import auth
+from app.modules.budget.manifest import MANIFESTS as BUDGET_APPS
 from app.modules.budget.routes import envelopes
+from app.modules.dashboard.manifest import MANIFESTS as DASHBOARD_APPS
 from app.modules.dashboard.routes import dashboard_layout
 from app.modules.system.routes import version
+from app.modules.wealth.manifest import MANIFESTS as WEALTH_APPS
 from app.modules.wealth.routes import (
     accounts,
     assets,
@@ -37,6 +40,8 @@ from app.modules.wealth.routes import (
     valuations,
 )
 from app.modules.wealth.services.pricing import refresh_all_asset_prices
+from app.platform import routes as apps
+from app.platform.apps import register_apps
 
 logger = logging.getLogger(__name__)
 
@@ -193,6 +198,9 @@ app.include_router(dashboard.router)
 app.include_router(dashboard_layout.router)
 app.include_router(fx.router)
 app.include_router(version.router)
+app.include_router(apps.router)
+
+register_apps(*DASHBOARD_APPS, *WEALTH_APPS, *BUDGET_APPS)
 
 
 @app.get("/health")

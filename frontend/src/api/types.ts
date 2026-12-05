@@ -151,6 +151,19 @@ export interface Widget {
   h: number
 }
 
+/** One app from GET /apps — the server-side source of the navigation. */
+export interface AppInfo {
+  id: string
+  name: string
+  icon: string
+  route: string
+  order: number
+  provides: string[]
+  uses: string[]
+  can_hide: boolean
+  enabled: boolean
+}
+
 export interface DashboardLayout {
   widgets: Widget[]
   updated_at: string

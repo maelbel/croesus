@@ -4,8 +4,11 @@ import { useI18n } from 'vue-i18n'
 import { CATALOG_WIDGET_TYPES, WIDGET_TYPES, type Widget, type WidgetType } from '../api/types'
 import { WIDGET_CATALOG, pickerSizes } from '../lib/widgetCatalog'
 import { availableSources } from '../lib/widgetSources'
+import { sourceAppId } from '../lib/apps'
+import { useAppsStore } from '../stores/apps'
 
 const props = defineProps<{ open: boolean; widgets: Widget[] }>()
+const appsStore = useAppsStore()
 const emit = defineEmits<{
   'update:open': [value: boolean]
   add: [{ type: WidgetType; source?: string; w: number; h: number }]
@@ -25,10 +28,15 @@ function isCatalogType(type: WidgetType): type is (typeof CATALOG_WIDGET_TYPES)[
 }
 
 // Options a kind/source could still be added as — already-placed (type, source)
-// pairs are excluded, since duplicates aren't allowed (see the backend's own check).
+// pairs are excluded, since duplicates aren't allowed (see the backend's own check), and so
+// are sources of an app the user has hidden.
 function remainingSources(type: WidgetType) {
   if (!isCatalogType(type)) return []
-  return availableSources(type).filter((opt) => !props.widgets.some((w) => w.type === type && w.source === opt.value))
+  return availableSources(type).filter((opt) => {
+    const appId = sourceAppId(opt.value)
+    if (appId !== null && appsStore.hiddenAppIds.has(appId)) return false
+    return !props.widgets.some((w) => w.type === type && w.source === opt.value)
+  })
 }
 
 const availableTypes = computed(() =>
