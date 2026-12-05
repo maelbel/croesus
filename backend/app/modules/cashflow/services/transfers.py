@@ -56,17 +56,22 @@ def transfer_ids_select(user_id: int):
     ))
 
 
-def not_spending_ids_select(user_id: int):
-    """Every transaction that's never income or spending: both sides of transfers between your
-    own accounts, and contributions to your investment accounts."""
-    # One flat UNION: SQLite rejects a UNION nested inside another one within NOT IN (...).
-    return union(
+def not_spending_selects(user_id: int) -> list:
+    """The parts of not_spending_ids_select, for callers that add their own to the same flat
+    UNION (SQLite rejects a UNION nested inside another one within NOT IN (...))."""
+    return [
         select(Link.source_id).where(Link.user_id == user_id, Link.kind == TRANSFER, Link.source_type == "transaction"),
         select(Link.target_id).where(Link.user_id == user_id, Link.kind == TRANSFER, Link.target_type == "transaction"),
         select(Link.source_id).where(
             Link.user_id == user_id, Link.kind == "contribution", Link.source_type == "transaction"
         ),
-    )
+    ]
+
+
+def not_spending_ids_select(user_id: int):
+    """Every transaction that's never income or spending: both sides of transfers between your
+    own accounts, and contributions to your investment accounts."""
+    return union(*not_spending_selects(user_id))
 
 
 def annotate(db: Session, user_id: int, transactions: list[Transaction]) -> list[Transaction]:

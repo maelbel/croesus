@@ -7,7 +7,7 @@ MANIFESTS = [
         icon="i-lucide-arrow-left-right",
         route="/cashflow",
         order=15,
-        provides=("transactions", "imports"),
+        provides=("transactions", "imports", "payees", "recurring"),
         uses=("accounts",),
     ),
 ]
