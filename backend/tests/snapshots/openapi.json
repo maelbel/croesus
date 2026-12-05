@@ -626,6 +626,94 @@
         "title": "AuthStatus",
         "type": "object"
       },
+      "BalanceCreate": {
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,12}|(?=[\\d.]{1,15}0*$)\\d{0,12}\\.\\d{0,2}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Amount"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "required": [
+          "date",
+          "amount"
+        ],
+        "title": "BalanceCreate",
+        "type": "object"
+      },
+      "BalanceRead": {
+        "properties": {
+          "amount": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Amount",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "derived": {
+            "title": "Derived",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "required": [
+          "id",
+          "date",
+          "amount",
+          "note",
+          "derived",
+          "created_at"
+        ],
+        "title": "BalanceRead",
+        "type": "object"
+      },
       "Body_create_import_cashflow_imports_post": {
         "properties": {
           "account_id": {
@@ -885,6 +973,19 @@
           }
         },
         "title": "CategoryUpdate",
+        "type": "object"
+      },
+      "ContributionSet": {
+        "properties": {
+          "account_id": {
+            "title": "Account Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "account_id"
+        ],
+        "title": "ContributionSet",
         "type": "object"
       },
       "CsvLayout": {
@@ -2020,6 +2121,29 @@
         "title": "LiabilityUpdate",
         "type": "object"
       },
+      "LinkedTransactions": {
+        "description": "Transactions linked to an account (contributions) or a loan (repayments), newest first,\nwith the total paid in.",
+        "properties": {
+          "total": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Total",
+            "type": "string"
+          },
+          "transactions": {
+            "items": {
+              "$ref": "#/components/schemas/TransactionRead"
+            },
+            "title": "Transactions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "transactions",
+          "total"
+        ],
+        "title": "LinkedTransactions",
+        "type": "object"
+      },
       "LoginRequest": {
         "properties": {
           "password": {
@@ -2368,6 +2492,19 @@
         "title": "ReconciliationRead",
         "type": "object"
       },
+      "RepaymentSet": {
+        "properties": {
+          "liability_id": {
+            "title": "Liability Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "liability_id"
+        ],
+        "title": "RepaymentSet",
+        "type": "object"
+      },
       "RuleCreate": {
         "properties": {
           "account_id": {
@@ -2422,6 +2559,17 @@
             ],
             "title": "Category Id"
           },
+          "contribution_account_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contribution Account Id"
+          },
           "enabled": {
             "default": true,
             "title": "Enabled",
@@ -2446,6 +2594,17 @@
               }
             ],
             "title": "Payee Id"
+          },
+          "repayment_liability_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Repayment Liability Id"
           }
         },
         "required": [
@@ -2520,6 +2679,17 @@
             ],
             "title": "Category Id"
           },
+          "contribution_account_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contribution Account Id"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -2557,6 +2727,17 @@
           "position": {
             "title": "Position",
             "type": "integer"
+          },
+          "repayment_liability_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Repayment Liability Id"
           }
         },
         "required": [
@@ -2708,6 +2889,17 @@
             ],
             "title": "Category Id"
           },
+          "contribution_account_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contribution Account Id"
+          },
           "enabled": {
             "anyOf": [
               {
@@ -2752,6 +2944,17 @@
               }
             ],
             "title": "Payee Id"
+          },
+          "repayment_liability_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Repayment Liability Id"
           }
         },
         "title": "RuleUpdate",
@@ -2879,6 +3082,18 @@
               }
             ]
           },
+          "contribution_to": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Investment account it was paid into",
+            "title": "Contribution To"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
@@ -2933,6 +3148,18 @@
               }
             ],
             "title": "Payee Id"
+          },
+          "repayment_of": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Loan it repaid",
+            "title": "Repayment Of"
           },
           "transfer_with": {
             "anyOf": [
@@ -3939,6 +4166,49 @@
         ]
       }
     },
+    "/cashflow/accounts/{account_id}/contributions": {
+      "get": {
+        "description": "What was paid into this investment account, apart from what it's worth.",
+        "operationId": "account_contributions_cashflow_accounts__account_id__contributions_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "title": "Account Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkedTransactions"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Account Contributions",
+        "tags": [
+          "cashflow"
+        ]
+      }
+    },
     "/cashflow/accounts/{account_id}/reconciliation": {
       "get": {
         "description": "The account's ledger against the balance in its most recent imported file.",
@@ -4343,6 +4613,95 @@
           }
         },
         "summary": "Delete Import",
+        "tags": [
+          "cashflow"
+        ]
+      }
+    },
+    "/cashflow/liabilities/{liability_id}/repayment-suggestions": {
+      "get": {
+        "description": "Debits of about the loan's monthly payment that could be its repayments, to confirm.",
+        "operationId": "liability_repayment_suggestions_cashflow_liabilities__liability_id__repayment_suggestions_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "liability_id",
+            "required": true,
+            "schema": {
+              "title": "Liability Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TransactionRead"
+                  },
+                  "title": "Response Liability Repayment Suggestions Cashflow Liabilities  Liability Id  Repayment Suggestions Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Liability Repayment Suggestions",
+        "tags": [
+          "cashflow"
+        ]
+      }
+    },
+    "/cashflow/liabilities/{liability_id}/repayments": {
+      "get": {
+        "operationId": "liability_repayments_cashflow_liabilities__liability_id__repayments_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "liability_id",
+            "required": true,
+            "schema": {
+              "title": "Liability Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LinkedTransactions"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Liability Repayments",
         "tags": [
           "cashflow"
         ]
@@ -5159,6 +5518,178 @@
         ]
       }
     },
+    "/cashflow/transactions/{transaction_id}/contribution": {
+      "delete": {
+        "operationId": "unmark_contribution_cashflow_transactions__transaction_id__contribution_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "transaction_id",
+            "required": true,
+            "schema": {
+              "title": "Transaction Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Unmark Contribution",
+        "tags": [
+          "cashflow"
+        ]
+      },
+      "post": {
+        "description": "This debit paid into one of your investment accounts (PEA, life insurance\u2026): it's a\ncontribution, never spending.",
+        "operationId": "mark_contribution_cashflow_transactions__transaction_id__contribution_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "transaction_id",
+            "required": true,
+            "schema": {
+              "title": "Transaction Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContributionSet"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransactionRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Mark Contribution",
+        "tags": [
+          "cashflow"
+        ]
+      }
+    },
+    "/cashflow/transactions/{transaction_id}/repayment": {
+      "delete": {
+        "operationId": "unmark_repayment_cashflow_transactions__transaction_id__repayment_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "transaction_id",
+            "required": true,
+            "schema": {
+              "title": "Transaction Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Unmark Repayment",
+        "tags": [
+          "cashflow"
+        ]
+      },
+      "post": {
+        "description": "This debit repaid a loan: the loan's balance is recomputed from its repayments.",
+        "operationId": "mark_repayment_cashflow_transactions__transaction_id__repayment_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "transaction_id",
+            "required": true,
+            "schema": {
+              "title": "Transaction Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RepaymentSet"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransactionRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Mark Repayment",
+        "tags": [
+          "cashflow"
+        ]
+      }
+    },
     "/cashflow/transactions/{transaction_id}/transfer": {
       "delete": {
         "description": "Undo a transfer: both transactions count as income and spending again.",
@@ -5770,6 +6301,149 @@
           }
         },
         "summary": "Update Item",
+        "tags": [
+          "liabilities"
+        ]
+      }
+    },
+    "/liabilities/{liability_id}/balances": {
+      "get": {
+        "description": "The loan's balance over time, newest first: entries typed by hand, and entries derived\nfrom repayments (`derived`).",
+        "operationId": "list_balances_liabilities__liability_id__balances_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "liability_id",
+            "required": true,
+            "schema": {
+              "title": "Liability Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/BalanceRead"
+                  },
+                  "title": "Response List Balances Liabilities  Liability Id  Balances Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Balances",
+        "tags": [
+          "liabilities"
+        ]
+      },
+      "post": {
+        "description": "Record the loan's balance on a day by hand. Repayments after it count from there.",
+        "operationId": "add_balance_liabilities__liability_id__balances_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "liability_id",
+            "required": true,
+            "schema": {
+              "title": "Liability Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BalanceCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BalanceRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add Balance",
+        "tags": [
+          "liabilities"
+        ]
+      }
+    },
+    "/liabilities/{liability_id}/balances/{balance_id}": {
+      "delete": {
+        "description": "Delete a balance typed by hand (derived ones follow the repayments).",
+        "operationId": "delete_balance_liabilities__liability_id__balances__balance_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "liability_id",
+            "required": true,
+            "schema": {
+              "title": "Liability Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "balance_id",
+            "required": true,
+            "schema": {
+              "title": "Balance Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Balance",
         "tags": [
           "liabilities"
         ]

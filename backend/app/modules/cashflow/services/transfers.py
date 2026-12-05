@@ -56,11 +56,37 @@ def transfer_ids_select(user_id: int):
     ))
 
 
+def not_spending_ids_select(user_id: int):
+    """Every transaction that's never income or spending: both sides of transfers between your
+    own accounts, and contributions to your investment accounts."""
+    # One flat UNION: SQLite rejects a UNION nested inside another one within NOT IN (...).
+    return union(
+        select(Link.source_id).where(Link.user_id == user_id, Link.kind == TRANSFER, Link.source_type == "transaction"),
+        select(Link.target_id).where(Link.user_id == user_id, Link.kind == TRANSFER, Link.target_type == "transaction"),
+        select(Link.source_id).where(
+            Link.user_id == user_id, Link.kind == "contribution", Link.source_type == "transaction"
+        ),
+    )
+
+
 def annotate(db: Session, user_id: int, transactions: list[Transaction]) -> list[Transaction]:
-    """Set `transfer_with` on each transaction for the API response."""
-    pairs = paired_ids(db, user_id, [t.id for t in transactions])
+    """Set `transfer_with`, `contribution_to` (account) and `repayment_of` (liability) on each
+    transaction for the API response."""
+    ids = [t.id for t in transactions]
+    pairs = paired_ids(db, user_id, ids)
+    targets: dict[str, dict[int, int]] = {"contribution": {}, "repayment": {}}
+    if ids:
+        for link in db.query(Link).filter(
+            Link.user_id == user_id,
+            Link.kind.in_(list(targets)),
+            Link.source_type == "transaction",
+            Link.source_id.in_(ids),
+        ):
+            targets[link.kind][link.source_id] = link.target_id
     for transaction in transactions:
         transaction.transfer_with = pairs.get(transaction.id)
+        transaction.contribution_to = targets["contribution"].get(transaction.id)
+        transaction.repayment_of = targets["repayment"].get(transaction.id)
     return transactions
 
 

@@ -20,9 +20,17 @@ TRANSACTION_CATEGORIZED = "transaction.categorized"  # transaction_id
 VALUATION_RECORDED = "valuation.recorded"  # account_id; any change to an account's valuations
 PRICES_REFRESHED = "prices.refreshed"  # no payload
 ACCOUNT_DELETED = "account.deleted"  # account_id; published after the delete is flushed
+LIABILITY_BALANCE_RECORDED = "liability.balance_recorded"  # liability_id; any manual balance change
 
 EVENTS = frozenset(
-    {TRANSACTIONS_IMPORTED, TRANSACTION_CATEGORIZED, VALUATION_RECORDED, PRICES_REFRESHED, ACCOUNT_DELETED}
+    {
+        TRANSACTIONS_IMPORTED,
+        TRANSACTION_CATEGORIZED,
+        VALUATION_RECORDED,
+        PRICES_REFRESHED,
+        ACCOUNT_DELETED,
+        LIABILITY_BALANCE_RECORDED,
+    }
 )
 
 type Handler = Callable[..., None]

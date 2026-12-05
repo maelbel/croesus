@@ -61,7 +61,13 @@ def delete_payee(db: Session, user_id: int, payee: Payee) -> None:
     db.query(PayeeAlias).filter(PayeeAlias.user_id == user_id, PayeeAlias.payee_id == payee.id).delete(
         synchronize_session=False
     )
-    db.query(Rule).filter(Rule.user_id == user_id, Rule.payee_id == payee.id, Rule.category_id.is_(None)).delete(
+    db.query(Rule).filter(
+        Rule.user_id == user_id,
+        Rule.payee_id == payee.id,
+        Rule.category_id.is_(None),
+        Rule.contribution_account_id.is_(None),
+        Rule.repayment_liability_id.is_(None),
+    ).delete(
         synchronize_session=False
     )
     db.query(Rule).filter(Rule.user_id == user_id, Rule.payee_id == payee.id).update(

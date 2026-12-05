@@ -12,7 +12,8 @@ import { useValuationsStore } from './valuations'
 /** Net worth = latest valuation per account minus liabilities (see backend's networth.py) — so only
  * mutations on these three stores can actually change it. Envelopes/assets never factor in. */
 const NET_WORTH_INPUT_STORES = [useAccountsStore, useLiabilitiesStore, useValuationsStore]
-const INVALIDATING_ACTIONS = new Set(['create', 'update', 'remove'])
+// addBalance/deleteBalance: a loan's balance history sets its remaining amount (and so net worth).
+const INVALIDATING_ACTIONS = new Set(['create', 'update', 'remove', 'addBalance', 'deleteBalance'])
 
 export const useNetWorthStore = defineStore('networth', () => {
   const current = ref<NetWorth | null>(null)

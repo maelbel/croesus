@@ -79,6 +79,8 @@ async function assign(categoryId: number | null) {
         label_value: ruleText.value.trim(),
         category_id: categoryId,
         payee_id: null,
+        contribution_account_id: null,
+        repayment_liability_id: null,
         amount_min: null,
         amount_max: null,
         account_id: null,

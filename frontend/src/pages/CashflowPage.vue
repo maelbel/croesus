@@ -10,6 +10,7 @@ import { deltaColorClass, formatCurrency } from '../lib/format'
 import type { Transaction } from '../api/types'
 import TransactionsTable from '../components/cashflow/TransactionsTable.vue'
 import TransferPairModal from '../components/cashflow/TransferPairModal.vue'
+import AllocationModal, { type AllocationKind } from '../components/cashflow/AllocationModal.vue'
 import PayeesList from '../components/cashflow/PayeesList.vue'
 import { usePayeesStore } from '../stores/payees'
 import TransactionFormModal from '../components/cashflow/TransactionFormModal.vue'
@@ -33,6 +34,16 @@ useCategories({ withRules: true })
 const payeesStore = usePayeesStore()
 if (!payeesStore.loaded) payeesStore.fetchAll()
 const pairing = ref<Transaction | null>(null)
+const allocating = ref<{ transaction: Transaction; kind: AllocationKind } | null>(null)
+
+async function unallocate(transaction: Transaction, kind: AllocationKind) {
+  try {
+    if (kind === 'contribution') await cashflowStore.setContribution(transaction, null)
+    else await cashflowStore.setRepayment(transaction, null)
+  } catch (error) {
+    toast.add({ title: t('allocations.saveFailed'), description: errorMessage(error), color: 'rust' })
+  }
+}
 // A transfer between two listed accounts is shown once, on its money-out side.
 const rows = computed(() => collapseTransfers(cashflowStore.transactions))
 
@@ -122,6 +133,7 @@ function removeTransaction(transaction: Transaction) {
   <div class="flex flex-col gap-7">
     <TransactionFormModal ref="transactionForm" :accounts="accounts" />
     <TransferPairModal :transaction="pairing" :accounts="accounts" @close="pairing = null" />
+    <AllocationModal :transaction="allocating?.transaction ?? null" :kind="allocating?.kind ?? 'contribution'" @close="allocating = null" />
     <ImportSlideover v-model:open="importOpen" :accounts="accounts" />
 
     <UEmpty
@@ -172,6 +184,8 @@ function removeTransaction(transaction: Transaction) {
             @categorize="categorize"
             @pair="pairing = $event"
             @unpair="unpair"
+            @allocate="(transaction, kind) => (allocating = { transaction, kind })"
+            @unallocate="unallocate"
           />
           <UEmpty
             v-else

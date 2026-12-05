@@ -6,6 +6,7 @@ import type {
   CsvDelimiter,
   CsvLayout,
   FileInspection,
+  LinkedTransactions,
   ImportPreview,
   Reconciliation,
   Transaction,
@@ -17,6 +18,7 @@ import { transactionQueryString } from '../lib/cashflow'
 import { useValuationsStore } from './valuations'
 import { useNetWorthStore } from './networth'
 import { useEnvelopesStore } from './envelopes'
+import { useLiabilitiesStore } from './liabilities'
 
 // The cash flow ledger. Every change here also changes cash accounts' derived valuations on the
 // server (and so net worth), which is why each mutation reloads those stores afterwards.
@@ -97,6 +99,33 @@ export const useCashflowStore = defineStore('cashflow', () => {
           Number(t.amount) === -Number(transaction.amount),
       )
       .sort((a, b) => Math.abs(day(a.date) - day(transaction.date)) - Math.abs(day(b.date) - day(transaction.date)))
+  }
+
+  /** Make a debit a contribution to an investment account, or (null) not one any more. */
+  async function setContribution(transaction: Transaction, accountId: number | null) {
+    if (accountId === null) await api.delete(`/cashflow/transactions/${transaction.id}/contribution`)
+    else await api.post(`/cashflow/transactions/${transaction.id}/contribution`, { account_id: accountId })
+    await refreshAfterCategorizing()
+  }
+
+  /** Make a debit a repayment of a loan, or (null) not one any more. The loan's balance is
+   * recomputed on the server, so liabilities and net worth are reloaded too. */
+  async function setRepayment(transaction: Transaction, liabilityId: number | null) {
+    if (liabilityId === null) await api.delete(`/cashflow/transactions/${transaction.id}/repayment`)
+    else await api.post(`/cashflow/transactions/${transaction.id}/repayment`, { liability_id: liabilityId })
+    await Promise.all([refreshAfterCategorizing(), useLiabilitiesStore().fetchAll(), useNetWorthStore().fetchAll()])
+  }
+
+  function fetchContributions(accountId: number) {
+    return api.get<LinkedTransactions>(`/cashflow/accounts/${accountId}/contributions`)
+  }
+
+  function fetchRepayments(liabilityId: number) {
+    return api.get<LinkedTransactions>(`/cashflow/liabilities/${liabilityId}/repayments`)
+  }
+
+  function fetchRepaymentSuggestions(liabilityId: number) {
+    return api.get<Transaction[]>(`/cashflow/liabilities/${liabilityId}/repayment-suggestions`)
   }
 
   /** The uncategorized inbox (up to 1000 rows), without touching the filtered list above. */
@@ -185,6 +214,11 @@ export const useCashflowStore = defineStore('cashflow', () => {
     pairTransfer,
     unpairTransfer,
     transferCandidates,
+    setContribution,
+    setRepayment,
+    fetchContributions,
+    fetchRepayments,
+    fetchRepaymentSuggestions,
     createTransaction,
     updateTransaction,
     removeTransaction,

@@ -3,8 +3,18 @@
 from sqlalchemy.orm import Session
 
 from app.modules.cashflow.models import CsvLayout, Import, Rule, Transaction
+from app.modules.cashflow.services.allocations import (
+    resync_all_liabilities,
+    resync_liability,
+)
 from app.modules.cashflow.services.ledger import sync_ledger_valuations
-from app.platform.events import ACCOUNT_DELETED, VALUATION_RECORDED, subscribe
+from app.modules.wealth.models import Liability
+from app.platform.events import (
+    ACCOUNT_DELETED,
+    LIABILITY_BALANCE_RECORDED,
+    VALUATION_RECORDED,
+    subscribe,
+)
 from app.platform.links import remove_links_of_many
 
 APP_ID = "cashflow"
@@ -20,6 +30,9 @@ def _remove_account_ledger(db: Session, *, user_id: int, account_id: int) -> Non
     db.query(Import).filter(Import.account_id == account_id).delete(synchronize_session=False)
     db.query(CsvLayout).filter(CsvLayout.account_id == account_id).delete(synchronize_session=False)
     db.query(Rule).filter(Rule.account_id == account_id).delete(synchronize_session=False)
+    db.query(Rule).filter(Rule.contribution_account_id == account_id).delete(synchronize_session=False)
+    # Its repayments are gone with its transactions: the loans they paid follow.
+    resync_all_liabilities(db, user_id)
 
 
 def _resync_ledger(db: Session, *, user_id: int | None, account_id: int) -> None:
@@ -27,6 +40,16 @@ def _resync_ledger(db: Session, *, user_id: int | None, account_id: int) -> None
     sync_ledger_valuations(db, account_id)
 
 
+def _resync_loan(db: Session, *, user_id: int, liability_id: int) -> None:
+    """A manual balance changed (or the loan was deleted): rebuild its derived balances, or drop
+    the rules that pointed at a loan that's gone (SQLite doesn't enforce their ON DELETE)."""
+    if db.get(Liability, liability_id) is None:
+        db.query(Rule).filter(Rule.repayment_liability_id == liability_id).delete(synchronize_session=False)
+        return
+    resync_liability(db, user_id, liability_id)
+
+
 def register_handlers() -> None:
     subscribe(ACCOUNT_DELETED, _remove_account_ledger, app_id=None)
     subscribe(VALUATION_RECORDED, _resync_ledger, app_id=APP_ID)
+    subscribe(LIABILITY_BALANCE_RECORDED, _resync_loan, app_id=None)

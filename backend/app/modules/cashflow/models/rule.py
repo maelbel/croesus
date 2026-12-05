@@ -36,5 +36,12 @@ class Rule(Owned, Base):
         ForeignKey("categories.id", ondelete="CASCADE"), default=None
     )
     payee_id: Mapped[int | None] = mapped_column(ForeignKey("payees.id", ondelete="CASCADE"), default=None)
+    # Debits it matches are contributions to this investment account, or repayments of this loan.
+    contribution_account_id: Mapped[int | None] = mapped_column(
+        ForeignKey("accounts.id", ondelete="CASCADE"), default=None
+    )
+    repayment_liability_id: Mapped[int | None] = mapped_column(
+        ForeignKey("liabilities.id", ondelete="CASCADE"), default=None
+    )
     enabled: Mapped[bool] = mapped_column(Boolean, default=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)

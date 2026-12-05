@@ -5,6 +5,9 @@ import { LABEL_OPERATORS, type Account, type Rule, type RuleCreate } from '../..
 import { useCrudForm } from '../../composables/useCrudForm'
 import { useCategoriesStore } from '../../stores/categories'
 import { usePayeesStore } from '../../stores/payees'
+import { useAccountsStore } from '../../stores/accounts'
+import { useLiabilitiesStore } from '../../stores/liabilities'
+import { isCashAccount } from '../../lib/cashflow'
 import EntityFormModal from '../EntityFormModal.vue'
 import CategoryPicker from './CategoryPicker.vue'
 
@@ -13,6 +16,8 @@ const props = defineProps<{ accounts: Account[] }>()
 const { t } = useI18n()
 const categoriesStore = useCategoriesStore()
 const payeesStore = usePayeesStore()
+const accountsStore = useAccountsStore()
+const liabilitiesStore = useLiabilitiesStore()
 
 const ANY_ACCOUNT = -1
 
@@ -26,6 +31,8 @@ const form = useCrudForm<Rule, RuleCreate>({
     account_id: null,
     category_id: null,
     payee_id: null,
+    contribution_account_id: null,
+    repayment_liability_id: null,
     enabled: true,
   }),
   toFormValues: (rule) => ({
@@ -36,6 +43,8 @@ const form = useCrudForm<Rule, RuleCreate>({
     account_id: rule.account_id,
     category_id: rule.category_id,
     payee_id: rule.payee_id,
+    contribution_account_id: rule.contribution_account_id,
+    repayment_liability_id: rule.repayment_liability_id,
     enabled: rule.enabled,
   }),
   create: (payload) => categoriesStore.createRule(clean(payload)),
@@ -60,7 +69,31 @@ const payeeValue = computed({
   get: () => form.state.form.payee_id ?? NO_PAYEE,
   set: (value: number) => (form.state.form.payee_id = value === NO_PAYEE ? null : value),
 })
-const nothingSet = computed(() => form.state.form.category_id === null && form.state.form.payee_id === null)
+// Contribution and repayment targets: "none" is -1 in the selects, null in the rule.
+const NONE = -1
+const contributionOptions = computed(() => [
+  { value: NONE, label: t('rules.noAllocation') },
+  ...accountsStore.accounts.filter((a) => !isCashAccount(a.type)).map((a) => ({ value: a.id, label: a.name })),
+])
+const repaymentOptions = computed(() => [
+  { value: NONE, label: t('rules.noAllocation') },
+  ...liabilitiesStore.liabilities.map((l) => ({ value: l.id, label: l.name })),
+])
+const contributionValue = computed({
+  get: () => form.state.form.contribution_account_id ?? NONE,
+  set: (value: number) => (form.state.form.contribution_account_id = value === NONE ? null : value),
+})
+const repaymentValue = computed({
+  get: () => form.state.form.repayment_liability_id ?? NONE,
+  set: (value: number) => (form.state.form.repayment_liability_id = value === NONE ? null : value),
+})
+const nothingSet = computed(
+  () =>
+    form.state.form.category_id === null &&
+    form.state.form.payee_id === null &&
+    form.state.form.contribution_account_id === null &&
+    form.state.form.repayment_liability_id === null,
+)
 
 const accountValue = computed({
   get: () => form.state.form.account_id ?? ANY_ACCOUNT,
@@ -94,6 +127,12 @@ defineExpose({ openCreate, openEdit: form.openEdit })
     </UFormField>
     <UFormField :label="t('rules.fieldPayee')">
       <USelectMenu v-model="payeeValue" :items="payeeOptions" value-key="value" class="w-full" />
+    </UFormField>
+    <UFormField :label="t('rules.fieldContribution')">
+      <USelect v-model="contributionValue" :items="contributionOptions" class="w-full" />
+    </UFormField>
+    <UFormField :label="t('rules.fieldRepayment')">
+      <USelect v-model="repaymentValue" :items="repaymentOptions" class="w-full" />
     </UFormField>
     <p v-if="nothingSet" class="text-sm text-rust sm:col-span-2">{{ t('rules.setSomething') }}</p>
     <UFormField :label="t('rules.fieldAmountMin')" :hint="t('rules.amountHint')">

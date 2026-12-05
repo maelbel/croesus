@@ -14,6 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.modules.cashflow.models import CsvLayout, Import, Transaction
 from app.modules.cashflow.schemas.csv import CsvLayout as CsvLayoutSettings
+from app.modules.cashflow.services.allocations import resync_all_liabilities
 from app.modules.cashflow.services.csv_import import read_csv
 from app.modules.cashflow.services.errors import ImportFileError
 from app.modules.cashflow.services.labels import normalize_label
@@ -230,3 +231,4 @@ def undo_import(db: Session, bank_import: Import) -> None:
     db.delete(bank_import)
     db.flush()
     sync_ledger_valuations(db, account_id)
+    resync_all_liabilities(db, bank_import.user_id)  # some of them may have been repayments

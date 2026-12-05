@@ -30,6 +30,16 @@ class CategoryRead(BaseModel):
     position: int
 
 
+NO_ACTION = "A rule must set a category, a payee, a contribution or a repayment."
+
+
+def has_action(rule) -> bool:
+    return any(
+        getattr(rule, field) is not None
+        for field in ("category_id", "payee_id", "contribution_account_id", "repayment_liability_id")
+    )
+
+
 class RuleBase(BaseModel):
     label_operator: LabelOperator
     label_value: str = Field(min_length=1, max_length=200)
@@ -38,14 +48,16 @@ class RuleBase(BaseModel):
     account_id: int | None = None
     category_id: int | None = None
     payee_id: int | None = None
+    contribution_account_id: int | None = None
+    repayment_liability_id: int | None = None
     enabled: bool = True
 
     @model_validator(mode="after")
     def _check_rule(self) -> "RuleBase":
         if self.amount_min is not None and self.amount_max is not None and self.amount_min > self.amount_max:
             raise ValueError("The minimum amount is above the maximum.")
-        if self.category_id is None and self.payee_id is None:
-            raise ValueError("A rule must set a category, a payee, or both.")
+        if not has_action(self):
+            raise ValueError(NO_ACTION)
         return self
 
 
@@ -61,6 +73,8 @@ class RuleUpdate(BaseModel):
     account_id: int | None = None
     category_id: int | None = None
     payee_id: int | None = None
+    contribution_account_id: int | None = None
+    repayment_liability_id: int | None = None
     enabled: bool | None = None
 
 

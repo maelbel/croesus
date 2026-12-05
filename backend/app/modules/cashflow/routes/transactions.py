@@ -16,6 +16,12 @@ from app.modules.cashflow.schemas.transaction import (
     TransactionRead,
     TransactionUpdate,
 )
+from app.modules.cashflow.services.allocations import (
+    REPAYMENT,
+    resync_all_liabilities,
+    resync_liability,
+    targets,
+)
 from app.modules.cashflow.services.categories import require_category
 from app.modules.cashflow.services.ledger import (
     require_cash_account,
@@ -24,10 +30,10 @@ from app.modules.cashflow.services.ledger import (
 from app.modules.cashflow.services.payees import assign_payees
 from app.modules.cashflow.services.transfers import (
     annotate,
+    not_spending_ids_select,
     pair_by_hand,
     pair_transfers,
     paired_ids,
-    transfer_ids_select,
     unpair,
 )
 from app.platform.events import TRANSACTION_CATEGORIZED, publish
@@ -51,7 +57,11 @@ def _validate(db: Session, fields: dict, user: User) -> None:
 def _after_write(db: Session, item: Transaction, action: str) -> None:
     sync_ledger_valuations(db, item.account_id)
     if action == "delete":
+        resync_all_liabilities(db, item.user_id)  # in case it was a repayment
         return
+    repaid = targets(db, item.user_id, REPAYMENT, [item.id]).get(item.id)
+    if repaid is not None:
+        resync_liability(db, item.user_id, repaid)
     if item.category_source == CategorySource.MANUAL:
         publish(db, TRANSACTION_CATEGORIZED, user_id=item.user_id, transaction_id=item.id)
     if action == "create":
@@ -116,8 +126,8 @@ def list_transactions(
     if payee_id is not None:
         query = query.filter(Transaction.payee_id == payee_id)
     if uncategorized:
-        # The inbox: a transfer between your own accounts needs no category.
-        query = query.filter(Transaction.category_id.is_(None), Transaction.id.notin_(transfer_ids_select(user.id)))
+        # The inbox: transfers between your own accounts and contributions need no category.
+        query = query.filter(Transaction.category_id.is_(None), Transaction.id.notin_(not_spending_ids_select(user.id)))
     if search and search.strip():
         pattern = f"%{_escape_like(search.strip())}%"
         query = query.filter(

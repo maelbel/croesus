@@ -18,13 +18,13 @@ from app.modules.cashflow.schemas.payee import (
     PayeeRename,
 )
 from app.modules.cashflow.services.payees import delete_payee, merge_payees
-from app.modules.cashflow.services.transfers import transfer_ids_select
+from app.modules.cashflow.services.transfers import not_spending_ids_select
 
 router = APIRouter(prefix="/cashflow/payees", tags=["cashflow"])
 
 
 def _not_transfers(user: User):
-    return Transaction.id.notin_(transfer_ids_select(user.id))
+    return Transaction.id.notin_(not_spending_ids_select(user.id))
 
 
 @router.get("", response_model=list[PayeeRead])
