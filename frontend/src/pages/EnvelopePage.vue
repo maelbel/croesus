@@ -9,10 +9,15 @@ import { usePageTitle } from '../composables/usePageTitle'
 import type { Envelope, EnvelopeCreate } from '../api/types'
 import { formatCurrency } from '../lib/format'
 import PageLoadingSkeleton from '../components/PageLoadingSkeleton.vue'
+import EnvelopeCategoriesField from '../components/EnvelopeCategoriesField.vue'
+import { useCategories } from '../composables/useCategories'
+import { categoryPath } from '../lib/categories'
+import { ENVELOPE_STATUS_COLOR, envelopePayload, envelopeStatus, envelopeStatusLabelKey, fillRatio } from '../lib/envelopeStatus'
 
 const props = defineProps<{ id: string }>()
 
-const { t } = useI18n()
+const { t, te } = useI18n()
+const categoriesStore = useCategories()
 const router = useRouter()
 const envelopesStore = useEnvelopesStore()
 
@@ -32,33 +37,19 @@ watch(
 
 usePageTitle(() => t('router.envelopes.kicker'), () => envelope.value?.name ?? '')
 
-function ratio(target: string | null, current: string) {
-  const targetNum = Number(target)
-  if (!target || targetNum === 0) return 0
-  return Math.min(1, Number(current) / targetNum)
-}
-
-type EnvelopeStatusKey = 'unfunded' | 'funded' | 'empty' | 'filling'
-
-function statusKey(target: string | null, current: string): EnvelopeStatusKey {
-  if (!target || Number(target) === 0) return 'unfunded'
-  if (ratio(target, current) >= 1) return 'funded'
-  if (Number(current) === 0) return 'empty'
-  return 'filling'
-}
-
-const STATUS_COLOR: Record<EnvelopeStatusKey, 'neutral' | 'primary'> = {
-  unfunded: 'neutral',
-  funded: 'primary',
-  empty: 'neutral',
-  filling: 'neutral',
-}
 
 const status = computed(() => {
   if (!envelope.value) return null
-  const key = statusKey(envelope.value.target_amount, envelope.value.current_amount)
-  return { key, label: t(`envelopes.status${key.charAt(0).toUpperCase()}${key.slice(1)}`), color: STATUS_COLOR[key] }
+  const key = envelopeStatus(envelope.value)
+  return { key, label: t(envelopeStatusLabelKey(key)), color: ENVELOPE_STATUS_COLOR[key] }
 })
+
+const linkedCategoryNames = computed(() =>
+  (envelope.value?.category_ids ?? [])
+    .map((id) => categoriesStore.byId.get(id))
+    .filter((category) => category !== undefined)
+    .map((category) => categoryPath(category, categoriesStore.byId, t, te)),
+)
 
 // Editable directly on the page (no modal) — kept in sync with whichever
 // envelope this route currently points at.
@@ -70,6 +61,7 @@ const envelopeForm = useCrudForm<Envelope, EnvelopeCreate>({
     current_amount: '0',
     color: null,
     icon: null,
+    category_ids: [],
   }),
   toFormValues: (e) => ({
     name: e.name,
@@ -77,9 +69,10 @@ const envelopeForm = useCrudForm<Envelope, EnvelopeCreate>({
     current_amount: e.current_amount,
     color: e.color,
     icon: e.icon,
+    category_ids: [...e.category_ids],
   }),
-  create: (payload) => envelopesStore.create(payload),
-  update: (id, payload) => envelopesStore.update(id, payload),
+  create: (payload) => envelopesStore.create(envelopePayload(payload)),
+  update: (id, payload) => envelopesStore.update(id, envelopePayload(payload)),
 })
 
 watch(
@@ -134,19 +127,24 @@ watch(
     <section class="neu-surface flex flex-col gap-4 p-5">
       <div class="flex flex-col gap-1">
         <span class="flex items-center justify-between gap-4">
-          <span class="text-xs tracking-wide text-muted uppercase">{{ t('envelopes.fieldCurrentAmount') }}</span>
+          <span class="text-xs tracking-wide text-muted uppercase">
+            {{ envelope.linked ? t('envelopes.leftThisMonth') : t('envelopes.fieldCurrentAmount') }}
+          </span>
           <UBadge v-if="status" variant="soft" size="sm" :color="status.color">{{ status.label }}</UBadge>
         </span>
         <span class="font-heading text-[40px] leading-none font-extrabold">{{ formatCurrency(envelope.current_amount) }}</span>
-        <span v-if="envelope.target_amount" class="text-sm text-muted">{{ t('envelopes.ofTarget', { target: formatCurrency(envelope.target_amount) }) }}</span>
+        <span v-if="envelope.linked && envelope.target_amount" class="text-sm text-muted">
+          {{ t('envelopes.spentOfTarget', { spent: formatCurrency(envelope.spent_this_month ?? '0'), target: formatCurrency(envelope.target_amount) }) }}
+        </span>
+        <span v-else-if="envelope.target_amount" class="text-sm text-muted">{{ t('envelopes.ofTarget', { target: formatCurrency(envelope.target_amount) }) }}</span>
       </div>
 
       <div class="flex flex-col gap-1.5">
         <span class="stripe-track">
-          <span class="stripe-fill" :style="{ width: `${ratio(envelope.target_amount, envelope.current_amount) * 100}%` }" />
+          <span class="stripe-fill" :style="{ width: `${fillRatio(envelope) * 100}%` }" />
         </span>
         <span class="text-sm text-muted">
-          {{ t('envelopes.fundedPct', { pct: Math.round(ratio(envelope.target_amount, envelope.current_amount) * 100) }) }}
+          {{ t('envelopes.fundedPct', { pct: Math.round(fillRatio(envelope) * 100) }) }}
         </span>
       </div>
     </section>
@@ -173,6 +171,10 @@ watch(
               <dt class="text-xs text-muted">{{ t('envelopes.fieldTarget') }}</dt>
               <dd class="text-[15px]">{{ formatCurrency(envelope.target_amount) }}</dd>
             </div>
+            <div class="flex flex-col gap-0.5 sm:col-span-2">
+              <dt class="text-xs text-muted">{{ t('envelopes.fieldCategories') }}</dt>
+              <dd class="text-[15px]">{{ linkedCategoryNames.length ? linkedCategoryNames.join(', ') : t('envelopes.typedByHand') }}</dd>
+            </div>
           </dl>
         </template>
 
@@ -184,9 +186,10 @@ watch(
             <UFormField :label="t('envelopes.fieldTarget')">
               <UInput v-model="envelopeForm.state.form.target_amount" type="number" :placeholder="t('envelopes.fieldTargetPlaceholder')" class="w-full" />
             </UFormField>
-            <UFormField :label="t('envelopes.fieldCurrentAmount')">
+            <UFormField v-if="!envelopeForm.state.form.category_ids.length" :label="t('envelopes.fieldCurrentAmount')">
               <UInput v-model="envelopeForm.state.form.current_amount" type="number" :placeholder="t('envelopes.fieldCurrentAmountPlaceholder')" class="w-full" />
             </UFormField>
+            <EnvelopeCategoriesField v-model="envelopeForm.state.form.category_ids" />
           </div>
           <div class="flex items-center gap-2.5">
             <UButton :loading="envelopeForm.state.submitting" @click="saveEnvelopeDetails">

@@ -68,6 +68,9 @@ export interface Transaction {
   label_clean: string
   note: string | null
   import_id: number | null
+  category_id: number | null
+  /** Who chose the category: rules never change a manual one. */
+  category_source: 'manual' | 'rule' | null
   created_at: string
 }
 
@@ -77,6 +80,7 @@ export interface TransactionCreate {
   amount: string
   label: string
   note: string | null
+  category_id?: number | null
 }
 
 export type TransactionUpdate = Partial<Omit<TransactionCreate, 'account_id'>>
@@ -86,6 +90,43 @@ export interface TransactionQuery {
   date_from?: string
   date_to?: string
   search?: string
+  category_id?: number
+  /** Only transactions without a category: the inbox. */
+  uncategorized?: boolean
+}
+
+/** Default categories have a translation `key` (e.g. "food.groceries"); `name` is set once the
+ * user names or renames one, and then wins. */
+export interface Category {
+  id: number
+  parent_id: number | null
+  key: string | null
+  name: string | null
+  position: number
+}
+
+export const LABEL_OPERATORS = ['contains', 'starts_with', 'regex'] as const
+export type LabelOperator = (typeof LABEL_OPERATORS)[number]
+
+export interface Rule {
+  id: number
+  position: number
+  label_operator: LabelOperator
+  label_value: string
+  amount_min: string | null
+  amount_max: string | null
+  account_id: number | null
+  category_id: number
+  enabled: boolean
+  created_at: string
+}
+
+export type RuleCreate = Omit<Rule, 'id' | 'position' | 'created_at'>
+export type RuleUpdate = Partial<RuleCreate>
+
+export interface RuleTestResult {
+  rule_id: number | null
+  category_id: number | null
 }
 
 export type ReconciliationStatus = 'matched' | 'mismatch' | 'no_anchor' | 'no_file_balance'
@@ -232,14 +273,26 @@ export interface Envelope {
   id: number
   name: string
   target_amount: string | null
+  /** For a linked envelope: what's left of the target this month (negative when overspent). */
   current_amount: string
   color: string | null
   icon: string | null
+  /** Cash flow categories that fill it; empty for an envelope typed by hand. */
+  category_ids: number[]
+  linked: boolean
+  spent_this_month: string | null
   created_at: string
   updated_at: string
 }
 
-export type EnvelopeCreate = Omit<Envelope, 'id' | 'created_at' | 'updated_at'>
+export interface EnvelopeCreate {
+  name: string
+  target_amount: string | null
+  current_amount?: string
+  color: string | null
+  icon: string | null
+  category_ids: number[]
+}
 export type EnvelopeUpdate = Partial<EnvelopeCreate>
 
 // One fixed data source each, at most one instance on the board.

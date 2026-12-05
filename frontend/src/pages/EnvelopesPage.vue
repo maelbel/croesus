@@ -11,10 +11,14 @@ import { formatCurrency } from '../lib/format'
 import type { Envelope, EnvelopeCreate } from '../api/types'
 import EntityFormModal from '../components/EntityFormModal.vue'
 import PageLoadingSkeleton from '../components/PageLoadingSkeleton.vue'
+import EnvelopeCategoriesField from '../components/EnvelopeCategoriesField.vue'
+import { useCategories } from '../composables/useCategories'
+import { ENVELOPE_STATUS_COLOR, envelopePayload, envelopeStatus, envelopeStatusLabelKey, fillRatio } from '../lib/envelopeStatus'
 
 const { t } = useI18n()
 const router = useRouter()
 const envelopesStore = useEnvelopesStore()
+useCategories()
 
 // Only while the very first fetch is still in flight — once any envelopes
 // exist, later refetches (after a create/update/remove) don't re-show this.
@@ -37,31 +41,9 @@ const checkingBalance = computed(() =>
 )
 const unallocated = computed(() => Math.max(0, checkingBalance.value - totalAllocated.value))
 
-function ratio(target: string | null, current: string) {
-  const targetNum = Number(target)
-  if (!target || targetNum === 0) return 0
-  return Math.min(1, Number(current) / targetNum)
-}
-
-type EnvelopeStatusKey = 'unfunded' | 'funded' | 'empty' | 'filling'
-
-function statusKey(target: string | null, current: string): EnvelopeStatusKey {
-  if (!target || Number(target) === 0) return 'unfunded'
-  if (ratio(target, current) >= 1) return 'funded'
-  if (Number(current) === 0) return 'empty'
-  return 'filling'
-}
-
-const STATUS_COLOR: Record<EnvelopeStatusKey, 'neutral' | 'primary'> = {
-  unfunded: 'neutral',
-  funded: 'primary',
-  empty: 'neutral',
-  filling: 'neutral',
-}
-
-function status(target: string | null, current: string) {
-  const key = statusKey(target, current)
-  return { key, label: t(`envelopes.status${key.charAt(0).toUpperCase()}${key.slice(1)}`), color: STATUS_COLOR[key] }
+function status(envelope: Envelope) {
+  const key = envelopeStatus(envelope)
+  return { key, label: t(envelopeStatusLabelKey(key)), color: ENVELOPE_STATUS_COLOR[key] }
 }
 
 const sortedEnvelopes = computed(() =>
@@ -80,6 +62,7 @@ function envelopeFormDefaults(): EnvelopeCreate {
     current_amount: '0',
     color: null,
     icon: null,
+    category_ids: [],
   }
 }
 
@@ -92,9 +75,10 @@ const envelopeForm = useCrudForm<Envelope, EnvelopeCreate>({
     current_amount: envelope.current_amount,
     color: envelope.color,
     icon: envelope.icon,
+    category_ids: [...envelope.category_ids],
   }),
-  create: (payload) => envelopesStore.create(payload),
-  update: (id, payload) => envelopesStore.update(id, payload),
+  create: (payload) => envelopesStore.create(envelopePayload(payload)),
+  update: (id, payload) => envelopesStore.update(id, envelopePayload(payload)),
 })
 
 usePageAction(() => t('envelopes.addTitle'), () => envelopeForm.openCreate())
@@ -119,9 +103,10 @@ function openEnvelope(envelope: Envelope) {
       <UFormField :label="t('envelopes.fieldTarget')">
         <UInput v-model="envelopeForm.state.form.target_amount" type="number" :placeholder="t('envelopes.fieldTargetPlaceholder')" class="w-full" />
       </UFormField>
-      <UFormField :label="t('envelopes.fieldCurrentAmount')">
+      <UFormField v-if="!envelopeForm.state.form.category_ids.length" :label="t('envelopes.fieldCurrentAmount')">
         <UInput v-model="envelopeForm.state.form.current_amount" type="number" :placeholder="t('envelopes.fieldCurrentAmountPlaceholder')" class="w-full" />
       </UFormField>
+      <EnvelopeCategoriesField v-model="envelopeForm.state.form.category_ids" />
     </EntityFormModal>
 
     <PageLoadingSkeleton v-if="initialLoading" />
@@ -151,20 +136,26 @@ function openEnvelope(envelope: Envelope) {
         >
           <span class="flex items-center justify-between gap-2.5">
             <span class="text-[14.5px] font-bold">{{ envelope.name }}</span>
-            <UBadge variant="soft" size="sm" :color="status(envelope.target_amount, envelope.current_amount).color">
-              {{ status(envelope.target_amount, envelope.current_amount).label }}
-            </UBadge>
+            <span class="flex items-center gap-1.5">
+              <UTooltip v-if="envelope.linked" :text="t('envelopes.filledByCategories')">
+                <UIcon name="i-lucide-arrow-left-right" class="text-muted" />
+              </UTooltip>
+              <UBadge variant="soft" size="sm" :color="status(envelope).color">{{ status(envelope).label }}</UBadge>
+            </span>
           </span>
           <span class="flex flex-col gap-1">
             <span class="font-heading text-[26px] leading-none font-extrabold tracking-tight">{{ formatAmount(envelope.current_amount) }}</span>
-            <span v-if="envelope.target_amount" class="text-[12.5px] text-muted">{{ t('envelopes.ofTarget', { target: formatAmount(envelope.target_amount) }) }}</span>
+            <span v-if="envelope.linked && envelope.target_amount" class="text-[12.5px] text-muted">
+              {{ t('envelopes.spentOfTarget', { spent: formatAmount(envelope.spent_this_month ?? '0'), target: formatAmount(envelope.target_amount) }) }}
+            </span>
+            <span v-else-if="envelope.target_amount" class="text-[12.5px] text-muted">{{ t('envelopes.ofTarget', { target: formatAmount(envelope.target_amount) }) }}</span>
           </span>
           <span class="flex flex-col gap-1.5">
             <span class="stripe-track">
-              <span class="stripe-fill" :style="{ width: `${ratio(envelope.target_amount, envelope.current_amount) * 100}%` }" />
+              <span class="stripe-fill" :style="{ width: `${fillRatio(envelope) * 100}%` }" />
             </span>
             <span class="text-[12.5px] text-muted">
-              {{ t('envelopes.fundedPct', { pct: Math.round(ratio(envelope.target_amount, envelope.current_amount) * 100) }) }}
+              {{ t('envelopes.fundedPct', { pct: Math.round(fillRatio(envelope) * 100) }) }}
             </span>
           </span>
         </div>
