@@ -1,6 +1,6 @@
 from datetime import date
 
-from fastapi import Depends, Query
+from fastapi import Depends, HTTPException, Query
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
@@ -9,25 +9,38 @@ from app.core.current_user import get_current_user
 from app.core.database import get_db
 from app.core.ownership import scoped
 from app.core.users import User
-from app.modules.cashflow.models import Transaction
+from app.modules.cashflow.models import CategorySource, Transaction
+from app.modules.cashflow.schemas.category import BulkCategorize
 from app.modules.cashflow.schemas.transaction import (
     TransactionCreate,
     TransactionRead,
     TransactionUpdate,
 )
+from app.modules.cashflow.services.categories import require_category
 from app.modules.cashflow.services.ledger import (
     require_cash_account,
     sync_ledger_valuations,
 )
+from app.platform.events import TRANSACTION_CATEGORIZED, publish
 
 
-def _require_cash_account(db: Session, fields: dict, user: User) -> None:
+def _validate(db: Session, fields: dict, user: User) -> None:
+    """The account must be a cash account of the user. A category given here is a choice by
+    hand: it's marked so, and rules leave it alone."""
     if "account_id" in fields:
         require_cash_account(db, user, fields["account_id"])
+    if "category_id" in fields:
+        if fields["category_id"] is not None:
+            require_category(db, user, fields["category_id"])
+            fields["category_source"] = CategorySource.MANUAL
+        else:
+            fields["category_source"] = None
 
 
-def _sync_ledger(db: Session, item: Transaction, _action: str) -> None:
+def _after_write(db: Session, item: Transaction, action: str) -> None:
     sync_ledger_valuations(db, item.account_id)
+    if action != "delete" and item.category_source == CategorySource.MANUAL:
+        publish(db, TRANSACTION_CATEGORIZED, user_id=item.user_id, transaction_id=item.id)
 
 
 router = make_crud_router(
@@ -40,8 +53,8 @@ router = make_crud_router(
     entity_name="Transaction",
     order_by=Transaction.date,
     include_list=False,
-    validate_write=_require_cash_account,
-    after_write=_sync_ledger,
+    validate_write=_validate,
+    after_write=_after_write,
 )
 
 _LIKE_ESCAPE = "\\"
@@ -59,6 +72,8 @@ def list_transactions(
     date_from: date | None = Query(None),
     date_to: date | None = Query(None),
     search: str | None = Query(None, max_length=200),
+    category_id: int | None = Query(None, description="Only this category (not its subcategories)"),
+    uncategorized: bool = Query(False, description="Only transactions without a category: the inbox"),
     limit: int = Query(200, ge=1, le=1000),
     offset: int = Query(0, ge=0),
     db: Session = Depends(get_db),
@@ -72,6 +87,10 @@ def list_transactions(
         query = query.filter(Transaction.date >= date_from)
     if date_to is not None:
         query = query.filter(Transaction.date <= date_to)
+    if category_id is not None:
+        query = query.filter(Transaction.category_id == category_id)
+    if uncategorized:
+        query = query.filter(Transaction.category_id.is_(None))
     if search and search.strip():
         pattern = f"%{_escape_like(search.strip())}%"
         query = query.filter(
@@ -82,3 +101,24 @@ def list_transactions(
             )
         )
     return query.order_by(Transaction.date.desc(), Transaction.id.desc()).offset(offset).limit(limit).all()
+
+
+@router.post("/categorize", response_model=list[TransactionRead])
+def categorize_transactions(
+    payload: BulkCategorize, db: Session = Depends(get_db), user: User = Depends(get_current_user)
+):
+    """Set the category of several transactions by hand (the inbox's fast path), or clear it with
+    null so rules apply again."""
+    if payload.category_id is not None:
+        require_category(db, user, payload.category_id)
+    transactions = scoped(db, Transaction, user).filter(Transaction.id.in_(payload.transaction_ids)).all()
+    if len(transactions) != len(set(payload.transaction_ids)):
+        raise HTTPException(status_code=404, detail="Transaction not found")
+    source = CategorySource.MANUAL if payload.category_id is not None else None
+    for transaction in transactions:
+        transaction.category_id, transaction.category_source = payload.category_id, source
+    db.flush()
+    for transaction in transactions:
+        publish(db, TRANSACTION_CATEGORIZED, user_id=user.id, transaction_id=transaction.id)
+    db.commit()
+    return sorted(transactions, key=lambda t: (t.date, t.id), reverse=True)

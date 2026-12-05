@@ -31,6 +31,7 @@ from app.modules.cashflow.services.ofx import (
     looks_like_ofx,
     parse_ofx,
 )
+from app.modules.cashflow.services.rules import apply_rules
 from app.modules.wealth.models import Account
 from app.platform.events import TRANSACTIONS_IMPORTED, publish
 from app.platform.links import remove_links_of_many
@@ -198,6 +199,7 @@ def commit_import(
     ]
     db.add_all(transactions)
     db.flush()
+    apply_rules(db, account.user_id, [t.id for t in transactions])
     sync_ledger_valuations(db, account.id)
     publish(
         db,

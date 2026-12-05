@@ -349,6 +349,19 @@
         "title": "AppUpdate",
         "type": "object"
       },
+      "ApplyResult": {
+        "properties": {
+          "changed": {
+            "title": "Changed",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "changed"
+        ],
+        "title": "ApplyResult",
+        "type": "object"
+      },
       "AssetClass": {
         "enum": [
           "stock",
@@ -712,6 +725,168 @@
         "title": "Body_preview_import_cashflow_imports_preview_post",
         "type": "object"
       },
+      "BulkCategorize": {
+        "description": "Set (or clear, with null) the category of several transactions by hand.",
+        "properties": {
+          "category_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Id"
+          },
+          "transaction_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 1000,
+            "minItems": 1,
+            "title": "Transaction Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "transaction_ids",
+          "category_id"
+        ],
+        "title": "BulkCategorize",
+        "type": "object"
+      },
+      "CategoryCreate": {
+        "properties": {
+          "name": {
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "CategoryCreate",
+        "type": "object"
+      },
+      "CategoryRead": {
+        "description": "`key` identifies a default category for translation; `name` is set once the user names or\nrenames it and then takes precedence.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Key"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "parent_id",
+          "key",
+          "name",
+          "position"
+        ],
+        "title": "CategoryRead",
+        "type": "object"
+      },
+      "CategorySource": {
+        "enum": [
+          "manual",
+          "rule"
+        ],
+        "title": "CategorySource",
+        "type": "string"
+      },
+      "CategoryUpdate": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id"
+          },
+          "position": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Position"
+          }
+        },
+        "title": "CategoryUpdate",
+        "type": "object"
+      },
       "CsvLayout": {
         "description": "How to read one bank's CSV export. Columns are 0-based positions.\n\nThe amount is either one signed column, or a debit and a credit column (debits become\nnegative, whatever sign the bank writes them with).",
         "properties": {
@@ -1019,6 +1194,15 @@
       },
       "EnvelopeCreate": {
         "properties": {
+          "category_ids": {
+            "description": "Cash flow categories that fill this envelope; needs a target. Empty: typed by hand.",
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 50,
+            "title": "Category Ids",
+            "type": "array"
+          },
           "color": {
             "anyOf": [
               {
@@ -1083,7 +1267,15 @@
         "type": "object"
       },
       "EnvelopeRead": {
+        "description": "For a linked envelope (`linked`), `current_amount` is what's left of the target this month:\ntarget minus `spent_this_month` in its categories. It can be negative when overspent.",
         "properties": {
+          "category_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Category Ids",
+            "type": "array"
+          },
           "color": {
             "anyOf": [
               {
@@ -1101,7 +1293,6 @@
             "type": "string"
           },
           "current_amount": {
-            "default": "0",
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Current Amount",
             "type": "string"
@@ -1121,9 +1312,25 @@
             "title": "Id",
             "type": "integer"
           },
+          "linked": {
+            "title": "Linked",
+            "type": "boolean"
+          },
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "spent_this_month": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Spent This Month"
           },
           "target_amount": {
             "anyOf": [
@@ -1144,8 +1351,15 @@
           }
         },
         "required": [
-          "name",
           "id",
+          "name",
+          "target_amount",
+          "current_amount",
+          "color",
+          "icon",
+          "category_ids",
+          "linked",
+          "spent_this_month",
           "created_at",
           "updated_at"
         ],
@@ -1154,6 +1368,21 @@
       },
       "EnvelopeUpdate": {
         "properties": {
+          "category_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "maxItems": 50,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Ids"
+          },
           "color": {
             "anyOf": [
               {
@@ -1426,6 +1655,15 @@
         ],
         "title": "ImportRead",
         "type": "object"
+      },
+      "LabelOperator": {
+        "enum": [
+          "contains",
+          "starts_with",
+          "regex"
+        ],
+        "title": "LabelOperator",
+        "type": "string"
       },
       "LatestRelease": {
         "properties": {
@@ -1975,6 +2213,338 @@
         "title": "ReconciliationRead",
         "type": "object"
       },
+      "RuleCreate": {
+        "properties": {
+          "account_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Id"
+          },
+          "amount_max": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,12}|(?=[\\d.]{1,15}0*$)\\d{0,12}\\.\\d{0,2}0*$)",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount Max"
+          },
+          "amount_min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,12}|(?=[\\d.]{1,15}0*$)\\d{0,12}\\.\\d{0,2}0*$)",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount Min"
+          },
+          "category_id": {
+            "title": "Category Id",
+            "type": "integer"
+          },
+          "enabled": {
+            "default": true,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "label_operator": {
+            "$ref": "#/components/schemas/LabelOperator"
+          },
+          "label_value": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Label Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label_operator",
+          "label_value",
+          "category_id"
+        ],
+        "title": "RuleCreate",
+        "type": "object"
+      },
+      "RuleOrder": {
+        "description": "Every rule id of the user, in the new order.",
+        "properties": {
+          "rule_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Rule Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "rule_ids"
+        ],
+        "title": "RuleOrder",
+        "type": "object"
+      },
+      "RuleRead": {
+        "properties": {
+          "account_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Id"
+          },
+          "amount_max": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,12}|(?=[\\d.]{1,15}0*$)\\d{0,12}\\.\\d{0,2}0*$)",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount Max"
+          },
+          "amount_min": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,12}|(?=[\\d.]{1,15}0*$)\\d{0,12}\\.\\d{0,2}0*$)",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount Min"
+          },
+          "category_id": {
+            "title": "Category Id",
+            "type": "integer"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "enabled": {
+            "default": true,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "label_operator": {
+            "$ref": "#/components/schemas/LabelOperator"
+          },
+          "label_value": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Label Value",
+            "type": "string"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "label_operator",
+          "label_value",
+          "category_id",
+          "id",
+          "position",
+          "created_at"
+        ],
+        "title": "RuleRead",
+        "type": "object"
+      },
+      "RuleTest": {
+        "properties": {
+          "account_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Id"
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
+          },
+          "label": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Label",
+            "type": "string"
+          }
+        },
+        "required": [
+          "label"
+        ],
+        "title": "RuleTest",
+        "type": "object"
+      },
+      "RuleTestResult": {
+        "properties": {
+          "category_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Id"
+          },
+          "rule_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rule Id"
+          }
+        },
+        "required": [
+          "rule_id",
+          "category_id"
+        ],
+        "title": "RuleTestResult",
+        "type": "object"
+      },
+      "RuleUpdate": {
+        "properties": {
+          "account_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Id"
+          },
+          "amount_max": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,12}|(?=[\\d.]{1,15}0*$)\\d{0,12}\\.\\d{0,2}0*$)",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount Max"
+          },
+          "amount_min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,12}|(?=[\\d.]{1,15}0*$)\\d{0,12}\\.\\d{0,2}0*$)",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount Min"
+          },
+          "category_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Id"
+          },
+          "enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enabled"
+          },
+          "label_operator": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/LabelOperator"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "label_value": {
+            "anyOf": [
+              {
+                "maxLength": 200,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label Value"
+          }
+        },
+        "title": "RuleUpdate",
+        "type": "object"
+      },
       "TokenResponse": {
         "properties": {
           "access_token": {
@@ -2010,6 +2580,17 @@
               }
             ],
             "title": "Amount"
+          },
+          "category_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Id"
           },
           "date": {
             "format": "date",
@@ -2053,6 +2634,27 @@
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Amount",
             "type": "string"
+          },
+          "category_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Id"
+          },
+          "category_source": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CategorySource"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "created_at": {
             "format": "date-time",
@@ -2108,13 +2710,15 @@
           "label_clean",
           "note",
           "import_id",
+          "category_id",
+          "category_source",
           "created_at"
         ],
         "title": "TransactionRead",
         "type": "object"
       },
       "TransactionUpdate": {
-        "description": "The account can't change: move a transaction by deleting and re-adding it.",
+        "description": "The account can't change: move a transaction by deleting and re-adding it. Setting\n`category_id` here counts as a choice by hand, which rules never override.",
         "properties": {
           "amount": {
             "anyOf": [
@@ -2130,6 +2734,17 @@
               }
             ],
             "title": "Amount"
+          },
+          "category_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Id"
           },
           "date": {
             "anyOf": [
@@ -3096,6 +3711,158 @@
         ]
       }
     },
+    "/cashflow/categories": {
+      "get": {
+        "description": "Every category, parents before their children. A new user gets the default set.",
+        "operationId": "list_categories_cashflow_categories_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CategoryRead"
+                  },
+                  "title": "Response List Categories Cashflow Categories Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Categories",
+        "tags": [
+          "cashflow"
+        ]
+      },
+      "post": {
+        "operationId": "create_category_cashflow_categories_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CategoryCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CategoryRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Category",
+        "tags": [
+          "cashflow"
+        ]
+      }
+    },
+    "/cashflow/categories/{category_id}": {
+      "delete": {
+        "description": "Deletes the category and its subcategories. Their transactions become uncategorized, and\nrules setting them and envelope mappings to them (links) are removed.",
+        "operationId": "delete_category_cashflow_categories__category_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "category_id",
+            "required": true,
+            "schema": {
+              "title": "Category Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Category",
+        "tags": [
+          "cashflow"
+        ]
+      },
+      "patch": {
+        "description": "Rename (a default category then shows this name instead of its translation), move under\nanother top-level category (`parent_id`, or null for top level), or reorder.",
+        "operationId": "update_category_cashflow_categories__category_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "category_id",
+            "required": true,
+            "schema": {
+              "title": "Category Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CategoryUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CategoryRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Category",
+        "tags": [
+          "cashflow"
+        ]
+      }
+    },
     "/cashflow/imports": {
       "get": {
         "description": "Past imports, newest first.",
@@ -3310,6 +4077,267 @@
         ]
       }
     },
+    "/cashflow/rules": {
+      "get": {
+        "description": "Rules in the order they're tried.",
+        "operationId": "list_rules_cashflow_rules_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RuleRead"
+                  },
+                  "title": "Response List Rules Cashflow Rules Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Rules",
+        "tags": [
+          "cashflow"
+        ]
+      },
+      "post": {
+        "description": "A new rule, tried after the existing ones.",
+        "operationId": "create_rule_cashflow_rules_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RuleCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Rule",
+        "tags": [
+          "cashflow"
+        ]
+      }
+    },
+    "/cashflow/rules/apply": {
+      "post": {
+        "description": "Apply the rules to every existing transaction. Categories set by hand are never changed.",
+        "operationId": "apply_all_rules_cashflow_rules_apply_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplyResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Apply All Rules",
+        "tags": [
+          "cashflow"
+        ]
+      }
+    },
+    "/cashflow/rules/order": {
+      "put": {
+        "operationId": "reorder_rules_cashflow_rules_order_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RuleOrder"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RuleRead"
+                  },
+                  "title": "Response Reorder Rules Cashflow Rules Order Put",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Reorder Rules",
+        "tags": [
+          "cashflow"
+        ]
+      }
+    },
+    "/cashflow/rules/test": {
+      "post": {
+        "description": "Which rule (and so which category) a bank label would get, without saving anything.",
+        "operationId": "test_rules_cashflow_rules_test_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RuleTest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleTestResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Test Rules",
+        "tags": [
+          "cashflow"
+        ]
+      }
+    },
+    "/cashflow/rules/{rule_id}": {
+      "delete": {
+        "description": "Transactions it categorized keep their category until rules are applied again.",
+        "operationId": "delete_rule_cashflow_rules__rule_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "rule_id",
+            "required": true,
+            "schema": {
+              "title": "Rule Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Rule",
+        "tags": [
+          "cashflow"
+        ]
+      },
+      "patch": {
+        "operationId": "update_rule_cashflow_rules__rule_id__patch",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "rule_id",
+            "required": true,
+            "schema": {
+              "title": "Rule Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RuleUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RuleRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Rule",
+        "tags": [
+          "cashflow"
+        ]
+      }
+    },
     "/cashflow/transactions": {
       "get": {
         "description": "The current user's transactions, newest first.",
@@ -3380,6 +4408,36 @@
                 }
               ],
               "title": "Search"
+            }
+          },
+          {
+            "description": "Only this category (not its subcategories)",
+            "in": "query",
+            "name": "category_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only this category (not its subcategories)",
+              "title": "Category Id"
+            }
+          },
+          {
+            "description": "Only transactions without a category: the inbox",
+            "in": "query",
+            "name": "uncategorized",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "Only transactions without a category: the inbox",
+              "title": "Uncategorized",
+              "type": "boolean"
             }
           },
           {
@@ -3472,6 +4530,52 @@
           }
         },
         "summary": "Create Item",
+        "tags": [
+          "cashflow"
+        ]
+      }
+    },
+    "/cashflow/transactions/categorize": {
+      "post": {
+        "description": "Set the category of several transactions by hand (the inbox's fast path), or clear it with\nnull so rules apply again.",
+        "operationId": "categorize_transactions_cashflow_transactions_categorize_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BulkCategorize"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TransactionRead"
+                  },
+                  "title": "Response Categorize Transactions Cashflow Transactions Categorize Post",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Categorize Transactions",
         "tags": [
           "cashflow"
         ]
@@ -3718,7 +4822,7 @@
     },
     "/envelopes": {
       "get": {
-        "operationId": "list_items_envelopes_get",
+        "operationId": "list_envelopes_envelopes_get",
         "responses": {
           "200": {
             "content": {
@@ -3727,31 +4831,21 @@
                   "items": {
                     "$ref": "#/components/schemas/EnvelopeRead"
                   },
-                  "title": "Response List Items Envelopes Get",
+                  "title": "Response List Envelopes Envelopes Get",
                   "type": "array"
                 }
               }
             },
             "description": "Successful Response"
-          },
-          "422": {
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            },
-            "description": "Validation Error"
           }
         },
-        "summary": "List Items",
+        "summary": "List Envelopes",
         "tags": [
           "envelopes"
         ]
       },
       "post": {
-        "operationId": "create_item_envelopes_post",
+        "operationId": "create_envelope_envelopes_post",
         "requestBody": {
           "content": {
             "application/json": {
@@ -3784,22 +4878,22 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Create Item",
+        "summary": "Create Envelope",
         "tags": [
           "envelopes"
         ]
       }
     },
-    "/envelopes/{item_id}": {
+    "/envelopes/{envelope_id}": {
       "delete": {
-        "operationId": "delete_item_envelopes__item_id__delete",
+        "operationId": "delete_envelope_envelopes__envelope_id__delete",
         "parameters": [
           {
             "in": "path",
-            "name": "item_id",
+            "name": "envelope_id",
             "required": true,
             "schema": {
-              "title": "Item Id",
+              "title": "Envelope Id",
               "type": "integer"
             }
           }
@@ -3819,20 +4913,20 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Delete Item",
+        "summary": "Delete Envelope",
         "tags": [
           "envelopes"
         ]
       },
       "patch": {
-        "operationId": "update_item_envelopes__item_id__patch",
+        "operationId": "update_envelope_envelopes__envelope_id__patch",
         "parameters": [
           {
             "in": "path",
-            "name": "item_id",
+            "name": "envelope_id",
             "required": true,
             "schema": {
-              "title": "Item Id",
+              "title": "Envelope Id",
               "type": "integer"
             }
           }
@@ -3869,7 +4963,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Update Item",
+        "summary": "Update Envelope",
         "tags": [
           "envelopes"
         ]

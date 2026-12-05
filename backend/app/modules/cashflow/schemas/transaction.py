@@ -4,6 +4,8 @@ from decimal import Decimal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from app.modules.cashflow.models import CategorySource
+
 
 class TransactionCreate(BaseModel):
     account_id: int
@@ -11,15 +13,18 @@ class TransactionCreate(BaseModel):
     amount: Decimal = Field(max_digits=14, decimal_places=2)
     label: str = Field(min_length=1, max_length=500)
     note: str | None = None
+    category_id: int | None = None
 
 
 class TransactionUpdate(BaseModel):
-    """The account can't change: move a transaction by deleting and re-adding it."""
+    """The account can't change: move a transaction by deleting and re-adding it. Setting
+    `category_id` here counts as a choice by hand, which rules never override."""
 
     date: DateValue | None = None
     amount: Decimal | None = Field(default=None, max_digits=14, decimal_places=2)
     label: str | None = Field(default=None, min_length=1, max_length=500)
     note: str | None = None
+    category_id: int | None = None
 
 
 class TransactionRead(BaseModel):
@@ -33,4 +38,6 @@ class TransactionRead(BaseModel):
     label_clean: str
     note: str | None
     import_id: int | None
+    category_id: int | None
+    category_source: CategorySource | None
     created_at: datetime

@@ -19,6 +19,8 @@ SHARED_PACKAGES = ("app.core", "app.api", "app.platform")
 ALLOWED_DEPENDENCIES: dict[str, set[str]] = {
     # The ledger needs accounts, and derives cash accounts' valuations.
     "cashflow": {"wealth"},
+    # Envelopes filled by categories read the ledger (cash flow feeds the budget).
+    "budget": {"cashflow"},
 }
 
 MODULE_NAMES = sorted(

@@ -1,0 +1,112 @@
+"""Envelopes filled by categories.
+
+An envelope can be linked to cash flow categories (stored as links: envelope → category, kind
+"fills_from"). A linked envelope's amount is what's left of its monthly target:
+
+    target − this month's net spending in its categories (and their subcategories)
+
+over every account. Refunds count back, so it can grow again; overspending makes it negative.
+It's computed whenever envelopes are read, never stored, so it always follows edits, deletes and
+re-categorization, and starts over on the 1st of each month. Unlinked envelopes keep the amount
+typed by hand, exactly as before.
+"""
+
+from dataclasses import dataclass
+from datetime import UTC, date, datetime
+from decimal import Decimal
+
+from sqlalchemy import func
+from sqlalchemy.orm import Session
+
+from app.core.users import User
+from app.modules.budget.models.envelope import Envelope
+from app.modules.cashflow.models import Transaction
+from app.modules.cashflow.services.categories import require_category, with_children
+from app.platform.links import Link, LinkOrigin, add_link
+
+FILLS_FROM = "fills_from"
+
+
+def month_bounds(today: date | None = None) -> tuple[date, date]:
+    """[first day of this month, first day of next month)."""
+    today = today or datetime.now(UTC).date()
+    start = today.replace(day=1)
+    end = start.replace(year=start.year + 1, month=1) if start.month == 12 else start.replace(month=start.month + 1)
+    return start, end
+
+
+def linked_categories(db: Session, user_id: int, envelope_ids: list[int]) -> dict[int, list[int]]:
+    """Each envelope's linked category ids (envelopes without any are absent)."""
+    if not envelope_ids:
+        return {}
+    rows = (
+        db.query(Link.source_id, Link.target_id)
+        .filter(
+            Link.user_id == user_id,
+            Link.kind == FILLS_FROM,
+            Link.source_type == "envelope",
+            Link.target_type == "category",
+            Link.source_id.in_(envelope_ids),
+        )
+        .order_by(Link.target_id)
+    )
+    mapping: dict[int, list[int]] = {}
+    for envelope_id, category_id in rows:
+        mapping.setdefault(envelope_id, []).append(category_id)
+    return mapping
+
+
+def set_linked_categories(db: Session, user: User, envelope: Envelope, category_ids: list[int]) -> None:
+    for category_id in category_ids:
+        require_category(db, user, category_id)
+    db.query(Link).filter(
+        Link.user_id == user.id,
+        Link.kind == FILLS_FROM,
+        Link.source_type == "envelope",
+        Link.source_id == envelope.id,
+    ).delete(synchronize_session=False)
+    for category_id in sorted(set(category_ids)):
+        add_link(db, user.id, ("envelope", envelope.id), ("category", category_id), FILLS_FROM, LinkOrigin.USER)
+
+
+def spent_this_month(db: Session, user_id: int, category_ids: list[int], today: date | None = None) -> Decimal:
+    """Net spending (money out minus refunds) this month in these categories and their
+    subcategories."""
+    start, end = month_bounds(today)
+    total = (
+        db.query(func.coalesce(func.sum(Transaction.amount), 0))
+        .filter(
+            Transaction.user_id == user_id,
+            Transaction.category_id.in_(with_children(db, user_id, set(category_ids))),
+            Transaction.date >= start,
+            Transaction.date < end,
+        )
+        .scalar()
+    )
+    return -Decimal(total).quantize(Decimal("0.01"))
+
+
+@dataclass(frozen=True)
+class EnvelopeView:
+    envelope: Envelope
+    category_ids: list[int]
+    current_amount: Decimal
+    spent_this_month: Decimal | None
+
+    @property
+    def linked(self) -> bool:
+        return bool(self.category_ids)
+
+
+def envelope_views(db: Session, user_id: int, envelopes: list[Envelope], today: date | None = None) -> list[EnvelopeView]:
+    mapping = linked_categories(db, user_id, [e.id for e in envelopes])
+    views = []
+    for envelope in envelopes:
+        category_ids = mapping.get(envelope.id, [])
+        if category_ids:
+            spent = spent_this_month(db, user_id, category_ids, today)
+            current = (envelope.target_amount or Decimal(0)) - spent
+            views.append(EnvelopeView(envelope, category_ids, current, spent))
+        else:
+            views.append(EnvelopeView(envelope, [], envelope.current_amount, None))
+    return views
