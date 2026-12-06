@@ -70,23 +70,41 @@ def set_linked_categories(db: Session, user: User, envelope: Envelope, category_
         add_link(db, user.id, ("envelope", envelope.id), ("category", category_id), FILLS_FROM, LinkOrigin.USER)
 
 
-def spent_this_month(db: Session, user_id: int, category_ids: list[int], today: date | None = None) -> Decimal:
-    """Net spending (money out minus refunds) this month in these categories and their
-    subcategories; transfers and contributions to your own accounts excluded."""
+def _month_filter(db: Session, user_id: int, category_ids: list[int], today: date | None):
+    """This month's transactions in these categories and their subcategories; transfers and
+    contributions to your own accounts excluded (moving money is never spending)."""
     start, end = month_bounds(today)
+    return (
+        Transaction.user_id == user_id,
+        Transaction.category_id.in_(with_children(db, user_id, set(category_ids))),
+        Transaction.date >= start,
+        Transaction.date < end,
+        Transaction.id.notin_(not_spending_ids_select(user_id)),
+    )
+
+
+def spent_this_month(db: Session, user_id: int, category_ids: list[int], today: date | None = None) -> Decimal:
+    """Net spending (money out minus refunds) this month in these categories."""
     total = (
         db.query(func.coalesce(func.sum(Transaction.amount), 0))
-        .filter(
-            Transaction.user_id == user_id,
-            Transaction.category_id.in_(with_children(db, user_id, set(category_ids))),
-            Transaction.date >= start,
-            Transaction.date < end,
-            # Money moved between or into your own accounts is never spending.
-            Transaction.id.notin_(not_spending_ids_select(user_id)),
-        )
+        .filter(*_month_filter(db, user_id, category_ids, today))
         .scalar()
     )
     return -Decimal(total).quantize(Decimal("0.01"))
+
+
+def transactions_this_month(
+    db: Session, user_id: int, category_ids: list[int], today: date | None = None
+) -> list[Transaction]:
+    """The transactions spent_this_month adds up, newest first."""
+    if not category_ids:
+        return []
+    return (
+        db.query(Transaction)
+        .filter(*_month_filter(db, user_id, category_ids, today))
+        .order_by(Transaction.date.desc(), Transaction.id.desc())
+        .all()
+    )
 
 
 @dataclass(frozen=True)
