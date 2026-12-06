@@ -17,6 +17,7 @@ import { deltaColorClass, formatCurrency, formatDate } from '../lib/format'
 import TransactionsTable from '../components/cashflow/TransactionsTable.vue'
 import RecurringList from '../components/cashflow/RecurringList.vue'
 import PageLoadingSkeleton from '../components/PageLoadingSkeleton.vue'
+import { cashflowTab } from '../lib/cashflowTabs'
 
 // One payee: what it adds up to, month by month, its usual category, its recurring payments, what
 // its transactions are linked to (loans repaid, accounts paid into) and its transactions.
@@ -59,7 +60,7 @@ watch(
     try {
       detail.value = await payeesStore.fetchDetail(Number(id))
     } catch {
-      router.replace({ name: 'cashflow' })
+      router.replace(cashflowTab('payees'))
       return
     }
     if (!payeesStore.loaded) payeesStore.fetchAll()

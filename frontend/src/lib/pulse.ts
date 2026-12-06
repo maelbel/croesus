@@ -2,6 +2,7 @@ import type { RouteLocationRaw } from 'vue-router'
 import type { Currency, PulseItem } from '../api/types'
 import { i18n } from '../i18n'
 import { formatCurrency, formatDate, formatMonth } from './format'
+import { cashflowTab } from './cashflowTabs'
 
 /** A Pulse item as the feed shows it: worded in the user's language, with a link to the page
  * where it's resolved. */
@@ -29,7 +30,6 @@ function date(params: Params, key: string): string {
   return formatDate(String(params[key]))
 }
 
-const cashflowTab = (tab: string): RouteLocationRaw => ({ name: 'cashflow', query: { tab } })
 const account = (params: Params): RouteLocationRaw => ({ name: 'account', params: { id: String(params.account_id) } })
 const envelope = (params: Params): RouteLocationRaw => ({ name: 'envelope', params: { id: String(params.envelope_id) } })
 

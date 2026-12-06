@@ -6,6 +6,7 @@ import { proposalText, toolChip } from '../../lib/assistant'
 import { categoryPath } from '../../lib/categories'
 import { useCategories } from '../../composables/useCategories'
 import { renderAnswer } from '../../lib/markdown'
+import { cashflowTab } from '../../lib/cashflowTabs'
 
 // One answer: the model's text (markdown, rendered without HTML, links or images), where its
 // figures come from, and what it proposes, to review in the app it belongs to.
@@ -50,7 +51,7 @@ const chips = computed(() => [...new Set(props.message.tools.map(chip))])
           <strong class="text-primary">{{ t('assistant.proposal.label') }}</strong> · {{ proposalText(proposal, categoryLabel(proposal.category_id) ?? proposal.category) }}
         </p>
         <UButton
-          :to="{ name: 'cashflow', query: { tab: 'inbox', transaction: String(proposal.transaction_id), category: String(proposal.category_id) } }"
+          :to="cashflowTab('inbox', { transaction: String(proposal.transaction_id), category: String(proposal.category_id) })"
           color="primary"
           class="min-h-11 rounded-full px-4 text-[13px] font-extrabold"
         >
