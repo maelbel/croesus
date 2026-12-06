@@ -71,10 +71,11 @@ export function formatCurrencyRounded(value: number | string, currency?: Currenc
   return currencyRoundedFormatter(currency).format(Number(value))
 }
 
+/** An amount with its sign, as the design writes it: "+€2,450.00", "−€6.40" (a true minus sign). */
 export function formatSignedCurrency(value: number, currency?: Currency): string {
   const formatted = currencyFormatter(currency).format(Math.abs(value))
   if (value > 0) return `+${formatted}`
-  if (value < 0) return `-${formatted}`
+  if (value < 0) return `−${formatted}`
   return formatted
 }
 
@@ -149,9 +150,12 @@ function calendarFormat(value: string, key: string, options: Intl.DateTimeFormat
   return formatter.format(new Date(`${value.slice(0, 10)}T00:00:00Z`))
 }
 
-/** A day with its weekday (YYYY-MM-DD → "Mon, Nov 3"), heading a day's transactions. */
+/** A day with its weekday, as the design writes it: "Mon 3 Nov" (day before month, no comma, in
+ * English too), "lun. 3 nov." in French. Heads a day's transactions and the transaction panel. */
 export function formatDayHeading(value: string): string {
-  return calendarFormat(value, 'dayHeading', { weekday: 'short', day: 'numeric', month: 'short' })
+  const locale = intlLocale() === 'en-US' ? 'en-GB' : intlLocale()
+  const formatter = new Intl.DateTimeFormat(locale, { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
+  return formatter.format(new Date(`${value.slice(0, 10)}T00:00:00Z`))
 }
 
 /** A month with its year (YYYY-MM-DD → "November 2026"). */

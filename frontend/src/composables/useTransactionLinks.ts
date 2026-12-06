@@ -2,7 +2,7 @@ import { computed, watch, type ComputedRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { RouteLocationRaw } from 'vue-router'
 import type { Transaction } from '../api/types'
-import { envelopeForCategory } from '../lib/cashflow'
+import { envelopeForCategory, envelopesForCategories } from '../lib/cashflow'
 import { cashflowTab } from '../lib/cashflowTabs'
 import { formatCurrency, formatDate } from '../lib/format'
 import { useAccountsStore } from '../stores/accounts'
@@ -55,15 +55,23 @@ export function useTransactionLinks(
     if (!tx) return []
     const links: TransactionLink[] = []
 
-    const envelope = envelopeForCategory(tx.category_id, parentOf, envelopesStore.envelopes)
-    if (envelope) {
+    // A split transaction's parts may fill several envelopes.
+    const categories = tx.splits.length ? tx.splits.map((part) => part.category_id) : [tx.category_id]
+    for (const envelope of envelopesForCategories(categories, parentOf, envelopesStore.envelopes)) {
+      // A split's share in this envelope: its parts whose category the envelope fills.
+      const share = tx.splits
+        .filter((part) => envelopeForCategory(part.category_id, parentOf, [envelope]) !== undefined)
+        .reduce((sum, part) => sum + Math.abs(Math.round(Number(part.amount) * 100)), 0)
+      const left = formatCurrency(envelope.current_amount)
       links.push({
-        key: 'envelope',
+        key: `envelope-${envelope.id}`,
         icon: 'i-lucide-mail',
         label: t('panel.links.envelope', { name: envelope.name }),
-        meta: envelope.linked
-          ? t('panel.links.envelopeLeft', { amount: formatCurrency(envelope.current_amount) })
-          : t('panel.links.envelopeMeta'),
+        meta: !envelope.linked
+          ? t('panel.links.envelopeMeta')
+          : tx.splits.length
+            ? t('panel.links.envelopeShare', { left, part: formatCurrency(share / 100) })
+            : t('panel.links.envelopeLeft', { amount: left }),
         to: { name: 'envelope', params: { id: envelope.id } },
       })
     }

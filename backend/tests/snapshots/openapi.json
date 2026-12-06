@@ -4722,6 +4722,84 @@
         "title": "SpendingByCategory",
         "type": "object"
       },
+      "SplitPart-Input": {
+        "description": "One part of a split transaction: its category (none: uncategorized) and signed amount.",
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,12}|(?=[\\d.]{1,15}0*$)\\d{0,12}\\.\\d{0,2}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Amount"
+          },
+          "category_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Id"
+          }
+        },
+        "required": [
+          "amount"
+        ],
+        "title": "SplitPart",
+        "type": "object"
+      },
+      "SplitPart-Output": {
+        "description": "One part of a split transaction: its category (none: uncategorized) and signed amount.",
+        "properties": {
+          "amount": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,12}|(?=[\\d.]{1,15}0*$)\\d{0,12}\\.\\d{0,2}0*$)",
+            "title": "Amount",
+            "type": "string"
+          },
+          "category_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Id"
+          }
+        },
+        "required": [
+          "amount"
+        ],
+        "title": "SplitPart",
+        "type": "object"
+      },
+      "SplitUpdate": {
+        "description": "A transaction's parts: at least two, each on the transaction's side of zero, adding up to\nits amount to the cent.",
+        "properties": {
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/SplitPart-Input"
+            },
+            "maxItems": 50,
+            "minItems": 2,
+            "title": "Parts",
+            "type": "array"
+          }
+        },
+        "required": [
+          "parts"
+        ],
+        "title": "SplitUpdate",
+        "type": "object"
+      },
       "Subscriptions": {
         "description": "Confirmed recurring expenses, with what they cost together.",
         "properties": {
@@ -5020,6 +5098,14 @@
             ],
             "description": "Loan it repaid",
             "title": "Repayment Of"
+          },
+          "splits": {
+            "description": "Its parts when split across categories, largest first; empty otherwise",
+            "items": {
+              "$ref": "#/components/schemas/SplitPart-Output"
+            },
+            "title": "Splits",
+            "type": "array"
           },
           "transfer_with": {
             "anyOf": [
@@ -8871,6 +8957,93 @@
           }
         },
         "summary": "Mark Repayment",
+        "tags": [
+          "cashflow"
+        ]
+      }
+    },
+    "/cashflow/transactions/{transaction_id}/split": {
+      "delete": {
+        "description": "Undo the split: the transaction keeps one category, its largest part's.",
+        "operationId": "unsplit_transaction_cashflow_transactions__transaction_id__split_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "transaction_id",
+            "required": true,
+            "schema": {
+              "title": "Transaction Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Unsplit Transaction",
+        "tags": [
+          "cashflow"
+        ]
+      },
+      "put": {
+        "description": "Split the transaction across categories (replacing any earlier split). The parts must add\nup to its amount; its own category becomes the largest part's, as if chosen by hand.",
+        "operationId": "split_transaction_cashflow_transactions__transaction_id__split_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "transaction_id",
+            "required": true,
+            "schema": {
+              "title": "Transaction Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SplitUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransactionRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Split Transaction",
         "tags": [
           "cashflow"
         ]

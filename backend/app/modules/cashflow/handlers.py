@@ -9,6 +9,7 @@ from app.modules.cashflow.services.allocations import (
 )
 from app.modules.cashflow.services.ledger import sync_ledger_valuations
 from app.modules.cashflow.services.recurring import delete_recurring_where
+from app.modules.cashflow.services.splits import delete_parts_where
 from app.modules.wealth.models import Liability
 from app.platform.events import (
     ACCOUNT_DELETED,
@@ -27,6 +28,7 @@ def _remove_account_ledger(db: Session, *, user_id: int, account_id: int) -> Non
     Cash flow is hidden."""
     ids = [row_id for (row_id,) in db.query(Transaction.id).filter(Transaction.account_id == account_id)]
     remove_links_of_many(db, user_id, "transaction", ids)
+    delete_parts_where(db, user_id, Transaction.account_id == account_id)
     db.query(Transaction).filter(Transaction.account_id == account_id).delete(synchronize_session=False)
     db.query(Import).filter(Import.account_id == account_id).delete(synchronize_session=False)
     db.query(CsvLayout).filter(CsvLayout.account_id == account_id).delete(synchronize_session=False)

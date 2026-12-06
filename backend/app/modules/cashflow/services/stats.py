@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.modules.cashflow.models import Category, Transaction
 from app.modules.cashflow.services.ledger import CASH_ACCOUNT_TYPES
+from app.modules.cashflow.services.splits import category_lines
 from app.modules.cashflow.services.transfers import not_spending_ids_select
 from app.modules.wealth.models import Account
 
@@ -47,13 +48,28 @@ class MonthStats:
         return (self.net / self.income).quantize(Decimal("0.0001")) if self.income > 0 else None
 
 
-def _scope(db: Session, user_id: int, columns, start: date, end: date):
-    """Cash accounts in the reference currency, [start, end), own-account moves excluded."""
-    account_ids = db.query(Account.id).filter(
+def _scoped_accounts(db: Session, user_id: int):
+    return db.query(Account.id).filter(
         Account.user_id == user_id,
         Account.type.in_(CASH_ACCOUNT_TYPES),
         Account.currency == get_settings().reference_currency,
     )
+
+
+def _scoped_lines(db: Session, user_id: int, start: date, end: date):
+    """_scope's transactions as category lines: a split transaction counts as its parts."""
+    lines = category_lines(user_id)
+    return lines, (
+        lines.c.account_id.in_(_scoped_accounts(db, user_id)),
+        lines.c.date >= start,
+        lines.c.date < end,
+        lines.c.transaction_id.notin_(not_spending_ids_select(user_id)),
+    )
+
+
+def _scope(db: Session, user_id: int, columns, start: date, end: date):
+    """Cash accounts in the reference currency, [start, end), own-account moves excluded."""
+    account_ids = _scoped_accounts(db, user_id)
     return db.query(*columns).filter(
         Transaction.user_id == user_id,
         Transaction.account_id.in_(account_ids),
@@ -102,10 +118,11 @@ def spending_by_category_between(db: Session, user_id: int, start: date, end: da
             category_id = parents[category_id]
         return category_id
 
+    lines, conditions = _scoped_lines(db, user_id, start, end)
     rows = (
-        _scope(db, user_id, (Transaction.category_id, func.sum(Transaction.amount)), start, end)
-        .filter(Transaction.amount < 0)
-        .group_by(Transaction.category_id)
+        db.query(lines.c.category_id, func.sum(lines.c.amount))
+        .filter(*conditions, lines.c.amount < 0)
+        .group_by(lines.c.category_id)
         .all()
     )
     totals: dict[int | None, Decimal] = {}
@@ -131,9 +148,10 @@ def category_spending_by_month(
 ) -> list[MonthCategorySpending]:
     """Spending (as in monthly_stats) in these categories over [start, end), month by month,
     oldest first, months without any included."""
+    lines, conditions = _scoped_lines(db, user_id, start, end)
     rows = (
-        _scope(db, user_id, (Transaction.date, Transaction.amount), start, end)
-        .filter(Transaction.amount < 0, Transaction.category_id.in_(category_ids))
+        db.query(lines.c.date, lines.c.amount)
+        .filter(*conditions, lines.c.amount < 0, lines.c.category_id.in_(category_ids))
         .all()
     )
     totals: dict[date, tuple[int, Decimal]] = {}

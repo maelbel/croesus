@@ -10,6 +10,7 @@ from app.modules.cashflow.models.recurring import (
 )
 from app.modules.cashflow.models.rule import LabelOperator, Rule
 from app.modules.cashflow.models.settings import CashflowSettings
+from app.modules.cashflow.models.split import TransactionSplit
 from app.modules.cashflow.models.transaction import CategorySource, Transaction
 
 __all__ = [
@@ -27,4 +28,5 @@ __all__ = [
     "RecurringStatus",
     "Rule",
     "Transaction",
+    "TransactionSplit",
 ]

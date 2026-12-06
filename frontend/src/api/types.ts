@@ -80,7 +80,16 @@ export interface Transaction {
   repayment_of: number | null
   /** The recurring payment it is one of. */
   recurring_of: number | null
+  /** Its parts when split across categories, largest first; empty otherwise. Its own category is
+   * then its largest part's. */
+  splits: SplitPart[]
   created_at: string
+}
+
+/** One part of a split transaction: a category (null: uncategorized) and a signed amount. */
+export interface SplitPart {
+  category_id: number | null
+  amount: string
 }
 
 export interface TransactionCreate {

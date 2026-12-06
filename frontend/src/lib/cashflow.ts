@@ -154,6 +154,16 @@ export function monthRange(month: string): { date_from: string; date_to: string 
   return { date_from: month, date_to: last.toISOString().slice(0, 10) }
 }
 
+/** The envelopes these categories fill (see envelopeForCategory), each once, in order. */
+export function envelopesForCategories<E extends { id: number; category_ids: number[] }>(
+  categoryIds: (number | null)[],
+  parentOf: (categoryId: number) => number | null,
+  envelopes: E[],
+): E[] {
+  const found = categoryIds.map((id) => envelopeForCategory(id, parentOf, envelopes)).filter((e): e is E => e !== undefined)
+  return found.filter((envelope, index) => found.findIndex((other) => other.id === envelope.id) === index)
+}
+
 /** The envelope a category fills: one linked to it or to its parent (an envelope filled by a
  * category is filled by its subcategories too). */
 export function envelopeForCategory<E extends { category_ids: number[] }>(
