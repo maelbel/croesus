@@ -75,6 +75,7 @@ def _read_one(db: Session, user: User, recurring: Recurring) -> RecurringRead:
 def list_recurring(
     status: RecurringStatus | None = None,
     account_id: int | None = None,
+    payee_id: int | None = None,
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
@@ -86,6 +87,8 @@ def list_recurring(
         query = query.filter(Recurring.status != RecurringStatus.DISMISSED)
     if account_id is not None:
         query = query.filter(Recurring.account_id == account_id)
+    if payee_id is not None:
+        query = query.filter(Recurring.payee_id == payee_id)
     return _read_all(db, user, query.all())
 
 

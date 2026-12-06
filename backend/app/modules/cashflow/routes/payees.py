@@ -17,6 +17,7 @@ from app.modules.cashflow.schemas.payee import (
     PayeeRead,
     PayeeRename,
 )
+from app.modules.cashflow.services.allocations import CONTRIBUTION, REPAYMENT, targets
 from app.modules.cashflow.services.payees import delete_payee, merge_payees
 from app.modules.cashflow.services.transfers import not_spending_ids_select
 
@@ -68,6 +69,10 @@ def get_payee(payee_id: int, db: Session = Depends(get_db), user: User = Depends
     for day, amount, _ in rows:
         monthly[day.strftime("%Y-%m")] += amount
     categories = Counter(category_id for _, _, category_id in rows if category_id is not None)
+    # Contributions are left out of the totals above (money moved to your own accounts), not here.
+    all_ids = [row_id for (row_id,) in db.query(Transaction.id).filter(
+        Transaction.user_id == user.id, Transaction.payee_id == payee.id
+    )]
     return PayeeDetail(
         id=payee.id,
         name=payee.name,
@@ -76,6 +81,8 @@ def get_payee(payee_id: int, db: Session = Depends(get_db), user: User = Depends
         last_date=max((day for day, _, _ in rows), default=None),
         monthly=[MonthTotal(month=month, total=total) for month, total in sorted(monthly.items())],
         top_category_id=categories.most_common(1)[0][0] if categories else None,
+        repaid_liability_ids=sorted(set(targets(db, user.id, REPAYMENT, all_ids).values())),
+        contribution_account_ids=sorted(set(targets(db, user.id, CONTRIBUTION, all_ids).values())),
     )
 
 

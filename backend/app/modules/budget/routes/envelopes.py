@@ -20,7 +20,10 @@ from app.modules.budget.services.linked_envelopes import (
     envelope_views,
     linked_categories,
     set_linked_categories,
+    transactions_this_month,
 )
+from app.modules.cashflow.schemas.transaction import TransactionRead
+from app.modules.cashflow.services.transfers import annotate
 from app.platform.links import remove_links_of
 
 router = APIRouter(prefix="/envelopes", tags=["envelopes"])
@@ -54,6 +57,15 @@ def _read_one(db: Session, user: User, envelope: Envelope) -> EnvelopeRead:
 def list_envelopes(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     envelopes = scoped(db, Envelope, user).order_by(Envelope.name).all()
     return [_read(view) for view in envelope_views(db, user.id, envelopes)]
+
+
+@router.get("/{envelope_id}/transactions", response_model=list[TransactionRead])
+def envelope_transactions(envelope_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """This month's transactions in the envelope's categories: what filled it, newest first.
+    Empty for an envelope kept by hand."""
+    envelope = get_owned_or_404(db, Envelope, envelope_id, user, "Envelope")
+    category_ids = linked_categories(db, user.id, [envelope.id]).get(envelope.id, [])
+    return annotate(db, user.id, transactions_this_month(db, user.id, category_ids))
 
 
 @router.post("", response_model=EnvelopeRead, status_code=201)

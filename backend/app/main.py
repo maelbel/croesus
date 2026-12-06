@@ -26,22 +26,28 @@ from app.core.users import (
 )
 from app.modules.auth.routes import auth
 from app.modules.budget.manifest import MANIFESTS as BUDGET_APPS
+from app.modules.budget.pulse import register_pulse as register_envelopes_pulse
 from app.modules.budget.routes import envelopes
 from app.modules.budget.routes import left_to_spend as budget_left_to_spend
 from app.modules.cashflow.handlers import (
     register_handlers as register_cashflow_handlers,
 )
 from app.modules.cashflow.manifest import MANIFESTS as CASHFLOW_APPS
+from app.modules.cashflow.pulse import register_pulse as register_cashflow_pulse
 from app.modules.cashflow.routes import allocations as cashflow_allocations
 from app.modules.cashflow.routes import categories as cashflow_categories
 from app.modules.cashflow.routes import imports as cashflow_imports
 from app.modules.cashflow.routes import payees as cashflow_payees
 from app.modules.cashflow.routes import recurring as cashflow_recurring
+from app.modules.cashflow.routes import stats as cashflow_stats
 from app.modules.cashflow.routes import transactions as cashflow_transactions
 from app.modules.dashboard.manifest import MANIFESTS as DASHBOARD_APPS
 from app.modules.dashboard.routes import dashboard_layout
+from app.modules.pulse.manifest import MANIFESTS as PULSE_APPS
+from app.modules.pulse.routes import pulse
 from app.modules.system.routes import version
 from app.modules.wealth.manifest import MANIFESTS as WEALTH_APPS
+from app.modules.wealth.pulse import register_pulse as register_accounts_pulse
 from app.modules.wealth.routes import (
     accounts,
     assets,
@@ -217,9 +223,15 @@ app.include_router(cashflow_categories.router)
 app.include_router(cashflow_payees.router)
 app.include_router(cashflow_allocations.router)
 app.include_router(cashflow_recurring.router)
+app.include_router(cashflow_stats.router)
+app.include_router(pulse.router)
 
-register_apps(*DASHBOARD_APPS, *WEALTH_APPS, *CASHFLOW_APPS, *BUDGET_APPS)
+register_apps(*PULSE_APPS, *DASHBOARD_APPS, *WEALTH_APPS, *CASHFLOW_APPS, *BUDGET_APPS)
 register_cashflow_handlers()
+# Pulse lists items in this order within each level.
+register_cashflow_pulse()
+register_envelopes_pulse()
+register_accounts_pulse()
 
 
 @app.get("/health")

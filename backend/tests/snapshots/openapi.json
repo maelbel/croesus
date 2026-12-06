@@ -935,6 +935,42 @@
         "title": "BulkCategorize",
         "type": "object"
       },
+      "CashflowSettingsRead": {
+        "properties": {
+          "low_balance_buffer": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Low Balance Buffer",
+            "type": "string"
+          }
+        },
+        "required": [
+          "low_balance_buffer"
+        ],
+        "title": "CashflowSettingsRead",
+        "type": "object"
+      },
+      "CashflowSettingsUpdate": {
+        "properties": {
+          "low_balance_buffer": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,12}|(?=[\\d.]{1,15}0*$)\\d{0,12}\\.\\d{0,2}0*$)",
+                "type": "string"
+              }
+            ],
+            "title": "Low Balance Buffer"
+          }
+        },
+        "required": [
+          "low_balance_buffer"
+        ],
+        "title": "CashflowSettingsUpdate",
+        "type": "object"
+      },
       "CategoryCreate": {
         "properties": {
           "name": {
@@ -1023,6 +1059,33 @@
         ],
         "title": "CategorySource",
         "type": "string"
+      },
+      "CategorySpendingRead": {
+        "properties": {
+          "amount": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Amount",
+            "type": "string"
+          },
+          "category_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A top-level category, subcategories rolled up; null: uncategorized",
+            "title": "Category Id"
+          }
+        },
+        "required": [
+          "category_id",
+          "amount"
+        ],
+        "title": "CategorySpendingRead",
+        "type": "object"
       },
       "CategoryUpdate": {
         "properties": {
@@ -2477,6 +2540,54 @@
         "title": "LoginRequest",
         "type": "object"
       },
+      "MonthStatsRead": {
+        "properties": {
+          "income": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Income",
+            "type": "string"
+          },
+          "month": {
+            "description": "The month's first day",
+            "format": "date",
+            "title": "Month",
+            "type": "string"
+          },
+          "net": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Net",
+            "type": "string"
+          },
+          "savings_rate": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Share of the income kept, 0-1; null without income",
+            "title": "Savings Rate"
+          },
+          "spending": {
+            "description": "Money out, positive",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Spending",
+            "type": "string"
+          }
+        },
+        "required": [
+          "month",
+          "income",
+          "spending",
+          "net",
+          "savings_rate"
+        ],
+        "title": "MonthStatsRead",
+        "type": "object"
+      },
       "MonthTotal": {
         "properties": {
           "month": {
@@ -2496,8 +2607,66 @@
         "title": "MonthTotal",
         "type": "object"
       },
+      "MonthlyStats": {
+        "description": "Income and spending on the cash accounts in the reference currency, transfers and\ncontributions to your own accounts excluded. The current month comes last and is still\nrunning, so averages are over the complete months before it.",
+        "properties": {
+          "average_income": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Over the complete months; null when there are none",
+            "title": "Average Income"
+          },
+          "average_spending": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Over the complete months; null when there are none",
+            "title": "Average Spending"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "months": {
+            "items": {
+              "$ref": "#/components/schemas/MonthStatsRead"
+            },
+            "title": "Months",
+            "type": "array"
+          }
+        },
+        "required": [
+          "currency",
+          "months",
+          "average_income",
+          "average_spending"
+        ],
+        "title": "MonthlyStats",
+        "type": "object"
+      },
       "PayeeDetail": {
         "properties": {
+          "contribution_account_ids": {
+            "description": "Your accounts its transactions pay into",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Contribution Account Ids",
+            "type": "array"
+          },
           "id": {
             "title": "Id",
             "type": "integer"
@@ -2525,6 +2694,14 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "repaid_liability_ids": {
+            "description": "Loans its transactions repay",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Repaid Liability Ids",
+            "type": "array"
           },
           "top_category_id": {
             "anyOf": [
@@ -2555,7 +2732,9 @@
           "total",
           "last_date",
           "monthly",
-          "top_category_id"
+          "top_category_id",
+          "repaid_liability_ids",
+          "contribution_account_ids"
         ],
         "title": "PayeeDetail",
         "type": "object"
@@ -2778,6 +2957,86 @@
           "balance"
         ],
         "title": "ProjectedDayRead",
+        "type": "object"
+      },
+      "PulseItemRead": {
+        "properties": {
+          "app": {
+            "description": "The app it comes from, where it's resolved",
+            "title": "App",
+            "type": "string"
+          },
+          "id": {
+            "description": "Stable while the item lasts, e.g. low_balance:3",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "level": {
+            "$ref": "#/components/schemas/PulseLevel"
+          },
+          "params": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "description": "What the item is about; amounts as decimal strings, dates as YYYY-MM-DD",
+            "title": "Params",
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "app",
+          "kind",
+          "level",
+          "params"
+        ],
+        "title": "PulseItemRead",
+        "type": "object"
+      },
+      "PulseLevel": {
+        "enum": [
+          "alert",
+          "warning",
+          "hint"
+        ],
+        "title": "PulseLevel",
+        "type": "string"
+      },
+      "PulseRead": {
+        "properties": {
+          "items": {
+            "description": "Most urgent first",
+            "items": {
+              "$ref": "#/components/schemas/PulseItemRead"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "today": {
+            "format": "date",
+            "title": "Today",
+            "type": "string"
+          }
+        },
+        "required": [
+          "today",
+          "items"
+        ],
+        "title": "PulseRead",
         "type": "object"
       },
       "ReconciliationRead": {
@@ -3533,6 +3792,40 @@
         "title": "RuleUpdate",
         "type": "object"
       },
+      "SpendingByCategory": {
+        "properties": {
+          "categories": {
+            "description": "Largest first",
+            "items": {
+              "$ref": "#/components/schemas/CategorySpendingRead"
+            },
+            "title": "Categories",
+            "type": "array"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "month": {
+            "format": "date",
+            "title": "Month",
+            "type": "string"
+          },
+          "total": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Total",
+            "type": "string"
+          }
+        },
+        "required": [
+          "currency",
+          "month",
+          "total",
+          "categories"
+        ],
+        "title": "SpendingByCategory",
+        "type": "object"
+      },
       "Subscriptions": {
         "description": "Confirmed recurring expenses, with what they cost together.",
         "properties": {
@@ -4179,7 +4472,9 @@
               "trendChart",
               "breakdownDonut",
               "list",
-              "payoffStatus"
+              "payoffStatus",
+              "incomeVsSpending",
+              "spendingByCategory"
             ],
             "title": "Type",
             "type": "string"
@@ -5713,6 +6008,22 @@
               ],
               "title": "Account Id"
             }
+          },
+          {
+            "in": "query",
+            "name": "payee_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Payee Id"
+            }
           }
         ],
         "responses": {
@@ -6223,6 +6534,168 @@
           }
         },
         "summary": "Update Rule",
+        "tags": [
+          "cashflow"
+        ]
+      }
+    },
+    "/cashflow/settings": {
+      "get": {
+        "operationId": "get_cashflow_settings_cashflow_settings_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CashflowSettingsRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Cashflow Settings",
+        "tags": [
+          "cashflow"
+        ]
+      },
+      "put": {
+        "description": "The low-balance buffer: Pulse warns when a cash account is projected to go below it.",
+        "operationId": "update_cashflow_settings_cashflow_settings_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CashflowSettingsUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CashflowSettingsRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Cashflow Settings",
+        "tags": [
+          "cashflow"
+        ]
+      }
+    },
+    "/cashflow/stats/categories": {
+      "get": {
+        "description": "The month's spending per top-level category.",
+        "operationId": "get_spending_by_category_cashflow_stats_categories_get",
+        "parameters": [
+          {
+            "description": "Any day of the month; the current month when left out",
+            "in": "query",
+            "name": "month",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Any day of the month; the current month when left out",
+              "title": "Month"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SpendingByCategory"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Spending By Category",
+        "tags": [
+          "cashflow"
+        ]
+      }
+    },
+    "/cashflow/stats/monthly": {
+      "get": {
+        "description": "Income, spending and savings rate per month, oldest first.",
+        "operationId": "get_monthly_stats_cashflow_stats_monthly_get",
+        "parameters": [
+          {
+            "description": "How many months, the current one included",
+            "in": "query",
+            "name": "months",
+            "required": false,
+            "schema": {
+              "default": 7,
+              "description": "How many months, the current one included",
+              "maximum": 37,
+              "minimum": 2,
+              "title": "Months",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MonthlyStats"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Monthly Stats",
         "tags": [
           "cashflow"
         ]
@@ -7183,6 +7656,53 @@
         ]
       }
     },
+    "/envelopes/{envelope_id}/transactions": {
+      "get": {
+        "description": "This month's transactions in the envelope's categories: what filled it, newest first.\nEmpty for an envelope kept by hand.",
+        "operationId": "envelope_transactions_envelopes__envelope_id__transactions_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "envelope_id",
+            "required": true,
+            "schema": {
+              "title": "Envelope Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TransactionRead"
+                  },
+                  "title": "Response Envelope Transactions Envelopes  Envelope Id  Transactions Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Envelope Transactions",
+        "tags": [
+          "envelopes"
+        ]
+      }
+    },
     "/fx-rates": {
       "get": {
         "operationId": "fx_rates_fx_rates_get",
@@ -7545,6 +8065,28 @@
         "summary": "Delete Balance",
         "tags": [
           "liabilities"
+        ]
+      }
+    },
+    "/pulse": {
+      "get": {
+        "description": "What needs attention across the visible apps. Observations from the data, never advice:\neach item goes away once its cause is resolved.",
+        "operationId": "get_pulse_pulse_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PulseRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Pulse",
+        "tags": [
+          "pulse"
         ]
       }
     },

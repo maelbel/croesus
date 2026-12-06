@@ -9,9 +9,11 @@ from app.modules.cashflow.models.recurring import (
     RecurringStatus,
 )
 from app.modules.cashflow.models.rule import LabelOperator, Rule
+from app.modules.cashflow.models.settings import CashflowSettings
 from app.modules.cashflow.models.transaction import CategorySource, Transaction
 
 __all__ = [
+    "CashflowSettings",
     "Category",
     "CategorySource",
     "CsvLayout",

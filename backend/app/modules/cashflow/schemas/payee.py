@@ -22,6 +22,8 @@ class MonthTotal(BaseModel):
 class PayeeDetail(PayeeRead):
     monthly: list[MonthTotal] = Field(description="Net total per month, oldest first, months with activity only")
     top_category_id: int | None = Field(description="The category most of its transactions have")
+    repaid_liability_ids: list[int] = Field(description="Loans its transactions repay")
+    contribution_account_ids: list[int] = Field(description="Your accounts its transactions pay into")
 
 
 class PayeeRename(BaseModel):

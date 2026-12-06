@@ -19,6 +19,8 @@ CATALOG_WIDGET_TYPES = (
     "breakdownDonut",
     "list",
     "payoffStatus",
+    "incomeVsSpending",
+    "spendingByCategory",
 )
 
 WidgetType = Literal[
@@ -32,6 +34,8 @@ WidgetType = Literal[
     "breakdownDonut",
     "list",
     "payoffStatus",
+    "incomeVsSpending",
+    "spendingByCategory",
 ]
 
 
