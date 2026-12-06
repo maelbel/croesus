@@ -61,3 +61,25 @@ export function scheduleParams(
     params: { day: recurring.anchor_day, month: names.month((recurring.anchor_month ?? 1) - 1) },
   }
 }
+
+/** A recurring payment's rhythm, short, as the Payees artboard writes it: "Monthly · 12th",
+ * "Weekly · Monday", "Yearly · 3 Mar" (French: "Mensuel · le 12"). */
+export function rhythmParams(
+  recurring: Pick<Recurring, 'interval' | 'anchor_day' | 'anchor_month'>,
+  names: { weekday: (index: number) => string; month: (index: number) => string; ordinal: (day: number) => string },
+): { key: string; params: Record<string, string | number> } {
+  if (recurring.interval === 'weekly') return { key: 'recurring.rhythm.weekly', params: { weekday: names.weekday(recurring.anchor_day) } }
+  if (recurring.interval === 'monthly') return { key: 'recurring.rhythm.monthly', params: { day: names.ordinal(recurring.anchor_day) } }
+  return {
+    key: 'recurring.rhythm.yearly',
+    params: { day: recurring.anchor_day, month: names.month((recurring.anchor_month ?? 1) - 1) },
+  }
+}
+
+const ORDINAL_EN: Record<string, string> = { one: 'st', two: 'nd', few: 'rd', other: 'th' }
+
+/** A day of the month as an ordinal: "12th" in English, "12" (after "le") in French. */
+export function ordinalDay(day: number, locale: string): string {
+  if (!locale.startsWith('en')) return String(day)
+  return `${day}${ORDINAL_EN[new Intl.PluralRules('en', { type: 'ordinal' }).select(day)]}`
+}

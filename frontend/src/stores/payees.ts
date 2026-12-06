@@ -1,11 +1,13 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { api } from '../api/client'
-import type { Payee, PayeeDetail } from '../api/types'
+import type { Payee, PayeeDetail, PayeeDuplicate } from '../api/types'
 
-// Payees are built by the server from bank labels; here they're listed, renamed and merged.
+// Payees are built by the server from bank labels; here they're listed, renamed and merged, and
+// the pairs that look like the same payee are offered for merging.
 export const usePayeesStore = defineStore('payees', () => {
   const payees = ref<Payee[]>([])
+  const duplicates = ref<PayeeDuplicate[]>([])
   const loaded = ref(false)
 
   const byId = computed(() => new Map(payees.value.map((payee) => [payee.id, payee])))
@@ -27,8 +29,18 @@ export const usePayeesStore = defineStore('payees', () => {
   /** Fold `id` into `intoId`; later imports of its label go to `intoId` too. */
   async function merge(id: number, intoId: number) {
     const kept = await api.post<Payee>(`/cashflow/payees/${id}/merge`, { into_payee_id: intoId })
-    await fetchAll()
+    await Promise.all([fetchAll(), fetchDuplicates()])
     return kept
+  }
+
+  async function fetchDuplicates() {
+    duplicates.value = await api.get<PayeeDuplicate[]>('/cashflow/payees/duplicates')
+  }
+
+  /** These two aren't the same payee: never suggest merging them again. */
+  async function keepSeparate(id: number, otherId: number) {
+    await api.post('/cashflow/payees/duplicates/keep-separate', { payee_id: id, other_payee_id: otherId })
+    await fetchDuplicates()
   }
 
   async function remove(id: number) {
@@ -36,5 +48,5 @@ export const usePayeesStore = defineStore('payees', () => {
     await fetchAll()
   }
 
-  return { payees, loaded, byId, fetchAll, fetchDetail, rename, merge, remove }
+  return { payees, duplicates, loaded, byId, fetchAll, fetchDetail, fetchDuplicates, keepSeparate, rename, merge, remove }
 })

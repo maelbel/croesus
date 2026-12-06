@@ -10,8 +10,10 @@ import { useNetWorthStore } from '../src/stores/networth'
 import {
   affordability,
   goesNegative,
+  ordinalDay,
   pace,
   parseAmount,
+  rhythmParams,
   scheduleParams,
   suggestionsFor,
 } from '../src/lib/recurring'
@@ -258,5 +260,29 @@ describe('ledger changes', () => {
 
     expect(recurringRefresh).toHaveBeenCalled()
     expect(budgetRefresh).toHaveBeenCalled()
+  })
+})
+
+describe('rhythm', () => {
+  const names = {
+    weekday: (index: number) => ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'][index],
+    month: (index: number) => ['Jan', 'Feb', 'Mar'][index] ?? '?',
+    ordinal: (day: number) => ordinalDay(day, 'en-US'),
+  }
+
+  it('words a rhythm as the Payees artboard does', () => {
+    expect(rhythmParams({ interval: 'monthly', anchor_day: 12, anchor_month: null }, names)).toEqual({
+      key: 'recurring.rhythm.monthly',
+      params: { day: '12th' },
+    })
+    expect(rhythmParams({ interval: 'weekly', anchor_day: 4, anchor_month: null }, names).params).toEqual({ weekday: 'Friday' })
+    expect(rhythmParams({ interval: 'yearly', anchor_day: 3, anchor_month: 3 }, names).params).toEqual({ day: 3, month: 'Mar' })
+  })
+
+  it('gives English ordinals, and plain days elsewhere', () => {
+    expect([1, 2, 3, 4, 11, 12, 13, 21, 22, 23, 28].map((day) => ordinalDay(day, 'en-US'))).toEqual([
+      '1st', '2nd', '3rd', '4th', '11th', '12th', '13th', '21st', '22nd', '23rd', '28th',
+    ])
+    expect(ordinalDay(12, 'fr-FR')).toBe('12')
   })
 })
