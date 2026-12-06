@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from app.modules.cashflow.models import Transaction
 from app.modules.cashflow.services.allocations import REPAYMENT
 from app.modules.cashflow.services.recurring import confirmed_payment_ids_select
+from app.modules.cashflow.services.splits import category_lines
 from app.modules.cashflow.services.transfers import not_spending_selects
 from app.platform.links import Link
 
@@ -48,9 +49,17 @@ def day_to_day_spending(
     if account_ids is not None:
         query = query.filter(Transaction.account_id.in_(account_ids))
     if excluded_category_ids:
-        query = query.filter(
-            or_(Transaction.category_id.is_(None), Transaction.category_id.notin_(excluded_category_ids))
+        # By category line: only a split transaction's parts outside these categories count.
+        lines = category_lines(user_id)
+        query = db.query(func.coalesce(func.sum(lines.c.amount), 0)).filter(
+            lines.c.amount < 0,
+            lines.c.date >= start,
+            lines.c.date < end,
+            lines.c.transaction_id.notin_(not_day_to_day_ids_select(user_id)),
+            or_(lines.c.category_id.is_(None), lines.c.category_id.notin_(excluded_category_ids)),
         )
+        if account_ids is not None:
+            query = query.filter(lines.c.account_id.in_(account_ids))
     return -Decimal(query.scalar()).quantize(Decimal("0.01"))
 
 

@@ -27,6 +27,8 @@ const tx = (id: number, date: string, amount: string, extra: Partial<Transaction
   transfer_with: null,
   contribution_to: null,
   repayment_of: null,
+  recurring_of: null,
+  splits: [],
   created_at: `${date}T00:00:00`,
   ...extra,
 })

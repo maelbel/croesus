@@ -2,7 +2,7 @@ import { computed, watch, type ComputedRef } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { RouteLocationRaw } from 'vue-router'
 import type { Transaction } from '../api/types'
-import { envelopeForCategory } from '../lib/cashflow'
+import { envelopesForCategories } from '../lib/cashflow'
 import { cashflowTab } from '../lib/cashflowTabs'
 import { formatCurrency, formatDate } from '../lib/format'
 import { useAccountsStore } from '../stores/accounts'
@@ -55,10 +55,11 @@ export function useTransactionLinks(
     if (!tx) return []
     const links: TransactionLink[] = []
 
-    const envelope = envelopeForCategory(tx.category_id, parentOf, envelopesStore.envelopes)
-    if (envelope) {
+    // A split transaction's parts may fill several envelopes.
+    const categories = tx.splits.length ? tx.splits.map((part) => part.category_id) : [tx.category_id]
+    for (const envelope of envelopesForCategories(categories, parentOf, envelopesStore.envelopes)) {
       links.push({
-        key: 'envelope',
+        key: `envelope-${envelope.id}`,
         icon: 'i-lucide-mail',
         label: t('panel.links.envelope', { name: envelope.name }),
         meta: envelope.linked

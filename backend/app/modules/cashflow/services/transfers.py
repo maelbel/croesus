@@ -17,6 +17,7 @@ from sqlalchemy import and_, or_, select, union
 from sqlalchemy.orm import Session
 
 from app.modules.cashflow.models import Transaction
+from app.modules.cashflow.services.splits import parts_of
 from app.platform.links import Link, LinkOrigin, add_link
 
 TRANSFER = "transfer"
@@ -76,7 +77,9 @@ def not_spending_ids_select(user_id: int):
 
 def annotate(db: Session, user_id: int, transactions: list[Transaction]) -> list[Transaction]:
     """Set `transfer_with`, `contribution_to` (account), `repayment_of` (liability) and
-    `recurring_of` (the recurring payment it's one of) on each transaction for the API response."""
+    `recurring_of` (the recurring payment it's one of) on each transaction for the API response,
+    and `splits`, its parts when split across categories."""
+
     ids = [t.id for t in transactions]
     pairs = paired_ids(db, user_id, ids)
     targets: dict[str, dict[int, int]] = {"contribution": {}, "repayment": {}, "recurring": {}}
@@ -93,6 +96,9 @@ def annotate(db: Session, user_id: int, transactions: list[Transaction]) -> list
         transaction.contribution_to = targets["contribution"].get(transaction.id)
         transaction.repayment_of = targets["repayment"].get(transaction.id)
         transaction.recurring_of = targets["recurring"].get(transaction.id)
+    parts = parts_of(db, user_id, ids)
+    for transaction in transactions:
+        transaction.splits = parts.get(transaction.id, [])
     return transactions
 
 

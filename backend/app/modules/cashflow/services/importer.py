@@ -35,6 +35,7 @@ from app.modules.cashflow.services.ofx import (
 from app.modules.cashflow.services.payees import assign_payees
 from app.modules.cashflow.services.recurring import detect_recurring, match_payments
 from app.modules.cashflow.services.rules import apply_rules
+from app.modules.cashflow.services.splits import delete_parts_where
 from app.modules.cashflow.services.transfers import pair_transfers
 from app.modules.wealth.models import Account
 from app.platform.events import TRANSACTIONS_IMPORTED, publish
@@ -230,6 +231,7 @@ def undo_import(db: Session, bank_import: Import) -> None:
     """Remove everything the import added: its transactions (edited or not) and their links."""
     ids = [row_id for (row_id,) in db.query(Transaction.id).filter(Transaction.import_id == bank_import.id)]
     remove_links_of_many(db, bank_import.user_id, "transaction", ids)
+    delete_parts_where(db, bank_import.user_id, Transaction.import_id == bank_import.id)
     db.query(Transaction).filter(Transaction.import_id == bank_import.id).delete(synchronize_session=False)
     account_id = bank_import.account_id
     db.delete(bank_import)

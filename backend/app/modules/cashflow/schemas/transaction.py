@@ -29,6 +29,22 @@ class TransactionUpdate(BaseModel):
     payee_id: int | None = None
 
 
+class SplitPart(BaseModel):
+    """One part of a split transaction: its category (none: uncategorized) and signed amount."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    category_id: int | None = None
+    amount: Decimal = Field(max_digits=14, decimal_places=2)
+
+
+class SplitUpdate(BaseModel):
+    """A transaction's parts: at least two, each on the transaction's side of zero, adding up to
+    its amount to the cent."""
+
+    parts: list[SplitPart] = Field(min_length=2, max_length=50)
+
+
 class TransactionRead(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -49,4 +65,7 @@ class TransactionRead(BaseModel):
     contribution_to: int | None = Field(default=None, description="Investment account it was paid into")
     repayment_of: int | None = Field(default=None, description="Loan it repaid")
     recurring_of: int | None = Field(default=None, description="The recurring payment it's one of")
+    splits: list[SplitPart] = Field(
+        default_factory=list, description="Its parts when split across categories, largest first; empty otherwise"
+    )
     created_at: datetime

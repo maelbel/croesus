@@ -3,10 +3,10 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useToast } from '@nuxt/ui/composables'
 import type { Account, Transaction } from '../../api/types'
-import { envelopeForCategory, isOwnMove } from '../../lib/cashflow'
+import { envelopesForCategories, isOwnMove } from '../../lib/cashflow'
 import { categoryPath } from '../../lib/categories'
 import { errorMessage } from '../../lib/errors'
-import { formatDayHeading, formatSignedCurrency } from '../../lib/format'
+import { formatCurrency, formatDayHeading, formatSignedCurrency } from '../../lib/format'
 import { useCashflowStore } from '../../stores/cashflow'
 import { useCategoriesStore } from '../../stores/categories'
 import { useEnvelopesStore } from '../../stores/envelopes'
@@ -14,11 +14,13 @@ import { usePayeesStore } from '../../stores/payees'
 import { useRuleOffer } from '../../composables/useRuleOffer'
 import { useTransactionLinks } from '../../composables/useTransactionLinks'
 import CategoryPicker from './CategoryPicker.vue'
+import SplitEditor from './SplitEditor.vue'
 import type { AllocationKind } from './AllocationModal.vue'
 
 // Everything about one transaction, next to the list (or in a slide-over on narrow screens): its
-// figures and bank label, its category and envelope, "Make it a rule?", where else it shows up,
-// and what can be done with it (what the list's ⋯ menu used to hold).
+// figures and bank label, its category (or its parts, when split) and envelope, "Make it a rule?",
+// where else it shows up, and what can be done with it: split it, note it, and what the list's ⋯
+// menu used to hold.
 const props = defineProps<{
   transaction: Transaction
   accounts: Account[]
@@ -49,13 +51,20 @@ const payeeName = computed(() => {
   return payee?.name ?? props.transaction.label_clean
 })
 const ownMove = computed(() => isOwnMove(props.transaction))
-const envelope = computed(() =>
-  envelopeForCategory(
-    props.transaction.category_id,
+const split = computed(() => props.transaction.splits.length > 0)
+// A split transaction's parts may fill several envelopes.
+const envelopes = computed(() =>
+  envelopesForCategories(
+    split.value ? props.transaction.splits.map((part) => part.category_id) : [props.transaction.category_id],
     (id) => categoriesStore.byId.get(id)?.parent_id ?? null,
     envelopesStore.envelopes,
   ),
 )
+const envelope = computed(() => (envelopes.value.length === 1 ? envelopes.value[0] : undefined))
+const partName = (categoryId: number | null) => {
+  const category = categoryId !== null ? categoriesStore.byId.get(categoryId) : undefined
+  return category ? categoryPath(category, categoriesStore.byId, t, te) : t('categories.none')
+}
 const links = useTransactionLinks(() => props.transaction, () => props.lookup)
 
 // The design's field look (44px, raised background), and its 44px text buttons. style.css rounds every
@@ -108,13 +117,17 @@ const makeRule = () =>
     toast.add({ title: t('panel.rule.applied', { count: changed }, changed), color: 'primary' })
   }, 'panel.rule.failed')
 
-// --- Note ---
+// --- Split and note ---
 
+const editingSplit = ref(false)
 const editingNote = ref(false)
 const note = ref('')
 watch(
   () => props.transaction.id,
-  () => (editingNote.value = false),
+  () => {
+    editingNote.value = false
+    editingSplit.value = false
+  },
 )
 
 function startNote() {
@@ -173,6 +186,21 @@ const moreItems = computed(() => {
     <div class="grid grid-cols-2 gap-3">
       <UFormField :label="t('cashflow.columnCategory')" :ui="{ label: FIELD_LABEL, container: 'mt-1.5' }">
         <p v-if="ownMove" class="flex min-h-11 items-center text-sm text-muted">{{ t('panel.noCategoryNeeded') }}</p>
+        <!-- While split (or being split), the parts below say the categories: no single picker. -->
+        <UButton
+          v-else-if="split || editingSplit"
+          color="neutral"
+          variant="outline"
+          trailing-icon="i-lucide-chevron-down"
+          :class="[FIELD, 'w-full justify-between']"
+          :ui="{ trailingIcon: 'text-muted' }"
+          :disabled="editingSplit"
+          @click="editingSplit = true"
+        >
+          <span class="line-clamp-2 text-left">
+            {{ editingSplit ? t('panel.split.editing') : t('panel.split.summary', { count: transaction.splits.length }) }}
+          </span>
+        </UButton>
         <CategoryPicker
           v-else
           :model-value="transaction.category_id"
@@ -199,9 +227,20 @@ const moreItems = computed(() => {
         >
           <span class="truncate">{{ envelope.name }}</span>
         </UButton>
+        <p v-else-if="envelopes.length > 1" :class="[FIELD, 'flex w-full items-center rounded-xl ring-1 ring-accented']">
+          {{ t('panel.envelopeCount', { count: envelopes.length }) }}
+        </p>
         <p v-else :class="[FIELD, 'flex w-full items-center rounded-xl ring-1 ring-accented']">—</p>
       </UFormField>
     </div>
+
+    <SplitEditor v-if="editingSplit" :transaction="transaction" :currency="account?.currency" @done="editingSplit = false" />
+    <ul v-else-if="split" class="flex flex-col gap-1.5" :aria-label="t('panel.split.title')">
+      <li v-for="(part, index) in transaction.splits" :key="index" class="flex justify-between gap-3 text-sm">
+        <span class="min-w-0 truncate text-toned">{{ partName(part.category_id) }}</span>
+        <span class="font-bold whitespace-nowrap">{{ formatCurrency(part.amount, account?.currency) }}</span>
+      </li>
+    </ul>
 
     <UAlert
       v-if="offer"
@@ -273,6 +312,15 @@ const moreItems = computed(() => {
 
     <div class="flex flex-wrap gap-2 border-t border-default pt-4">
       <UButton
+        v-if="!ownMove"
+        :label="t('panel.split.action')"
+        color="neutral"
+        variant="outline"
+        :class="[ACTION, 'px-3.5']"
+        :disabled="editingSplit"
+        @click="editingSplit = true"
+      />
+      <UButton
         :label="transaction.note ? t('panel.editNote') : t('panel.addNote')"
         color="neutral"
         variant="outline"
@@ -280,7 +328,8 @@ const moreItems = computed(() => {
         @click="startNote"
       />
       <UDropdownMenu :items="moreItems" :content="{ side: 'bottom', align: 'start' }">
-        <UButton :label="t('panel.more')" color="neutral" variant="outline" trailing-icon="i-lucide-chevron-down" :class="[ACTION, 'px-3.5']" />
+        <!-- Icon only: Split, Add note and Delete (the design's row) must still fit beside it. -->
+        <UButton :aria-label="t('panel.more')" color="neutral" variant="outline" icon="i-lucide-ellipsis" :class="[ACTION, 'w-11 justify-center px-0']" />
       </UDropdownMenu>
       <UButton :label="t('common.delete')" color="rust" variant="ghost" :class="[ACTION, 'ml-auto px-3.5']" @click="emit('remove', transaction)" />
     </div>

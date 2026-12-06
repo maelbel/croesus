@@ -46,6 +46,13 @@ function chip(transaction: Transaction): { label: string; title: string | null; 
   if (transaction.transfer_with !== null) return { label: t('transfers.badge'), title: transferRoute(transaction), kind: 'move' }
   if (transaction.contribution_to !== null) return { label: t('allocations.contributionBadge'), title: allocation(transaction), kind: 'move' }
   if (transaction.repayment_of !== null) return { label: t('allocations.repaymentBadge'), title: allocation(transaction), kind: 'move' }
+  if (transaction.splits.length) {
+    const parts = transaction.splits.map((part) => {
+      const category = part.category_id !== null ? categoriesStore.byId.get(part.category_id) : undefined
+      return category ? categoryName(category, t, te) : t('categories.none')
+    })
+    return { label: t('panel.split.chip'), title: parts.join(' · '), kind: 'category' }
+  }
   const category = transaction.category_id !== null ? categoriesStore.byId.get(transaction.category_id) : undefined
   if (!category) return { label: t('categories.none'), title: null, kind: 'none' }
   return {

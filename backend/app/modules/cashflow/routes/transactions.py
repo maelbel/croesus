@@ -11,6 +11,7 @@ from app.core.users import User
 from app.modules.cashflow.models import CategorySource, Payee, Transaction
 from app.modules.cashflow.schemas.category import BulkCategorize, TransferPair
 from app.modules.cashflow.schemas.transaction import (
+    SplitUpdate,
     TransactionCreate,
     TransactionRead,
     TransactionUpdate,
@@ -29,6 +30,12 @@ from app.modules.cashflow.services.ledger import (
 from app.modules.cashflow.services.payees import assign_payees
 from app.modules.cashflow.services.recurring import match_payments
 from app.modules.cashflow.services.search import TransactionSearch, search_transactions
+from app.modules.cashflow.services.splits import (
+    Part,
+    keep_split_consistent,
+    remove_split,
+    set_split,
+)
 from app.modules.cashflow.services.transfers import (
     annotate,
     pair_by_hand,
@@ -57,11 +64,14 @@ def _validate(db: Session, fields: dict, user: User) -> None:
 def _after_write(db: Session, item: Transaction, action: str) -> None:
     sync_ledger_valuations(db, item.account_id)
     if action == "delete":
+        remove_split(db, item.user_id, [item.id])
         resync_all_liabilities(db, item.user_id)  # in case it was a repayment
         return
     repaid = targets(db, item.user_id, REPAYMENT, [item.id]).get(item.id)
     if repaid is not None:
         resync_liability(db, item.user_id, repaid)
+    if action == "update":
+        keep_split_consistent(db, item)
     if item.category_source == CategorySource.MANUAL:
         publish(db, TRANSACTION_CATEGORIZED, user_id=item.user_id, transaction_id=item.id)
     if action == "create":
@@ -142,11 +152,33 @@ def categorize_transactions(
     source = CategorySource.MANUAL if payload.category_id is not None else None
     for transaction in transactions:
         transaction.category_id, transaction.category_source = payload.category_id, source
+    # One category for the whole transaction: no longer split.
+    remove_split(db, user.id, [transaction.id for transaction in transactions])
     db.flush()
     for transaction in transactions:
         publish(db, TRANSACTION_CATEGORIZED, user_id=user.id, transaction_id=transaction.id)
     db.commit()
     return annotate(db, user.id, sorted(transactions, key=lambda t: (t.date, t.id), reverse=True))
+
+
+@router.put("/{transaction_id}/split", response_model=TransactionRead)
+def split_transaction(
+    transaction_id: int, payload: SplitUpdate, db: Session = Depends(get_db), user: User = Depends(get_current_user)
+):
+    """Split the transaction across categories (replacing any earlier split). The parts must add
+    up to its amount; its own category becomes the largest part's, as if chosen by hand."""
+    transaction = get_owned_or_404(db, Transaction, transaction_id, user, "Transaction")
+    set_split(db, user, transaction, [Part(part.category_id, part.amount) for part in payload.parts])
+    db.commit()
+    return annotate(db, user.id, [transaction])[0]
+
+
+@router.delete("/{transaction_id}/split", status_code=204)
+def unsplit_transaction(transaction_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Undo the split: the transaction keeps one category, its largest part's."""
+    get_owned_or_404(db, Transaction, transaction_id, user, "Transaction")
+    remove_split(db, user.id, [transaction_id])
+    db.commit()
 
 
 @router.post("/{transaction_id}/transfer", response_model=list[TransactionRead])

@@ -22,6 +22,7 @@ from app.core.users import User
 from app.modules.budget.models.envelope import Envelope
 from app.modules.cashflow.models import Transaction
 from app.modules.cashflow.services.categories import require_category, with_children
+from app.modules.cashflow.services.splits import category_lines
 from app.modules.cashflow.services.transfers import not_spending_ids_select
 from app.platform.links import Link, LinkOrigin, add_link
 
@@ -70,26 +71,25 @@ def set_linked_categories(db: Session, user: User, envelope: Envelope, category_
         add_link(db, user.id, ("envelope", envelope.id), ("category", category_id), FILLS_FROM, LinkOrigin.USER)
 
 
-def _month_filter(db: Session, user_id: int, category_ids: list[int], today: date | None):
-    """This month's transactions in these categories and their subcategories; transfers and
-    contributions to your own accounts excluded (moving money is never spending)."""
+def _month_lines(db: Session, user_id: int, category_ids: list[int], today: date | None):
+    """This month's category lines (a split transaction's parts, any other transaction whole) in
+    these categories and their subcategories; transfers and contributions to your own accounts
+    excluded (moving money is never spending)."""
     start, end = month_bounds(today)
-    return (
-        Transaction.user_id == user_id,
-        Transaction.category_id.in_(with_children(db, user_id, set(category_ids))),
-        Transaction.date >= start,
-        Transaction.date < end,
-        Transaction.id.notin_(not_spending_ids_select(user_id)),
+    lines = category_lines(user_id)
+    return lines, (
+        lines.c.category_id.in_(with_children(db, user_id, set(category_ids))),
+        lines.c.date >= start,
+        lines.c.date < end,
+        lines.c.transaction_id.notin_(not_spending_ids_select(user_id)),
     )
 
 
 def spent_this_month(db: Session, user_id: int, category_ids: list[int], today: date | None = None) -> Decimal:
-    """Net spending (money out minus refunds) this month in these categories."""
-    total = (
-        db.query(func.coalesce(func.sum(Transaction.amount), 0))
-        .filter(*_month_filter(db, user_id, category_ids, today))
-        .scalar()
-    )
+    """Net spending (money out minus refunds) this month in these categories. A split
+    transaction counts only its parts in them."""
+    lines, conditions = _month_lines(db, user_id, category_ids, today)
+    total = db.query(func.coalesce(func.sum(lines.c.amount), 0)).filter(*conditions).scalar()
     return -Decimal(total).quantize(Decimal("0.01"))
 
 
@@ -99,9 +99,11 @@ def transactions_this_month(
     """The transactions spent_this_month adds up, newest first."""
     if not category_ids:
         return []
+    lines, conditions = _month_lines(db, user_id, category_ids, today)
+    in_envelope = db.query(lines.c.transaction_id).filter(*conditions)
     return (
         db.query(Transaction)
-        .filter(*_month_filter(db, user_id, category_ids, today))
+        .filter(Transaction.user_id == user_id, Transaction.id.in_(in_envelope))
         .order_by(Transaction.date.desc(), Transaction.id.desc())
         .all()
     )

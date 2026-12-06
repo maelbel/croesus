@@ -6,7 +6,13 @@ from app.core.current_user import get_current_user
 from app.core.database import get_db
 from app.core.ownership import get_owned_or_404, scoped
 from app.core.users import User
-from app.modules.cashflow.models import Category, Payee, Rule, Transaction
+from app.modules.cashflow.models import (
+    Category,
+    Payee,
+    Rule,
+    Transaction,
+    TransactionSplit,
+)
 from app.modules.cashflow.schemas.category import (
     NO_ACTION,
     ApplyResult,
@@ -114,6 +120,9 @@ def delete_category(category_id: int, db: Session = Depends(get_db), user: User 
     # Explicit, not left to the foreign keys: SQLite doesn't enforce their ON DELETE.
     db.query(Transaction).filter(Transaction.user_id == user.id, Transaction.category_id.in_(ids)).update(
         {Transaction.category_id: None, Transaction.category_source: None}, synchronize_session=False
+    )
+    db.query(TransactionSplit).filter(TransactionSplit.user_id == user.id, TransactionSplit.category_id.in_(ids)).update(
+        {TransactionSplit.category_id: None}, synchronize_session=False
     )
     # A rule with other actions keeps them; one that only set this category goes.
     db.query(Rule).filter(

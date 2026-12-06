@@ -9,6 +9,7 @@ import type {
   LinkedTransactions,
   ImportPreview,
   Reconciliation,
+  SplitPart,
   Transaction,
   TransactionCreate,
   TransactionQuery,
@@ -158,6 +159,18 @@ export const useCashflowStore = defineStore('cashflow', () => {
     await refreshAfterCategorizing()
   }
 
+  /** Split a transaction across categories (its parts add up to its amount), or replace its split. */
+  async function splitTransaction(id: number, parts: SplitPart[]) {
+    await api.put<Transaction>(`/cashflow/transactions/${id}/split`, { parts })
+    await refreshAfterCategorizing()
+  }
+
+  /** Undo a split: the transaction keeps its largest part's category. */
+  async function removeSplit(id: number) {
+    await api.delete(`/cashflow/transactions/${id}/split`)
+    await refreshAfterCategorizing()
+  }
+
   async function createTransaction(payload: TransactionCreate) {
     const created = await api.post<Transaction>('/cashflow/transactions', payload)
     await refreshAfterLedgerChange(payload.account_id)
@@ -226,6 +239,8 @@ export const useCashflowStore = defineStore('cashflow', () => {
     refreshAfterCategorizing,
     fetchTransaction,
     categorize,
+    splitTransaction,
+    removeSplit,
     pairTransfer,
     unpairTransfer,
     transferCandidates,
