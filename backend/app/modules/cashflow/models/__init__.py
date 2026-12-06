@@ -2,6 +2,7 @@ from app.modules.cashflow.models.bank_import import Import
 from app.modules.cashflow.models.category import Category
 from app.modules.cashflow.models.csv_layout import CsvLayout
 from app.modules.cashflow.models.payee import Payee, PayeeAlias
+from app.modules.cashflow.models.payee_pair import KeptSeparatePayees
 from app.modules.cashflow.models.recurring import (
     Recurring,
     RecurringInterval,
@@ -19,6 +20,7 @@ __all__ = [
     "CategorySource",
     "CsvLayout",
     "Import",
+    "KeptSeparatePayees",
     "LabelOperator",
     "Payee",
     "PayeeAlias",

@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.modules.cashflow.models import Payee, PayeeAlias, Recurring, Rule, Transaction
 from app.modules.cashflow.services.payee_names import payee_key, payee_name
+from app.modules.cashflow.services.payee_overview import forget_pairs_of
 from app.modules.cashflow.services.recurring import delete_recurring_where
 
 
@@ -53,6 +54,7 @@ def merge_payees(db: Session, user_id: int, source: Payee, target: Payee) -> Non
         {Recurring.payee_id: target.id}, synchronize_session=False
     )
     db.add(PayeeAlias(user_id=user_id, key=source.key, payee_id=target.id))
+    forget_pairs_of(db, user_id, source.id)
     db.delete(source)
     db.flush()
 
@@ -79,5 +81,6 @@ def delete_payee(db: Session, user_id: int, payee: Payee) -> None:
     db.query(Rule).filter(Rule.user_id == user_id, Rule.payee_id == payee.id).update(
         {Rule.payee_id: None}, synchronize_session=False
     )
+    forget_pairs_of(db, user_id, payee.id)
     db.delete(payee)
     db.flush()

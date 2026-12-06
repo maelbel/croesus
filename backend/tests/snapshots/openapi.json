@@ -2236,6 +2236,24 @@
         "title": "ImportRead",
         "type": "object"
       },
+      "KeepSeparate": {
+        "properties": {
+          "other_payee_id": {
+            "title": "Other Payee Id",
+            "type": "integer"
+          },
+          "payee_id": {
+            "title": "Payee Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "payee_id",
+          "other_payee_id"
+        ],
+        "title": "KeepSeparate",
+        "type": "object"
+      },
       "LabelOperator": {
         "enum": [
           "contains",
@@ -3036,9 +3054,29 @@
             "title": "Contribution Account Ids",
             "type": "array"
           },
+          "default_category_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "That rule's category",
+            "title": "Default Category Id"
+          },
           "id": {
             "title": "Id",
             "type": "integer"
+          },
+          "labels": {
+            "description": "The bank labels it was built from, without dates and card numbers, most frequent first (5 at most)",
+            "items": {
+              "type": "string"
+            },
+            "title": "Labels",
+            "type": "array"
           },
           "last_date": {
             "anyOf": [
@@ -3072,6 +3110,25 @@
             "title": "Repaid Liability Ids",
             "type": "array"
           },
+          "rule_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The rule that gives its transactions their category",
+            "title": "Rule Id"
+          },
+          "six_month_total": {
+            "default": "0",
+            "description": "Net total over the last six months, the current one included",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Six Month Total",
+            "type": "string"
+          },
           "top_category_id": {
             "anyOf": [
               {
@@ -3101,11 +3158,45 @@
           "total",
           "last_date",
           "monthly",
-          "top_category_id",
           "repaid_liability_ids",
           "contribution_account_ids"
         ],
         "title": "PayeeDetail",
+        "type": "object"
+      },
+      "PayeeDuplicate": {
+        "description": "Two payees that look like the same one: `payee` would merge into `into`.",
+        "properties": {
+          "into": {
+            "$ref": "#/components/schemas/PayeeRef"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Its most frequent bank label, as the suggestion quotes it",
+            "title": "Label"
+          },
+          "payee": {
+            "$ref": "#/components/schemas/PayeeRef"
+          },
+          "transaction_count": {
+            "title": "Transaction Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "payee",
+          "label",
+          "transaction_count",
+          "into"
+        ],
+        "title": "PayeeDuplicate",
         "type": "object"
       },
       "PayeeMerge": {
@@ -3125,9 +3216,29 @@
       "PayeeRead": {
         "description": "A payee with what it adds up to (transfers between your own accounts left out).",
         "properties": {
+          "default_category_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "That rule's category",
+            "title": "Default Category Id"
+          },
           "id": {
             "title": "Id",
             "type": "integer"
+          },
+          "labels": {
+            "description": "The bank labels it was built from, without dates and card numbers, most frequent first (5 at most)",
+            "items": {
+              "type": "string"
+            },
+            "title": "Labels",
+            "type": "array"
           },
           "last_date": {
             "anyOf": [
@@ -3144,6 +3255,37 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "rule_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The rule that gives its transactions their category",
+            "title": "Rule Id"
+          },
+          "six_month_total": {
+            "default": "0",
+            "description": "Net total over the last six months, the current one included",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Six Month Total",
+            "type": "string"
+          },
+          "top_category_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The category most of its transactions have",
+            "title": "Top Category Id"
           },
           "total": {
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
@@ -3163,6 +3305,24 @@
           "last_date"
         ],
         "title": "PayeeRead",
+        "type": "object"
+      },
+      "PayeeRef": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "PayeeRef",
         "type": "object"
       },
       "PayeeRename": {
@@ -7428,7 +7588,7 @@
     },
     "/cashflow/payees": {
       "get": {
-        "description": "Every payee with its number of transactions, net total and last date, by name.",
+        "description": "Every payee with what the Payees screen shows about it, by name: its number of\ntransactions, net total, last date and last six months' total (transfers between your own\naccounts left out), its main category, its bank labels, and its rule and default category.",
         "operationId": "list_payees_cashflow_payees_get",
         "responses": {
           "200": {
@@ -7447,6 +7607,67 @@
           }
         },
         "summary": "List Payees",
+        "tags": [
+          "cashflow"
+        ]
+      }
+    },
+    "/cashflow/payees/duplicates": {
+      "get": {
+        "description": "Payees that look like the same one (\"SUPERMARCHE COIN PARIS\" and \"Supermarch\u00e9 du Coin\"),\nthe smaller proposed to merge into the larger. Nothing is merged here; pairs kept separate\nare left out.",
+        "operationId": "list_duplicates_cashflow_payees_duplicates_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PayeeDuplicate"
+                  },
+                  "title": "Response List Duplicates Cashflow Payees Duplicates Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Duplicates",
+        "tags": [
+          "cashflow"
+        ]
+      }
+    },
+    "/cashflow/payees/duplicates/keep-separate": {
+      "post": {
+        "description": "These two payees aren't the same: never suggest merging them again.",
+        "operationId": "keep_payees_separate_cashflow_payees_duplicates_keep_separate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KeepSeparate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Keep Payees Separate",
         "tags": [
           "cashflow"
         ]
