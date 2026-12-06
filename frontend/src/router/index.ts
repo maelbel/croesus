@@ -8,6 +8,12 @@ const router = createRouter({
   routes: [
     {
       path: '/',
+      name: 'pulse',
+      component: () => import('../pages/PulsePage.vue'),
+      meta: { kicker: 'router.pulse.kicker', title: 'router.pulse.title' },
+    },
+    {
+      path: '/dashboard',
       name: 'dashboard',
       component: () => import('../pages/DashboardPage.vue'),
       meta: { kicker: 'router.dashboard.kicker', title: 'router.dashboard.title' },
@@ -86,7 +92,7 @@ const router = createRouter({
 router.beforeEach((to) => {
   // A hidden app's pages aren't reachable, even by URL — its data is kept for when it's back on.
   // (Apps load after the first navigation; App.vue redirects then if needed.)
-  if (useAppsStore().isPathHidden(to.path)) return { name: 'dashboard' }
+  if (useAppsStore().isPathHidden(to.path)) return { name: 'pulse' }
   usePageActionStore().clearPrimaryAction()
   usePageActionStore().clearSecondaryAction()
   usePageTitleStore().clearTitle()

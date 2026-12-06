@@ -1,17 +1,20 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
+import { useI18n } from 'vue-i18n'
 import { useAccountsStore } from '../../stores/accounts'
 import { useLiabilitiesStore } from '../../stores/liabilities'
 import { useEnvelopesStore } from '../../stores/envelopes'
 import { useValuationsStore } from '../../stores/valuations'
 import { accountTypeLabel, liabilityTypeLabel, type Currency } from '../../api/types'
-import { formatCurrency, formatPercent, deltaColorClass } from '../../lib/format'
+import { formatCurrency, formatDate, formatPercent, deltaColorClass } from '../../lib/format'
+import { upcomingBills } from '../../lib/widgetSources'
 import { paidRatio } from '../../lib/liabilityMath'
 
 const props = defineProps<{ source?: string }>()
 
 const router = useRouter()
+const { t } = useI18n()
 const accountsStore = useAccountsStore()
 const liabilitiesStore = useLiabilitiesStore()
 const envelopesStore = useEnvelopesStore()
@@ -26,6 +29,9 @@ type Row = {
   deltaRatio: number | null
   go: () => void
 }
+
+// Bills have no change over time to show.
+const showDelta = computed(() => props.source !== 'upcoming_bills')
 
 const rows = computed<Row[]>(() => {
   if (props.source === 'accounts') {
@@ -64,6 +70,17 @@ const rows = computed<Row[]>(() => {
       }
     })
   }
+  if (props.source === 'upcoming_bills') {
+    return upcomingBills().map((r) => ({
+      id: r.id,
+      name: r.payee_name,
+      sub: `${formatDate(r.next_date)} · ${t(`recurring.kind.${r.kind}`)}`,
+      amount: r.kind === 'income' ? Number(r.amount) : -Number(r.amount),
+      currency: accountsStore.accounts.find((a) => a.id === r.account_id)?.currency,
+      deltaRatio: null,
+      go: () => router.push({ name: 'cashflow', query: { tab: 'upcoming' } }),
+    }))
+  }
   return []
 })
 </script>
@@ -85,6 +102,7 @@ const rows = computed<Row[]>(() => {
       </span>
       <span class="flex-none text-[14.5px] font-bold whitespace-nowrap">{{ formatCurrency(row.amount, row.currency) }}</span>
       <span
+        v-if="showDelta"
         class="w-[62px] flex-none text-right text-[13px] font-bold whitespace-nowrap"
         :class="row.deltaRatio ? deltaColorClass(row.deltaRatio) : 'text-muted'"
       >

@@ -47,7 +47,7 @@ const sparkColor = computed(() => (colorValue.value === null ? 'var(--ui-text-mu
     <div class="flex min-w-0 flex-col justify-center gap-1">
       <span class="truncate text-xs tracking-wide text-muted uppercase">{{ label }}</span>
       <span class="font-heading leading-none font-extrabold tracking-tight" :style="{ fontSize: numSize }">
-        {{ formatCurrency(data.value, data.currency) }}
+        {{ data.formatted ?? formatCurrency(data.value, data.currency) }}
       </span>
       <span v-if="data.deltaRatio !== null" class="flex items-center gap-1 text-xs font-semibold" :class="deltaColorClass(colorValue)">
         <UIcon :name="data.deltaRatio >= 0 ? 'i-lucide-chevron-up' : 'i-lucide-chevron-down'" class="size-3.5" />

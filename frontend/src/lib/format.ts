@@ -95,3 +95,44 @@ export function deltaColorClass(value: number | null): string {
   if (value === null || value === 0) return 'text-muted'
   return value > 0 ? 'text-primary' : 'text-rust'
 }
+
+const monthFormatters = new Map<string, Intl.DateTimeFormat>()
+
+/** A month's name from any of its days (YYYY-MM-DD), e.g. "October". */
+export function formatMonth(value: string): string {
+  const locale = intlLocale()
+  let formatter = monthFormatters.get(locale)
+  if (!formatter) {
+    // UTC: the date string is a calendar day, so a timezone west of UTC mustn't roll the 1st back.
+    formatter = new Intl.DateTimeFormat(locale, { month: 'long', timeZone: 'UTC' })
+    monthFormatters.set(locale, formatter)
+  }
+  return formatter.format(new Date(`${value.slice(0, 10)}T00:00:00Z`))
+}
+
+const shareFormatters = new Map<string, Intl.NumberFormat>()
+
+/** A plain share, 0-1, as a whole percentage without a sign (e.g. 0.2325 → "23%"), where
+ * formatPercent shows a change. */
+export function formatShare(ratio: number): string {
+  const locale = intlLocale()
+  let formatter = shareFormatters.get(locale)
+  if (!formatter) {
+    formatter = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 0 })
+    shareFormatters.set(locale, formatter)
+  }
+  return formatter.format(ratio)
+}
+
+const dayMonthFormatters = new Map<string, Intl.DateTimeFormat>()
+
+/** A calendar day without its year (YYYY-MM-DD → "Dec 8"), for lists of the coming days. */
+export function formatDayMonth(value: string): string {
+  const locale = intlLocale()
+  let formatter = dayMonthFormatters.get(locale)
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', timeZone: 'UTC' })
+    dayMonthFormatters.set(locale, formatter)
+  }
+  return formatter.format(new Date(`${value.slice(0, 10)}T00:00:00Z`))
+}

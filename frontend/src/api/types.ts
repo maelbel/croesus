@@ -150,6 +150,10 @@ export interface Payee {
 export interface PayeeDetail extends Payee {
   monthly: { month: string; total: string }[]
   top_category_id: number | null
+  /** Loans its transactions repay. */
+  repaid_liability_ids: number[]
+  /** Your accounts its transactions pay into. */
+  contribution_account_ids: number[]
 }
 
 /** A loan's balance on a date: typed by hand, or derived from its repayments. */
@@ -351,7 +355,15 @@ export const LEGACY_WIDGET_TYPES = [
 ] as const
 // `source` picks what the widget shows; multiple instances are allowed as
 // long as no two share the same (type, source) pair.
-export const CATALOG_WIDGET_TYPES = ['statTile', 'trendChart', 'breakdownDonut', 'list', 'payoffStatus'] as const
+export const CATALOG_WIDGET_TYPES = [
+  'statTile',
+  'trendChart',
+  'breakdownDonut',
+  'list',
+  'payoffStatus',
+  'incomeVsSpending',
+  'spendingByCategory',
+] as const
 export const WIDGET_TYPES = [...LEGACY_WIDGET_TYPES, ...CATALOG_WIDGET_TYPES] as const
 export type LegacyWidgetType = (typeof LEGACY_WIDGET_TYPES)[number]
 export type CatalogWidgetType = (typeof CATALOG_WIDGET_TYPES)[number]
@@ -538,4 +550,58 @@ export interface LeftToSpend {
   /** Share of the month gone, 0-1: the even-spending pace. */
   month_elapsed: string
   lines: BudgetLine[]
+}
+
+/** GET /cashflow/settings. */
+export interface CashflowSettings {
+  /** Pulse warns when a cash account is projected to go below this, and alerts below zero. */
+  low_balance_buffer: string
+}
+
+export interface MonthStats {
+  /** The month's first day. */
+  month: string
+  income: string
+  /** Money out, positive. */
+  spending: string
+  net: string
+  /** Share of the income kept, 0-1; null without income. */
+  savings_rate: string | null
+}
+
+/** GET /cashflow/stats/monthly: cash accounts in the reference currency, transfers to your own
+ * accounts excluded. The current (running) month comes last; averages are over the complete
+ * months before it. */
+export interface MonthlyStats {
+  currency: Currency
+  months: MonthStats[]
+  average_income: string | null
+  average_spending: string | null
+}
+
+/** GET /cashflow/stats/categories: a month's spending per top-level category, largest first. */
+export interface SpendingByCategory {
+  currency: Currency
+  month: string
+  total: string
+  categories: { category_id: number | null; amount: string }[]
+}
+
+export const PULSE_LEVELS = ['alert', 'warning', 'hint'] as const
+export type PulseLevel = (typeof PULSE_LEVELS)[number]
+
+/** One observation from GET /pulse. `params` holds what it's about: amounts as decimal strings,
+ * dates as YYYY-MM-DD; which keys depends on `kind`. */
+export interface PulseItem {
+  id: string
+  app: string
+  kind: string
+  level: PulseLevel
+  params: Record<string, string | number | null>
+}
+
+export interface Pulse {
+  today: string
+  /** Most urgent first. */
+  items: PulseItem[]
 }

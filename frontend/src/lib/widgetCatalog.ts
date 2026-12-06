@@ -12,8 +12,10 @@ import TrendChartPeriodTabs from '../components/widgets/TrendChartPeriodTabs.vue
 import BreakdownDonutWidget from '../components/widgets/BreakdownDonutWidget.vue'
 import ListWidget from '../components/widgets/ListWidget.vue'
 import PayoffStatusWidget from '../components/widgets/PayoffStatusWidget.vue'
+import IncomeVsSpendingWidget from '../components/widgets/IncomeVsSpendingWidget.vue'
+import SpendingByCategoryWidget from '../components/widgets/SpendingByCategoryWidget.vue'
 import { WIDGET_SIZE_BOUNDS } from './widgetGrid'
-import { breakdownSubtitle, listSubtitle, payoffSubtitle, resolveSourceLabel } from './widgetSources'
+import { breakdownSubtitle, listSubtitle, payoffSubtitle, resolveSourceLabel, spendingByCategorySubtitle } from './widgetSources'
 
 export interface WidgetCatalogEntry {
   component: Component
@@ -180,5 +182,31 @@ export const WIDGET_CATALOG: Record<WidgetType, WidgetCatalogEntry> = {
     maxW: 6,
     minH: 3,
     maxH: 3,
+  },
+  incomeVsSpending: {
+    component: IncomeVsSpendingWidget,
+    kickerKey: 'dashboardGrid.kindIncomeVsSpending',
+    title: (widget) => resolveSourceLabel(widget.source),
+    variant: 'label',
+    subtitle: () => i18n.global.t('dashboardGrid.lastSixMonths'),
+    icon: 'i-lucide-chart-column',
+    descKey: 'dashboardGrid.descIncomeVsSpending',
+    minW: 4,
+    maxW: 12,
+    minH: 3,
+    maxH: 3,
+  },
+  spendingByCategory: {
+    component: SpendingByCategoryWidget,
+    kickerKey: 'dashboardGrid.kindSpendingByCategory',
+    title: (widget) => resolveSourceLabel(widget.source),
+    variant: 'label',
+    subtitle: () => spendingByCategorySubtitle(),
+    icon: 'i-lucide-chart-bar',
+    descKey: 'dashboardGrid.descSpendingByCategory',
+    minW: 4,
+    maxW: 8,
+    minH: 3,
+    maxH: 4,
   },
 }

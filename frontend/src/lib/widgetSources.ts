@@ -8,7 +8,17 @@ import { useFxRatesStore } from '../stores/fxRates'
 import type { CatalogWidgetType, Currency, NetWorthHistoryPoint } from '../api/types'
 import { accountTypeLabel } from '../api/types'
 import { paidRatio } from './liabilityMath'
-import { formatCurrency } from './format'
+import { formatCurrency, formatMonth, formatShare } from './format'
+import { useCashflowStatsStore } from '../stores/cashflowStats'
+import { useRecurringStore } from '../stores/recurring'
+import {
+  averageSavingsRate,
+  currentAndLastMonth,
+  dueWithin,
+  lastCompleteMonth,
+  localToday,
+  monthsCovered,
+} from './cashflowStats'
 import { findReferencePoint } from './trailingWindow'
 
 const FIXED_SOURCE_KEYS: Record<string, string> = {
@@ -22,6 +32,11 @@ const FIXED_SOURCE_KEYS: Record<string, string> = {
   envelopes: 'dashboardGrid.sourceEnvelopes',
   debt_payoff: 'dashboardGrid.sourceDebtPayoff',
   envelope_allocation: 'dashboardGrid.sourceEnvelopeAllocation',
+  savings_rate: 'dashboardGrid.sourceSavingsRate',
+  emergency_fund_months: 'dashboardGrid.sourceEmergencyFundMonths',
+  upcoming_bills: 'dashboardGrid.sourceUpcomingBills',
+  income_vs_spending: 'dashboardGrid.sourceIncomeVsSpending',
+  spending_by_category: 'dashboardGrid.sourceSpendingByCategory',
 }
 
 export function parseEntitySource(source: string | undefined): { kind: 'account' | 'liability'; id: number } | null {
@@ -57,15 +72,23 @@ export function availableSources(type: CatalogWidgetType): { value: string; labe
 
   switch (type) {
     case 'statTile':
-      return [...fixed(['net_worth', 'total_debt', 'envelopes_remaining', 'emergency_fund']), ...accountOptions(), ...liabilityOptions()]
+      return [
+        ...fixed(['net_worth', 'total_debt', 'envelopes_remaining', 'emergency_fund', 'savings_rate', 'emergency_fund_months']),
+        ...accountOptions(),
+        ...liabilityOptions(),
+      ]
     case 'trendChart':
       return [...fixed(['net_worth']), ...accountOptions()]
     case 'breakdownDonut':
       return fixed(['assets_by_class'])
     case 'list':
-      return fixed(['accounts', 'liabilities', 'envelopes'])
+      return fixed(['accounts', 'liabilities', 'envelopes', 'upcoming_bills'])
     case 'payoffStatus':
       return fixed(['debt_payoff', 'envelope_allocation'])
+    case 'incomeVsSpending':
+      return fixed(['income_vs_spending'])
+    case 'spendingByCategory':
+      return fixed(['spending_by_category'])
   }
 }
 
@@ -84,6 +107,9 @@ export interface StatTileData {
    * (net worth, total debt, a specific account). Envelopes-remaining, emergency fund and a specific
    * liability have no stored history to draw one from honestly. */
   spark?: number[]
+  /** Shown instead of `value` as a currency amount, for a figure that isn't one (a share, a
+   * number of months). */
+  formatted?: string
 }
 
 /** 30-day change as a ratio, computed the same way valuationsStore.changeOverDays does for an
@@ -141,6 +167,38 @@ export function statTileData(source: string): StatTileData | null {
       value,
       deltaRatio: null,
       note: target > 0 ? i18n.global.t('accountDetail.targetProgress', { current: formatCurrency(value), target: formatCurrency(target) }) : undefined,
+    }
+  }
+
+  if (source === 'savings_rate') {
+    const statsStore = useCashflowStatsStore()
+    const { last } = currentAndLastMonth(statsStore.monthly)
+    if (!last) return null
+    const average = averageSavingsRate(statsStore.monthly)
+    return {
+      value: Number(last.savings_rate ?? 0),
+      formatted: last.savings_rate === null ? '—' : formatShare(Number(last.savings_rate)),
+      deltaRatio: null,
+      note:
+        average === null
+          ? formatMonth(last.month)
+          : i18n.global.t('dashboardGrid.savingsRateNote', { month: formatMonth(last.month), average: formatShare(average) }),
+    }
+  }
+  if (source === 'emergency_fund_months') {
+    const statsStore = useCashflowStatsStore()
+    const value = accountsStore.accounts
+      .filter((a) => a.is_emergency_fund)
+      .reduce((sum, a) => sum + useFxRatesStore().convert(valuationsStore.currentValue(a.id), a.currency), 0)
+    const months = monthsCovered(value, statsStore.monthly?.average_spending ?? null)
+    return {
+      value: months ?? 0,
+      formatted: months === null ? '—' : i18n.global.t('dashboardGrid.monthsCount', { count: months.toFixed(1) }, Math.round(months)),
+      deltaRatio: null,
+      note:
+        months === null
+          ? i18n.global.t('dashboardGrid.emergencyMonthsNoSpending')
+          : i18n.global.t('dashboardGrid.emergencyMonthsNote', { amount: formatCurrency(value) }),
     }
   }
 
@@ -234,7 +292,9 @@ export function listSubtitle(source: string | undefined): string {
         ? useLiabilitiesStore().liabilities.length
         : source === 'envelopes'
           ? useEnvelopesStore().envelopes.length
-          : 0
+          : source === 'upcoming_bills'
+            ? upcomingBills().length
+            : 0
   return i18n.global.t('dashboardGrid.listItemCount', count)
 }
 
@@ -248,4 +308,20 @@ export function payoffSubtitle(source: string | undefined): string {
     return i18n.global.t('dashboardGrid.payoffAllocated', { amount: formatCurrency(total) })
   }
   return ''
+}
+
+/** Days ahead the upcoming bills list looks. */
+export const UPCOMING_BILLS_DAYS = 30
+
+/** Confirmed bills and income due in the next 30 days, for the upcoming bills list. */
+export function upcomingBills() {
+  return dueWithin(useRecurringStore().items, localToday(), UPCOMING_BILLS_DAYS)
+}
+
+export function spendingByCategorySubtitle(): string {
+  const month = lastCompleteMonth()
+  const data = useCashflowStatsStore().byCategory[month]
+  return data
+    ? i18n.global.t('dashboardGrid.spendingByCategorySub', { month: formatMonth(month), amount: formatCurrency(data.total, data.currency) })
+    : formatMonth(month)
 }

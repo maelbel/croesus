@@ -158,7 +158,7 @@ const links = computed(() => [
 watch(
   () => appsStore.loaded && appsStore.isPathHidden(route.path),
   (hidden) => {
-    if (hidden) router.replace({ name: 'dashboard' })
+    if (hidden) router.replace({ name: 'pulse' })
   },
 )
 
