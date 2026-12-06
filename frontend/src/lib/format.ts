@@ -123,3 +123,16 @@ export function formatShare(ratio: number): string {
   }
   return formatter.format(ratio)
 }
+
+const dayMonthFormatters = new Map<string, Intl.DateTimeFormat>()
+
+/** A calendar day without its year (YYYY-MM-DD → "Dec 8"), for lists of the coming days. */
+export function formatDayMonth(value: string): string {
+  const locale = intlLocale()
+  let formatter = dayMonthFormatters.get(locale)
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', timeZone: 'UTC' })
+    dayMonthFormatters.set(locale, formatter)
+  }
+  return formatter.format(new Date(`${value.slice(0, 10)}T00:00:00Z`))
+}

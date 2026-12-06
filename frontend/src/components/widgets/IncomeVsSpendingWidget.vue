@@ -9,8 +9,13 @@ defineProps<{ source?: string }>()
 const { t } = useI18n()
 const statsStore = useCashflowStatsStore()
 
-// The six complete months: the running one would always look like a dip.
-const months = computed(() => statsStore.monthly?.months.slice(0, -1) ?? [])
+// The complete months (the running one would always look like a dip), from the first one with
+// any money in or out: months before the ledger starts aren't zero, just unknown.
+const months = computed(() => {
+  const complete = statsStore.monthly?.months.slice(0, -1) ?? []
+  const first = complete.findIndex((m) => Number(m.income) > 0 || Number(m.spending) > 0)
+  return first === -1 ? [] : complete.slice(first)
+})
 const currency = computed(() => statsStore.monthly?.currency)
 const top = computed(() => Math.max(1, ...months.value.flatMap((m) => [Number(m.income), Number(m.spending)])))
 
@@ -34,7 +39,7 @@ const ariaLabel = computed(() => bars.value.map((bar) => bar.title).join(' '))
   <div class="flex h-full flex-col gap-3">
     <div class="flex gap-4 text-xs text-muted">
       <span class="flex items-center gap-1.5"><span class="size-2.5 rounded-sm bg-primary" />{{ t('dashboardGrid.income') }}</span>
-      <span class="flex items-center gap-1.5"><span class="size-2.5 rounded-sm bg-accented" />{{ t('dashboardGrid.spending') }}</span>
+      <span class="flex items-center gap-1.5"><span class="size-2.5 rounded-sm bg-(--ui-text-muted)" />{{ t('dashboardGrid.spending') }}</span>
       <span v-if="statsStore.monthly?.average_spending" class="ml-auto">
         {{ t('dashboardGrid.averageSpending', { amount: formatCurrencyRounded(statsStore.monthly.average_spending, currency) }) }}
       </span>
@@ -43,7 +48,7 @@ const ariaLabel = computed(() => bars.value.map((bar) => bar.title).join(' '))
       <div v-for="bar in bars" :key="bar.key" class="flex h-full min-w-0 flex-1 flex-col items-center gap-1.5" :title="bar.title">
         <div class="flex min-h-0 w-full flex-1 items-end justify-center gap-1">
           <div class="w-2/5 max-w-7 rounded-t-md bg-primary" :style="{ height: bar.income }" />
-          <div class="w-2/5 max-w-7 rounded-t-md bg-accented" :style="{ height: bar.spending }" />
+          <div class="w-2/5 max-w-7 rounded-t-md bg-(--ui-text-muted)" :style="{ height: bar.spending }" />
         </div>
         <span class="text-xs text-muted">{{ bar.label }}</span>
       </div>

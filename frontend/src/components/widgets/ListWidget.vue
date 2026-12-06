@@ -30,6 +30,9 @@ type Row = {
   go: () => void
 }
 
+// Bills have no change over time to show.
+const showDelta = computed(() => props.source !== 'upcoming_bills')
+
 const rows = computed<Row[]>(() => {
   if (props.source === 'accounts') {
     return accountsStore.accounts.map((a) => ({
@@ -99,6 +102,7 @@ const rows = computed<Row[]>(() => {
       </span>
       <span class="flex-none text-[14.5px] font-bold whitespace-nowrap">{{ formatCurrency(row.amount, row.currency) }}</span>
       <span
+        v-if="showDelta"
         class="w-[62px] flex-none text-right text-[13px] font-bold whitespace-nowrap"
         :class="row.deltaRatio ? deltaColorClass(row.deltaRatio) : 'text-muted'"
       >

@@ -12,7 +12,7 @@ import { PULSE_LEVEL_STYLE, pulseEntries } from '../lib/pulse'
 import { currentAndLastMonth, dueWithin } from '../lib/cashflowStats'
 import { fillRatio } from '../lib/envelopeStatus'
 import { errorMessage } from '../lib/errors'
-import { formatCurrency, formatDate, formatMonth, formatShare, formatSignedCurrency } from '../lib/format'
+import { formatCurrency, formatDate, formatDayMonth, formatMonth, formatShare, formatSignedCurrency } from '../lib/format'
 import PageLoadingSkeleton from '../components/PageLoadingSkeleton.vue'
 
 const NEXT_DAYS = 14
@@ -123,11 +123,15 @@ function appLabel(app: string): string {
             <span class="text-sm text-muted">{{ t('pulse.observations') }}</span>
           </div>
           <ul v-if="entries.length" class="flex flex-col">
-            <li v-for="entry in entries" :key="entry.id" class="flex flex-wrap items-center gap-4 border-t border-default px-5 py-4 sm:flex-nowrap">
+            <li
+              v-for="entry in entries"
+              :key="entry.id"
+              class="grid grid-cols-[40px_minmax(0,1fr)] items-center gap-x-4 gap-y-3 border-t border-default px-5 py-4 sm:grid-cols-[40px_minmax(0,1fr)_auto]"
+            >
               <span class="flex size-10 flex-none items-center justify-center rounded-xl bg-elevated" :class="PULSE_LEVEL_STYLE[entry.level].color">
                 <UIcon :name="PULSE_LEVEL_STYLE[entry.level].icon" class="size-5" />
               </span>
-              <div class="min-w-0 flex-1">
+              <div class="min-w-0">
                 <p class="flex flex-wrap items-center gap-2 text-xs font-bold">
                   <span class="tracking-wider uppercase" :class="PULSE_LEVEL_STYLE[entry.level].color">{{ t(`pulse.level.${entry.level}`) }}</span>
                   <span class="text-muted">· {{ appLabel(entry.app) }}</span>
@@ -135,7 +139,7 @@ function appLabel(app: string): string {
                 <p class="mt-1 font-bold">{{ entry.title }}</p>
                 <p class="text-sm text-muted">{{ entry.detail }}</p>
               </div>
-              <UButton :to="entry.to" color="neutral" variant="soft" size="md" class="ml-14 flex-none sm:ml-0">{{ entry.action }}</UButton>
+              <UButton :to="entry.to" color="neutral" variant="outline" size="md" class="col-start-2 justify-self-start sm:col-start-3">{{ entry.action }}</UButton>
             </li>
           </ul>
           <div v-else class="flex items-center gap-3 border-t border-default px-5 py-6 text-muted">
@@ -152,7 +156,7 @@ function appLabel(app: string): string {
             </div>
             <ul v-if="nextBills.length">
               <li v-for="bill in nextBills" :key="bill.id" class="flex items-center gap-3 border-t border-default px-5 py-3">
-                <span class="w-20 flex-none text-sm font-bold text-muted">{{ formatDate(bill.next_date) }}</span>
+                <span class="w-14 flex-none text-sm font-bold text-muted">{{ formatDayMonth(bill.next_date) }}</span>
                 <span class="min-w-0 flex-1">
                   <span class="block truncate font-bold">{{ bill.payee_name }}</span>
                   <span class="block text-sm text-muted">{{ t(`recurring.kind.${bill.kind}`) }} · {{ t(`recurring.interval.${bill.interval}`) }}</span>
