@@ -1,12 +1,14 @@
-@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500&display=swap');
 @import "tailwindcss";
 @import "@nuxt/ui";
 
-/* One font for everything, headings included — matches the "Croesus App v6"
+/* One font for everything, headings included (plus a monospace for technical names) — matches the "Croesus App v6"
    design file, which never pairs a serif/display face with the body font. */
 @theme {
   --font-heading: 'Manrope', system-ui, sans-serif;
   --font-body: 'Manrope', system-ui, sans-serif;
+  /* Model names and the Assistant's "Figures from Croesus" citations. */
+  --font-mono: 'JetBrains Mono', ui-monospace, monospace;
 }
 
 /* Nuxt UI's Vite/Vue-plugin integration (no full Nuxt build) doesn't
@@ -55,6 +57,19 @@
   --ui-color-error-900: color-mix(in srgb, #c2361f 40%, black);
   --ui-color-error-950: color-mix(in srgb, #c2361f 25%, black);
 
+  /* Warnings (Pulse's "warning" level, the Assistant's cloud note): the design's amber, a darker
+     shade of it on the light theme for contrast on near-white. */
+  --ui-color-warning-50: color-mix(in srgb, #9a6a12 6%, white);
+  --ui-color-warning-100: color-mix(in srgb, #9a6a12 14%, white);
+  --ui-color-warning-200: color-mix(in srgb, #9a6a12 28%, white);
+  --ui-color-warning-300: color-mix(in srgb, #9a6a12 45%, white);
+  --ui-color-warning-400: #f0b54a;
+  --ui-color-warning-500: #9a6a12;
+  --ui-color-warning-600: color-mix(in srgb, #9a6a12 85%, black);
+  --ui-color-warning-700: color-mix(in srgb, #9a6a12 70%, black);
+  --ui-color-warning-800: color-mix(in srgb, #9a6a12 55%, black);
+  --ui-color-warning-900: color-mix(in srgb, #9a6a12 40%, black);
+  --ui-color-warning-950: color-mix(in srgb, #9a6a12 25%, black);
   /* Warm neutral (Tailwind 'stone') for structural chrome not covered by
      the semantic bg/text/border overrides below. */
   --ui-color-neutral-50: #fafaf9;
@@ -82,6 +97,7 @@
   --ui-moss: var(--ui-color-primary-400);
   --ui-rust: var(--ui-color-rust-400);
   --ui-error: var(--ui-color-error-400);
+  --ui-warning: var(--ui-color-warning-400);
   --ui-bg: #0b0b0c;
   --ui-bg-muted: #141416;
   --ui-bg-elevated: #141416;
@@ -101,6 +117,7 @@
   --ui-moss: var(--ui-color-primary-500);
   --ui-rust: var(--ui-color-rust-500);
   --ui-error: var(--ui-color-error-500);
+  --ui-warning: var(--ui-color-warning-500);
   --ui-bg: #fbfaf9;
   --ui-bg-muted: #ffffff;
   --ui-bg-elevated: #ffffff;

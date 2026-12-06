@@ -12,10 +12,14 @@ export {}
 declare module 'vue' {
   export interface GlobalComponents {
     AccountContributions: typeof import('./src/components/AccountContributions.vue')['default']
+    ActivitySlideover: typeof import('./src/components/assistant/ActivitySlideover.vue')['default']
     AddWidgetSlideover: typeof import('./src/components/AddWidgetSlideover.vue')['default']
     AllocationModal: typeof import('./src/components/cashflow/AllocationModal.vue')['default']
     AppTopBar: typeof import('./src/components/AppTopBar.vue')['default']
     AssetsByClassWidget: typeof import('./src/components/widgets/AssetsByClassWidget.vue')['default']
+    AssistantAnswer: typeof import('./src/components/assistant/AssistantAnswer.vue')['default']
+    AssistantSettingsSection: typeof import('./src/components/assistant/AssistantSettingsSection.vue')['default']
+    AssistantSidebar: typeof import('./src/components/assistant/AssistantSidebar.vue')['default']
     BreakdownDonutWidget: typeof import('./src/components/widgets/BreakdownDonutWidget.vue')['default']
     CashflowInbox: typeof import('./src/components/cashflow/CashflowInbox.vue')['default']
     CategoriesManager: typeof import('./src/components/cashflow/CategoriesManager.vue')['default']
@@ -44,6 +48,7 @@ declare module 'vue' {
     PayeesList: typeof import('./src/components/cashflow/PayeesList.vue')['default']
     PayoffStatusWidget: typeof import('./src/components/widgets/PayoffStatusWidget.vue')['default']
     ProjectionChart: typeof import('./src/components/cashflow/ProjectionChart.vue')['default']
+    RecapSlideover: typeof import('./src/components/assistant/RecapSlideover.vue')['default']
     RecentValuationsWidget: typeof import('./src/components/widgets/RecentValuationsWidget.vue')['default']
     ReconciliationAlert: typeof import('./src/components/cashflow/ReconciliationAlert.vue')['default']
     RecurringList: typeof import('./src/components/cashflow/RecurringList.vue')['default']
