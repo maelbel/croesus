@@ -116,7 +116,7 @@ const columns = computed<TableColumn<Payee>[]>(() => [
     <section
       v-if="nameSuggestion"
       :aria-label="t('payees.cleanupTitle')"
-      class="flex flex-wrap items-center gap-3.5 rounded-[16px] border border-dashed border-primary/45 bg-primary/6 px-5 py-4"
+      class="flex flex-wrap items-center gap-3.5 rounded-2xl border border-dashed border-primary/45 bg-primary/6 px-5 py-4"
     >
       <p class="m-0 flex-[1_1_360px] text-sm">
         <strong class="text-primary">{{ t('payees.cleanupTitle') }}</strong>

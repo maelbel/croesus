@@ -161,7 +161,7 @@ const EXTRAS: (keyof AssistantExtras)[] = ['category_suggestions', 'monthly_reca
         </button>
       </div>
 
-      <div v-if="isCloud" role="note" class="rounded-[12px] border border-warning/40 bg-warning/8 px-4 py-3 text-[13px]">
+      <div v-if="isCloud" role="note" class="rounded-xl border border-warning/40 bg-warning/8 px-4 py-3 text-[13px]">
         <p class="m-0 font-extrabold text-warning">{{ t('settings.assistantLeaves') }}</p>
         <p class="mt-1 text-toned">{{ t('settings.assistantLeavesDetail', { provider: providerName(provider) }) }}</p>
       </div>
@@ -237,7 +237,7 @@ const EXTRAS: (keyof AssistantExtras)[] = ['category_suggestions', 'monthly_reca
         </span>
       </label>
       <p class="mt-2.5 border-t border-default pt-3 text-[13px]">
-        <RouterLink :to="{ name: 'assistant', query: { activity: '1' } }" class="font-bold text-primary no-underline">
+        <RouterLink :to="{ name: 'assistant', query: { activity: '1' } }" class="font-bold text-primary no-underline hover:text-link-hover">
           {{ t('settings.assistantActivityLink') }}
         </RouterLink>
         <span v-if="store.confirmedThisMonth !== null" class="text-muted">

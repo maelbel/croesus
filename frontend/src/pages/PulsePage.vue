@@ -128,7 +128,7 @@ function appLabel(app: string): string {
               :key="entry.id"
               class="grid grid-cols-[40px_minmax(0,1fr)] items-center gap-x-4 gap-y-3 border-t border-default px-5 py-4 sm:grid-cols-[40px_minmax(0,1fr)_auto]"
             >
-              <span class="flex size-10 flex-none items-center justify-center rounded-xl bg-elevated" :class="PULSE_LEVEL_STYLE[entry.level].color">
+              <span class="flex size-10 flex-none items-center justify-center rounded-xl bg-accented" :class="PULSE_LEVEL_STYLE[entry.level].color">
                 <UIcon :name="PULSE_LEVEL_STYLE[entry.level].icon" class="size-5" />
               </span>
               <div class="min-w-0">

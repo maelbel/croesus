@@ -44,7 +44,7 @@ const rows = computed(() => {
     <div v-for="row in rows" :key="row.key" class="grid grid-cols-[minmax(90px,160px)_minmax(0,1fr)_auto] items-center gap-3 text-sm">
       <span class="truncate font-semibold">{{ row.name }}</span>
       <span class="stripe-track overflow-hidden">
-        <span class="stripe-fill" :style="{ width: row.width, '--stripe-color': row.highlight ? undefined : 'var(--ui-text-muted)' }" />
+        <span class="stripe-fill" :style="{ width: row.width, '--stripe-color': row.highlight ? undefined : 'var(--app-chart-muted)' }" />
       </span>
       <span class="text-right font-bold whitespace-nowrap">{{ row.amount }}</span>
     </div>

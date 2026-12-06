@@ -176,8 +176,8 @@ const pageTitle = computed(
   () => pageTitleStore.title ?? (route.meta.title ? t(route.meta.title as string) : ''),
 )
 
-// Settings is a fixed nav + form column, not a grid that benefits from extra width — every
-// other route (dashboard, accounts, tables...) uses the shell's full width instead.
+// Settings is a fixed nav + form column, not a grid that benefits from extra width: it gets the
+// design's narrower 1120px, every other route its 1360px.
 const isNarrowPage = computed(() => route.meta.narrow === true)
 // A page that draws its own heading (the Assistant) skips the shell's kicker and title.
 const isBarePage = computed(() => route.meta.bare === true)
@@ -219,11 +219,12 @@ const isBarePage = computed(() => route.meta.bare === true)
       <AppTopBar :links="links" :net-worth="netWorth" />
 
       <div class="min-w-0">
-        <main class="mx-auto w-full px-4 py-8 pb-16 sm:px-10" :class="isNarrowPage ? 'max-w-[900px]' : ''">
-          <div v-if="!isBarePage" class="mb-8 flex flex-wrap items-end justify-between gap-4 sm:gap-6">
-            <div class="flex flex-col gap-1.5">
+        <!-- As designed: content capped at 1360px (1120px for Settings) with 24px gutters. -->
+        <main class="mx-auto w-full px-4 pt-10 pb-16 sm:px-6" :class="isNarrowPage ? 'max-w-[1120px]' : 'max-w-[1360px]'">
+          <div v-if="!isBarePage" class="mb-7 flex flex-wrap items-end justify-between gap-4">
+            <div class="flex flex-col gap-1">
               <span class="text-sm text-muted">{{ pageKicker }}</span>
-              <h1 class="text-[37px] leading-none tracking-tight">{{ pageTitle }}</h1>
+              <h1 class="text-[40px] leading-[1.15] font-extrabold tracking-[-0.02em]">{{ pageTitle }}</h1>
             </div>
             <div class="flex items-center gap-2.5">
               <UButton
