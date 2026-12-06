@@ -4,7 +4,7 @@ import { api } from '../src/api/client'
 import { usePayeesStore } from '../src/stores/payees'
 import { useCashflowStore } from '../src/stores/cashflow'
 import { useEnvelopesStore } from '../src/stores/envelopes'
-import { collapseTransfers, totals, transactionQueryString } from '../src/lib/cashflow'
+import { collapseTransfers, monthTotals, transactionQueryString } from '../src/lib/cashflow'
 import type { Transaction } from '../src/api/types'
 
 vi.mock('../src/api/client', () => ({
@@ -44,8 +44,8 @@ describe('transfers in lists and totals', () => {
     expect(collapseTransfers(listed).map((t) => t.id)).toEqual([1, 3, 4])
   })
 
-  it('leaves transfers out of money in and out', () => {
-    expect(totals(listed)).toEqual({ inflow: 0, outflow: -42, net: -42 })
+  it('leaves transfers out of money in and out, counting each once as moved', () => {
+    expect(monthTotals(listed)).toEqual({ income: 0, spending: 42, kept: -42, savingsRate: null, moved: 500 })
   })
 
   it('filters by payee', () => {

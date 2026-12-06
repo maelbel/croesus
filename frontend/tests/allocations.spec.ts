@@ -5,7 +5,7 @@ import { useCashflowStore } from '../src/stores/cashflow'
 import { useLiabilitiesStore } from '../src/stores/liabilities'
 import { useEnvelopesStore } from '../src/stores/envelopes'
 import { useNetWorthStore } from '../src/stores/networth'
-import { totals } from '../src/lib/cashflow'
+import { monthTotals } from '../src/lib/cashflow'
 import type { Transaction } from '../src/api/types'
 
 vi.mock('../src/api/client', () => ({
@@ -22,15 +22,15 @@ beforeEach(() => {
   vi.spyOn(useEnvelopesStore(), 'fetchAll').mockResolvedValue()
 })
 
-describe('totals', () => {
-  it('leaves contributions out of money in and out, but counts repayments', () => {
+describe('monthTotals', () => {
+  it('counts a contribution as moved, not spent, but a repayment as spending', () => {
     expect(
-      totals([
+      monthTotals([
         { amount: '-300.00', contribution_to: 4 },
         { amount: '-500.00', repayment_of: 2 } as never,
         { amount: '1000.00' },
       ]),
-    ).toEqual({ inflow: 1000, outflow: -500, net: 500 })
+    ).toEqual({ income: 1000, spending: 500, kept: 500, savingsRate: 0.5, moved: 300 })
   })
 })
 

@@ -136,3 +136,30 @@ export function formatDayMonth(value: string): string {
   }
   return formatter.format(new Date(`${value.slice(0, 10)}T00:00:00Z`))
 }
+
+// Calendar days (YYYY-MM-DD) are read in UTC, so a timezone west of UTC can't roll them back a day.
+const calendarFormatters = new Map<string, Intl.DateTimeFormat>()
+function calendarFormat(value: string, key: string, options: Intl.DateTimeFormatOptions): string {
+  const locale = intlLocale()
+  let formatter = calendarFormatters.get(`${locale}:${key}`)
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat(locale, { ...options, timeZone: 'UTC' })
+    calendarFormatters.set(`${locale}:${key}`, formatter)
+  }
+  return formatter.format(new Date(`${value.slice(0, 10)}T00:00:00Z`))
+}
+
+/** A day with its weekday (YYYY-MM-DD → "Mon, Nov 3"), heading a day's transactions. */
+export function formatDayHeading(value: string): string {
+  return calendarFormat(value, 'dayHeading', { weekday: 'short', day: 'numeric', month: 'short' })
+}
+
+/** A month with its year (YYYY-MM-DD → "November 2026"). */
+export function formatMonthYear(value: string): string {
+  return calendarFormat(value, 'monthYear', { month: 'long', year: 'numeric' })
+}
+
+/** A month's short name (YYYY-MM-DD → "Nov"). */
+export function formatShortMonth(value: string): string {
+  return calendarFormat(value, 'shortMonth', { month: 'short' })
+}

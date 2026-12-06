@@ -101,6 +101,8 @@ export interface TransactionQuery {
   /** Only transactions without a category: the inbox. */
   uncategorized?: boolean
   payee_id?: number
+  /** At most this many (the API allows up to 1000, and sends 200 when left out). */
+  limit?: number
 }
 
 /** Default categories have a translation `key` (e.g. "food.groceries"); `name` is set once the
