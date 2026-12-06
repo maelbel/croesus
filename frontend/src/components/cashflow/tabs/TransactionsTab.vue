@@ -216,7 +216,8 @@ function removeTransaction(transaction: Transaction) {
 </script>
 
 <template>
-  <div class="flex flex-col gap-6">
+  <!-- Line height 1.5, as in the design (the app's body uses 1.62). -->
+  <div class="flex flex-col gap-6 leading-normal">
     <TransactionFormModal ref="transactionForm" :accounts="accounts" />
     <TransferPairModal :transaction="pairing" :accounts="accounts" @close="pairing = null" />
     <AllocationModal :transaction="allocating?.transaction ?? null" :kind="allocating?.kind ?? 'contribution'" @close="allocating = null" />
@@ -280,6 +281,7 @@ function removeTransaction(transaction: Transaction) {
               :placeholder="t('cashflow.searchPlaceholder')"
               :aria-label="t('cashflow.searchLabel')"
               class="min-w-0 flex-[1_1_220px]"
+              :ui="{ base: 'min-h-11' }"
             />
             <div role="group" :aria-label="t('cashflow.filterLabel')" class="flex flex-wrap gap-1.5">
               <UButton
@@ -288,7 +290,7 @@ function removeTransaction(transaction: Transaction) {
                 :color="filter === option ? 'primary' : 'neutral'"
                 :variant="filter === option ? 'solid' : 'outline'"
                 size="lg"
-                class="rounded-full text-[13px] font-bold"
+                class="min-h-11 rounded-full py-0 text-[13px] font-bold"
                 :aria-pressed="filter === option"
                 @click="filter = option"
               >
@@ -302,7 +304,7 @@ function removeTransaction(transaction: Transaction) {
               color="neutral"
               variant="outline"
               size="lg"
-              class="rounded-full text-[13px] font-bold"
+              class="min-h-11 rounded-full py-0 text-[13px] font-bold"
               :loading="suggesting"
               @click="suggestCategories"
             >
@@ -338,7 +340,7 @@ function removeTransaction(transaction: Transaction) {
         v-if="wide && selected"
         as="aside"
         :aria-label="t('panel.title')"
-        class="sticky top-6 w-[380px] flex-none"
+        class="sticky top-6 w-[340px] flex-none"
         :ui="{ root: 'rounded-2xl bg-elevated ring-0', body: 'p-6 sm:p-6' }"
       >
         <TransactionPanel
@@ -355,7 +357,7 @@ function removeTransaction(transaction: Transaction) {
       </UCard>
     </div>
 
-    <USlideover v-model:open="slideoverOpen" :title="t('panel.title')" side="right">
+    <USlideover v-model:open="slideoverOpen" :title="t('panel.title')" side="right" :ui="{ content: 'bg-elevated' }">
       <template #body>
         <TransactionPanel
           v-if="selected"

@@ -639,6 +639,8 @@ export default {
     saveFailed: 'Impossible de modifier le prêt',
   },
   panel: {
+    more: 'Plus',
+    chooseCategory: 'Choisir une catégorie',
     title: "Détail de l'opération",
     bankLabel: 'Libellé bancaire',
     envelope: 'Enveloppe',

@@ -642,6 +642,8 @@ export default {
     saveFailed: "Couldn't update the loan",
   },
   panel: {
+    more: 'More',
+    chooseCategory: 'Choose a category',
     title: 'Transaction details',
     bankLabel: 'Bank label',
     envelope: 'Envelope',

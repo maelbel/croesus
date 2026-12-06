@@ -15,8 +15,12 @@ const props = withDefaults(
     autofocus?: boolean
     /** Label of the empty choice: "Uncategorized" by default, e.g. "All categories" in a filter. */
     noneLabel?: string
+    /** Show the empty choice in amber, as something still to do (a transaction's own category). */
+    emptyWarning?: boolean
+    /** Wrap a long name onto two lines instead of cutting it (a narrow field). */
+    wrap?: boolean
   }>(),
-  { required: false, size: 'sm', placeholder: undefined, autofocus: false, noneLabel: undefined },
+  { required: false, size: 'sm', placeholder: undefined, autofocus: false, noneLabel: undefined, emptyWarning: false, wrap: false },
 )
 
 const emit = defineEmits<{ 'update:modelValue': [value: number | null] }>()
@@ -55,8 +59,8 @@ function select(value: number) {
     @update:model-value="select($event as number)"
   >
     <template #default>
-      <span v-if="selectedLabel" class="truncate">{{ selectedLabel }}</span>
-      <span v-else class="truncate text-dimmed">{{ placeholder ?? noneLabel ?? t('categories.none') }}</span>
+      <span v-if="selectedLabel" :class="wrap ? 'line-clamp-2 text-left' : 'truncate'">{{ selectedLabel }}</span>
+      <span v-else :class="[wrap ? 'line-clamp-2 text-left' : 'truncate', emptyWarning ? 'text-warning' : 'text-dimmed']">{{ placeholder ?? noneLabel ?? t('categories.none') }}</span>
     </template>
     <template #item-label="{ item }">
       <span :class="item.depth === 1 ? 'pl-4' : 'font-semibold'">{{ item.label }}</span>
