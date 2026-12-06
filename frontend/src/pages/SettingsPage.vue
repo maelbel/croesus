@@ -15,6 +15,7 @@ import { useAuthStore } from '../stores/auth'
 import { useUpdateCheckStore } from '../stores/updateCheck'
 import { useAppsStore } from '../stores/apps'
 import { useBudgetStore } from '../stores/budget'
+import { usePulseStore } from '../stores/pulse'
 import { parseAmount } from '../lib/recurring'
 import { useAppLabel } from '../composables/useAppLabel'
 import type { AppInfo } from '../api/types'
@@ -100,15 +101,37 @@ const everythingElse = ref('')
 const savingBudget = ref(false)
 const everythingElseInvalid = computed(() => everythingElse.value.trim() !== '' && parseAmount(everythingElse.value, true) === null)
 
+// The low-balance buffer Pulse compares projected balances with, in the same section.
+const pulseStore = usePulseStore()
+const lowBalanceBuffer = ref('')
+const savingBuffer = ref(false)
+const lowBalanceBufferInvalid = computed(() => lowBalanceBuffer.value.trim() !== '' && parseAmount(lowBalanceBuffer.value, true) === null)
+
 watch(activeCategory, async (category) => {
   if (category !== 'budget') return
   try {
-    await budgetStore.fetchSettings()
+    await Promise.all([budgetStore.fetchSettings(), pulseStore.fetchSettings()])
     everythingElse.value = budgetStore.settings?.everything_else_monthly ?? ''
+    lowBalanceBuffer.value = pulseStore.settings?.low_balance_buffer ?? ''
   } catch {
     toast.add({ title: t('settings.budgetLoadFailed'), color: 'rust' })
   }
 })
+
+async function saveLowBalanceBuffer() {
+  const amount = parseAmount(lowBalanceBuffer.value, true)
+  if (amount === null) return
+  savingBuffer.value = true
+  try {
+    await pulseStore.saveLowBalanceBuffer(amount.toFixed(2))
+    lowBalanceBuffer.value = pulseStore.settings?.low_balance_buffer ?? ''
+    toast.add({ title: t('settings.budgetSaved'), color: 'primary' })
+  } catch {
+    toast.add({ title: t('settings.budgetSaveFailed'), color: 'rust' })
+  } finally {
+    savingBuffer.value = false
+  }
+}
 
 async function saveEverythingElse() {
   if (everythingElseInvalid.value) return
@@ -249,18 +272,33 @@ async function deleteAllData() {
         </div>
       </div>
 
-      <form v-else-if="activeCategory === 'budget'" class="neu-surface flex flex-col gap-4 bg-default p-5" @submit.prevent="saveEverythingElse">
-        <span class="flex flex-col gap-0.5">
-          <span class="text-[14.5px] font-semibold">{{ t('settings.everythingElseTitle') }}</span>
-          <span class="text-[12.5px] text-muted">{{ t('settings.everythingElseDescription') }}</span>
-        </span>
-        <UFormField :label="t('settings.everythingElseLabel')" :error="everythingElseInvalid ? t('settings.everythingElseInvalid') : undefined">
-          <UInput v-model="everythingElse" inputmode="decimal" :placeholder="t('settings.everythingElsePlaceholder')" class="w-48" />
-        </UFormField>
-        <div>
-          <UButton type="submit" :loading="savingBudget" :disabled="everythingElseInvalid">{{ t('common.save') }}</UButton>
-        </div>
-      </form>
+      <div v-else-if="activeCategory === 'budget'" class="flex flex-col gap-4">
+        <form class="neu-surface flex flex-col gap-4 bg-default p-5" @submit.prevent="saveEverythingElse">
+          <span class="flex flex-col gap-0.5">
+            <span class="text-[14.5px] font-semibold">{{ t('settings.everythingElseTitle') }}</span>
+            <span class="text-[12.5px] text-muted">{{ t('settings.everythingElseDescription') }}</span>
+          </span>
+          <UFormField :label="t('settings.everythingElseLabel')" :error="everythingElseInvalid ? t('settings.everythingElseInvalid') : undefined">
+            <UInput v-model="everythingElse" inputmode="decimal" :placeholder="t('settings.everythingElsePlaceholder')" class="w-48" />
+          </UFormField>
+          <div>
+            <UButton type="submit" :loading="savingBudget" :disabled="everythingElseInvalid">{{ t('common.save') }}</UButton>
+          </div>
+        </form>
+
+        <form class="neu-surface flex flex-col gap-4 bg-default p-5" @submit.prevent="saveLowBalanceBuffer">
+          <span class="flex flex-col gap-0.5">
+            <span class="text-[14.5px] font-semibold">{{ t('settings.lowBalanceTitle') }}</span>
+            <span class="text-[12.5px] text-muted">{{ t('settings.lowBalanceDescription') }}</span>
+          </span>
+          <UFormField :label="t('settings.lowBalanceLabel')" :error="lowBalanceBufferInvalid ? t('settings.everythingElseInvalid') : undefined">
+            <UInput v-model="lowBalanceBuffer" inputmode="decimal" :placeholder="t('settings.lowBalancePlaceholder')" class="w-48" />
+          </UFormField>
+          <div>
+            <UButton type="submit" :loading="savingBuffer" :disabled="lowBalanceBufferInvalid || !lowBalanceBuffer.trim()">{{ t('common.save') }}</UButton>
+          </div>
+        </form>
+      </div>
 
       <div v-else-if="activeCategory === 'connection'" class="neu-surface flex flex-col gap-4 bg-default p-5">
         <span class="text-[12.5px] text-muted">{{ t('settings.connectionDescription') }}</span>

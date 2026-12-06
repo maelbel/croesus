@@ -36,6 +36,11 @@ const SOURCE_APPS: Record<string, string> = {
   envelopes_remaining: 'envelopes',
   envelopes: 'envelopes',
   envelope_allocation: 'envelopes',
+  savings_rate: 'cashflow',
+  emergency_fund_months: 'cashflow',
+  upcoming_bills: 'cashflow',
+  income_vs_spending: 'cashflow',
+  spending_by_category: 'cashflow',
 }
 
 // Legacy fixed-type widgets that only show one app's data.

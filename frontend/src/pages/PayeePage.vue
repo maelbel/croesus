@@ -7,15 +7,19 @@ import { usePayeesStore } from '../stores/payees'
 import { useCashflowStore } from '../stores/cashflow'
 import { useAccountsStore } from '../stores/accounts'
 import { useCategoriesStore } from '../stores/categories'
+import { useRecurringStore } from '../stores/recurring'
+import { useLiabilitiesStore } from '../stores/liabilities'
 import { useCategories } from '../composables/useCategories'
 import { usePageTitle } from '../composables/usePageTitle'
 import { cashAccounts } from '../lib/cashflow'
 import { categoryPath } from '../lib/categories'
 import { deltaColorClass, formatCurrency, formatDate } from '../lib/format'
 import TransactionsTable from '../components/cashflow/TransactionsTable.vue'
+import RecurringList from '../components/cashflow/RecurringList.vue'
 import PageLoadingSkeleton from '../components/PageLoadingSkeleton.vue'
 
-// One payee: what it adds up to, month by month, its usual category and its transactions.
+// One payee: what it adds up to, month by month, its usual category, its recurring payments, what
+// its transactions are linked to (loans repaid, accounts paid into) and its transactions.
 const props = defineProps<{ id: string }>()
 
 const { t, te } = useI18n()
@@ -31,6 +35,19 @@ const topCategory = computed(() => {
   const category = detail.value?.top_category_id != null ? categoriesStore.byId.get(detail.value.top_category_id) : undefined
   return category ? categoryPath(category, categoriesStore.byId, t, te) : null
 })
+const recurringStore = useRecurringStore()
+const liabilitiesStore = useLiabilitiesStore()
+const recurring = computed(() => recurringStore.items.filter((item) => item.payee_id === detail.value?.id))
+const linked = computed(() => [
+  ...(detail.value?.repaid_liability_ids ?? []).flatMap((id) => {
+    const liability = liabilitiesStore.liabilities.find((l) => l.id === id)
+    return liability ? [{ key: `liability:${id}`, label: t('payees.repays', { name: liability.name }), to: { name: 'liability', params: { id } } }] : []
+  }),
+  ...(detail.value?.contribution_account_ids ?? []).flatMap((id) => {
+    const account = accountsStore.accounts.find((a) => a.id === id)
+    return account ? [{ key: `account:${id}`, label: t('payees.paysInto', { name: account.name }), to: { name: 'account', params: { id } } }] : []
+  }),
+])
 const maxMonth = computed(() => Math.max(1, ...(detail.value?.monthly ?? []).map((m) => Math.abs(Number(m.total)))))
 
 usePageTitle(() => t('payees.kicker'), () => detail.value?.name ?? '')
@@ -46,6 +63,7 @@ watch(
       return
     }
     if (!payeesStore.loaded) payeesStore.fetchAll()
+    if (!recurringStore.loaded) recurringStore.fetchAll()
     cashflowStore.fetchTransactions({ payee_id: Number(id) })
   },
   { immediate: true },
@@ -69,6 +87,11 @@ watch(
         </span>
         <span v-if="topCategory" class="text-sm text-muted">{{ t('payees.usually', { category: topCategory }) }}</span>
       </div>
+      <div v-if="linked.length" class="flex flex-wrap gap-2">
+        <UButton v-for="link in linked" :key="link.key" :to="link.to" size="sm" color="neutral" variant="soft" icon="i-lucide-link">
+          {{ link.label }}
+        </UButton>
+      </div>
       <ul v-if="detail.monthly.length" class="flex flex-col gap-1.5">
         <li v-for="month in detail.monthly" :key="month.month" class="flex items-center gap-3 text-sm">
           <span class="w-20 flex-none text-muted">{{ month.month }}</span>
@@ -79,6 +102,8 @@ watch(
         </li>
       </ul>
     </section>
+
+    <RecurringList v-if="recurring.length" :items="recurring" :accounts="accountsStore.accounts" show-account />
 
     <TransactionsTable
       v-if="cashflowStore.query.payee_id === detail.id && cashflowStore.transactions.length"

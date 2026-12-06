@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { useAccountsStore } from '../stores/accounts'
@@ -8,6 +8,8 @@ import { useEnvelopesStore } from '../stores/envelopes'
 import { useNetWorthStore } from '../stores/networth'
 import { useDashboardLayoutStore } from '../stores/dashboardLayout'
 import { useAppsStore } from '../stores/apps'
+import { useCashflowStatsStore } from '../stores/cashflowStats'
+import { useRecurringStore } from '../stores/recurring'
 import { isWidgetHidden, mergeHiddenWidgets } from '../lib/apps'
 import type { Widget } from '../api/types'
 import { usePageAction, useSecondaryPageAction } from '../composables/usePageAction'
@@ -41,6 +43,15 @@ const envelopesStore = useEnvelopesStore()
 const netWorthStore = useNetWorthStore()
 const dashboardLayoutStore = useDashboardLayoutStore()
 const appsStore = useAppsStore()
+
+// Cash flow widgets read the monthly figures and recurring payments; nothing to load when the
+// app is hidden (its widgets are too).
+onMounted(() => {
+  if (appsStore.hiddenAppIds.has('cashflow')) return
+  useCashflowStatsStore().ensureMonthly()
+  const recurringStore = useRecurringStore()
+  if (!recurringStore.loaded) recurringStore.fetchAll()
+})
 
 // Widgets of a hidden app are left out of the grid but kept in the saved layout, so turning the
 // app back on brings them back where they were.

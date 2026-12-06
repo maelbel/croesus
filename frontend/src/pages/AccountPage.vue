@@ -42,6 +42,9 @@ import ReconciliationAlert from '../components/cashflow/ReconciliationAlert.vue'
 import TransferPairModal from '../components/cashflow/TransferPairModal.vue'
 import AllocationModal, { type AllocationKind } from '../components/cashflow/AllocationModal.vue'
 import AccountContributions from '../components/AccountContributions.vue'
+import RecurringList from '../components/cashflow/RecurringList.vue'
+import { useRecurringStore } from '../stores/recurring'
+import { useAppsStore } from '../stores/apps'
 import { cashAccounts } from '../lib/cashflow'
 import { usePayeesStore } from '../stores/payees'
 import { useCategories } from '../composables/useCategories'
@@ -242,6 +245,22 @@ watch(
     if (accountId === undefined) return
     cashflowStore.fetchTransactions({ account_id: accountId })
     cashflowStore.fetchReconciliation(accountId)
+  },
+  { immediate: true },
+)
+
+// Bills and income expected on this account, from Cash flow (when it's on).
+const recurringStore = useRecurringStore()
+const appsStore = useAppsStore()
+const accountRecurring = computed(() =>
+  isCash.value && !appsStore.hiddenAppIds.has('cashflow')
+    ? recurringStore.items.filter((item) => item.account_id === account.value?.id)
+    : [],
+)
+watch(
+  isCash,
+  (cash) => {
+    if (cash && !recurringStore.loaded && !appsStore.hiddenAppIds.has('cashflow')) recurringStore.fetchAll()
   },
   { immediate: true },
 )
@@ -513,6 +532,8 @@ const detailTabs = computed(() => [
     </template>
 
     <AccountContributions v-if="!isCash" :account="account" />
+
+    <RecurringList v-if="accountRecurring.length" :items="accountRecurring" :accounts="[account]" />
 
     <UTabs v-model="activeTab" :items="detailTabs" class="w-full">
       <template #transactions>

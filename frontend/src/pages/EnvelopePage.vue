@@ -10,6 +10,7 @@ import type { Envelope, EnvelopeCreate } from '../api/types'
 import { formatCurrency } from '../lib/format'
 import PageLoadingSkeleton from '../components/PageLoadingSkeleton.vue'
 import EnvelopeCategoriesField from '../components/EnvelopeCategoriesField.vue'
+import EnvelopeTransactions from '../components/EnvelopeTransactions.vue'
 import { useCategories } from '../composables/useCategories'
 import { categoryPath } from '../lib/categories'
 import { ENVELOPE_STATUS_COLOR, envelopePayload, envelopeStatus, envelopeStatusLabelKey, fillRatio } from '../lib/envelopeStatus'
@@ -148,6 +149,8 @@ watch(
         </span>
       </div>
     </section>
+
+    <EnvelopeTransactions v-if="envelope.linked" :envelope="envelope" />
 
     <section class="flex flex-col gap-4">
       <div class="flex items-center justify-between gap-4">

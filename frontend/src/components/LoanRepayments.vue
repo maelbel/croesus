@@ -9,6 +9,7 @@ import { useAccountsStore } from '../stores/accounts'
 import { useDeleteAction } from '../composables/useDeleteAction'
 import { errorMessage } from '../lib/errors'
 import { formatCurrency, formatDate } from '../lib/format'
+import { buildLineChart } from '../lib/svgChart'
 
 // A loan's repayments and balance over time. Balances typed by hand are never changed; each
 // repayment after the latest of them lowers the balance by its principal (the payment minus a
@@ -32,6 +33,23 @@ const busy = ref(false)
 const accountName = (id: number) => accountsStore.accounts.find((a) => a.id === id)?.name ?? '—'
 const money = (value: string | number) => formatCurrency(value, props.liability.currency)
 const manualCount = computed(() => balances.value.filter((b) => !b.derived).length)
+
+// The payoff curve: the balance after each entry, oldest first.
+const CURVE_W = 600
+const CURVE_H = 120
+const chronological = computed(() => [...balances.value].sort((a, b) => a.date.localeCompare(b.date)))
+const curve = computed(() =>
+  buildLineChart(
+    chronological.value.map((b) => Number(b.amount)),
+    { width: CURVE_W, top: 6, base: CURVE_H - 2, padX: 2 },
+  ),
+)
+const curveLabel = computed(() => {
+  const [first, last] = [chronological.value[0], chronological.value.at(-1)]
+  return first && last
+    ? t('loan.curveAriaLabel', { from: money(first.amount), fromDate: formatDate(first.date), to: money(last.amount), toDate: formatDate(last.date) })
+    : ''
+})
 
 async function load() {
   const id = props.liability.id
@@ -100,6 +118,17 @@ function deleteBalance(balance: LiabilityBalance) {
 
     <span class="text-xs tracking-wide text-muted uppercase">{{ t('loan.balanceHeading') }}</span>
     <div class="neu-surface flex flex-col gap-3 p-5">
+      <figure v-if="curve" class="flex flex-col gap-1.5">
+        <svg :viewBox="`0 0 ${CURVE_W} ${CURVE_H}`" preserveAspectRatio="none" class="h-28 w-full" role="img" :aria-label="curveLabel">
+          <title>{{ curveLabel }}</title>
+          <polygon :points="curve.area" fill="var(--ui-primary)" fill-opacity="0.12" />
+          <polyline :points="curve.line" fill="none" stroke="var(--ui-primary)" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round" />
+        </svg>
+        <figcaption class="flex justify-between text-xs text-muted">
+          <span>{{ formatDate(chronological[0].date) }}</span>
+          <span>{{ formatDate(chronological[chronological.length - 1].date) }}</span>
+        </figcaption>
+      </figure>
       <form class="flex flex-wrap items-end gap-3" @submit.prevent="addBalance">
         <UFormField :label="t('loan.balanceDate')"><UInput v-model="newDate" type="date" /></UFormField>
         <UFormField :label="t('loan.balanceAmount')"><UInput v-model="newAmount" type="number" step="0.01" min="0" /></UFormField>

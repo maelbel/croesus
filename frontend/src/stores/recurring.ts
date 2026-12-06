@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { api } from '../api/client'
 import type { Recurring, RecurringUpdate, Subscriptions, Upcoming } from '../api/types'
 import { useBudgetStore } from './budget'
+import { usePulseStore } from './pulse'
 
 // Recurring payments: suggested by the server from the ledger, confirmed or dismissed here. Only
 // confirmed ones count in upcoming bills and "left to spend", so each change reloads those.
@@ -35,7 +36,7 @@ export const useRecurringStore = defineStore('recurring', () => {
   }
 
   async function afterChange() {
-    await Promise.all([refresh(), useBudgetStore().refresh()])
+    await Promise.all([refresh(), useBudgetStore().refresh(), usePulseStore().refresh()])
   }
 
   /** Look through the ledger again; returns the new suggestions. */

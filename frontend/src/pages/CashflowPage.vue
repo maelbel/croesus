@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRoute } from 'vue-router'
 import { useAccountsStore } from '../stores/accounts'
 import { useCashflowStore } from '../stores/cashflow'
 import { usePageAction, useSecondaryPageAction } from '../composables/usePageAction'
@@ -56,7 +57,18 @@ const search = ref('')
 const dateFrom = ref('')
 const dateTo = ref('')
 const categoryFilter = ref<number | null>(null)
-const activeTab = ref<'transactions' | 'upcoming' | 'inbox' | 'payees' | 'imports' | 'categories'>('transactions')
+const route = useRoute()
+const TABS = ['transactions', 'upcoming', 'inbox', 'payees', 'imports', 'categories'] as const
+type Tab = (typeof TABS)[number]
+// A link can open a tab directly (?tab=inbox), e.g. from a Pulse item.
+const tabFromQuery = (value: unknown): Tab => (TABS as readonly unknown[]).includes(value) ? (value as Tab) : 'transactions'
+const activeTab = ref<Tab>(tabFromQuery(route.query.tab))
+watch(
+  () => route.query.tab,
+  (tab) => {
+    if (tab) activeTab.value = tabFromQuery(tab)
+  },
+)
 const importOpen = ref(false)
 const transactionForm = ref<InstanceType<typeof TransactionFormModal> | null>(null)
 
