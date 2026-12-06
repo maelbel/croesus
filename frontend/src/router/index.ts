@@ -2,7 +2,14 @@ import { createRouter, createWebHistory, type RouteRecordRaw, type RouteRecordSi
 import { usePageActionStore } from '../stores/pageActions'
 import { usePageTitleStore } from '../stores/pageTitle'
 import { useAppsStore } from '../stores/apps'
-import { CASHFLOW_TAB_LABELS, CASHFLOW_TABS, cashflowLanding, cashflowRouteName, type CashflowTab } from '../lib/cashflowTabs'
+import {
+  CASHFLOW_TAB_LABELS,
+  CASHFLOW_TABS,
+  cashflowLanding,
+  cashflowRouteName,
+  inboxLanding,
+  type CashflowTab,
+} from '../lib/cashflowTabs'
 
 const CASHFLOW_TAB_PAGES: Record<CashflowTab, RouteRecordSingleView['component']> = {
   transactions: () => import('../components/cashflow/tabs/TransactionsTab.vue'),
@@ -10,7 +17,6 @@ const CASHFLOW_TAB_PAGES: Record<CashflowTab, RouteRecordSingleView['component']
   payees: () => import('../components/cashflow/PayeesList.vue'),
   categories: () => import('../components/cashflow/tabs/CategoriesTab.vue'),
   imports: () => import('../components/cashflow/tabs/ImportsTab.vue'),
-  inbox: () => import('../components/cashflow/tabs/InboxTab.vue'),
 }
 
 export const routes: RouteRecordRaw[] = [
@@ -56,6 +62,8 @@ export const routes: RouteRecordRaw[] = [
           title: tab === 'transactions' ? 'router.cashflow.title' : CASHFLOW_TAB_LABELS[tab],
         },
       })),
+      // The Inbox was a tab: its links still work.
+      { path: 'inbox', redirect: (to) => inboxLanding(to.query) },
       { path: ':unknown(.*)*', redirect: { name: cashflowRouteName('transactions') } },
     ],
   },

@@ -27,7 +27,7 @@ describe('Cash flow tabs', () => {
       await router.push(`/cashflow/${tab}`)
       expect(router.currentRoute.value.name).toBe(`cashflow-${tab}`)
     }
-    expect(router.currentRoute.value.meta.title).toBe('inbox.tab')
+    expect(router.currentRoute.value.meta.title).toBe('cashflow.tabImports')
     await router.push('/cashflow/transactions')
     expect(router.currentRoute.value.meta).toMatchObject({ kicker: 'router.cashflow.kicker', title: 'router.cashflow.title' })
   })
@@ -42,10 +42,24 @@ describe('Cash flow tabs', () => {
 
   it('send an older ?tab= link to its tab, keeping the rest of its query', async () => {
     const router = testRouter()
-    await router.push('/cashflow?tab=inbox&transaction=7&category=3')
-    expect(router.currentRoute.value.name).toBe('cashflow-inbox')
-    expect(router.currentRoute.value.query).toEqual({ transaction: '7', category: '3' })
+    await router.push('/cashflow?tab=upcoming&account=2')
+    expect(router.currentRoute.value.name).toBe('cashflow-upcoming')
+    expect(router.currentRoute.value.query).toEqual({ account: '2' })
     expect(cashflowLanding({ tab: 'bogus' })).toEqual({ name: 'cashflow-transactions', query: {} })
+  })
+
+  it('open an Inbox link (it was a tab) on Transactions: its transaction, or what is uncategorized', async () => {
+    const router = testRouter()
+    for (const old of ['/cashflow/inbox?transaction=7&category=3', '/cashflow?tab=inbox&transaction=7&category=3']) {
+      await router.push(old)
+      expect(router.currentRoute.value.name).toBe('cashflow-transactions')
+      expect(router.currentRoute.value.query).toEqual({ transaction: '7', category: '3' })
+    }
+    for (const old of ['/cashflow/inbox', '/cashflow?tab=inbox']) {
+      await router.push('/cashflow/upcoming')
+      await router.push(old)
+      expect(router.currentRoute.value.fullPath).toBe('/cashflow/transactions?filter=uncategorized')
+    }
   })
 
   it('leave a payee’s own page where it was', async () => {
@@ -57,6 +71,6 @@ describe('Cash flow tabs', () => {
 
   it('link to a tab by name, with its own query', () => {
     expect(cashflowTab('upcoming')).toEqual({ name: 'cashflow-upcoming' })
-    expect(cashflowTab('inbox', { transaction: '7' })).toEqual({ name: 'cashflow-inbox', query: { transaction: '7' } })
+    expect(cashflowTab('transactions', { transaction: '7' })).toEqual({ name: 'cashflow-transactions', query: { transaction: '7' } })
   })
 })

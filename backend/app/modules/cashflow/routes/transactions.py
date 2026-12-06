@@ -121,6 +121,13 @@ def list_transactions(
     return annotate(db, user.id, rows)
 
 
+@router.get("/{transaction_id}", response_model=TransactionRead)
+def get_transaction(transaction_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """One transaction, with its links as in the list (e.g. to open a link to it on its own month)."""
+    transaction = get_owned_or_404(db, Transaction, transaction_id, user, "Transaction")
+    return annotate(db, user.id, [transaction])[0]
+
+
 @router.post("/categorize", response_model=list[TransactionRead])
 def categorize_transactions(
     payload: BulkCategorize, db: Session = Depends(get_db), user: User = Depends(get_current_user)

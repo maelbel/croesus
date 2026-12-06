@@ -9,7 +9,7 @@ import { useCashflowStore } from '../src/stores/cashflow'
 import { useEnvelopesStore } from '../src/stores/envelopes'
 import { categoryName, categoryOptions, categoryPath, categoryTree } from '../src/lib/categories'
 import { envelopePayload, envelopeStatus, fillRatio } from '../src/lib/envelopeStatus'
-import { nextIndex, suggestRuleText } from '../src/lib/inbox'
+import { suggestRuleText } from '../src/lib/rules'
 import type { Category, Rule } from '../src/api/types'
 
 vi.mock('../src/api/client', () => ({
@@ -83,17 +83,11 @@ describe('envelope status', () => {
   })
 })
 
-describe('inbox helpers', () => {
+describe('rule helpers', () => {
   it('suggests a rule text without dates or card numbers', () => {
     expect(suggestRuleText('CB CARREFOUR MARKET 12/03 CARTE 4970XXXX1234')).toBe('CB CARREFOUR MARKET')
     expect(suggestRuleText('PRLV SEPA EDF CLIENTS 123456', 2)).toBe('PRLV SEPA')
     expect(suggestRuleText('12/03 4970')).toBe('')
-  })
-
-  it('keeps the cursor in place after a row leaves the list', () => {
-    expect(nextIndex(2, 5)).toBe(2)
-    expect(nextIndex(4, 4)).toBe(3)
-    expect(nextIndex(0, 0)).toBe(0)
   })
 })
 

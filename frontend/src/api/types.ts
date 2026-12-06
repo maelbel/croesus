@@ -78,6 +78,8 @@ export interface Transaction {
   contribution_to: number | null
   /** The loan this debit repaid. */
   repayment_of: number | null
+  /** The recurring payment it is one of. */
+  recurring_of: number | null
   created_at: string
 }
 
@@ -98,7 +100,7 @@ export interface TransactionQuery {
   date_to?: string
   search?: string
   category_id?: number
-  /** Only transactions without a category: the inbox. */
+  /** Only transactions without a category (moves between your own accounts left out). */
   uncategorized?: boolean
   payee_id?: number
   /** At most this many (the API allows up to 1000, and sends 200 when left out). */

@@ -137,7 +137,7 @@ export const useAssistantStore = defineStore('assistant', () => {
     }
   }
 
-  /** Ask for categories for these transactions, or the newest of the inbox. */
+  /** Ask for categories for these transactions, or the newest uncategorized ones. */
   async function suggestCategories(transactionIds?: number[]) {
     const suggestions = await api.post<AssistantCategorySuggestion[]>('/assistant/suggestions/categories', {
       transaction_ids: transactionIds ?? null,

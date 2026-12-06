@@ -21,7 +21,8 @@ export function useTransactionRow(
   accounts: () => Account[],
   /** Every loaded transaction, to name the other account of a transfer whose other side isn't listed. */
   lookup: () => Transaction[],
-  actions: TransactionRowActions,
+  /** Leave out when the rows have no ⋯ menu. */
+  actions?: TransactionRowActions,
 ) {
   const { t } = useI18n()
   const accountsStore = useAccountsStore()
@@ -53,7 +54,7 @@ export function useTransactionRow(
     return `${name(from)} → ${name(to)}`
   }
 
-  function allocationItems(transaction: Transaction) {
+  function allocationItems(transaction: Transaction, actions: TransactionRowActions) {
     if (Number(transaction.amount) >= 0 || transaction.transfer_with != null) return []
     return [
       transaction.contribution_to == null
@@ -66,12 +67,13 @@ export function useTransactionRow(
   }
 
   function menuItems(transaction: Transaction) {
+    if (!actions) return []
     return [
       { label: t('common.edit'), icon: 'i-lucide-pencil', onSelect: () => actions.edit(transaction) },
       transaction.transfer_with == null
         ? { label: t('transfers.markAsTransfer'), icon: 'i-lucide-arrow-left-right', onSelect: () => actions.pair(transaction) }
         : { label: t('transfers.notATransfer'), icon: 'i-lucide-unlink', onSelect: () => actions.unpair(transaction) },
-      ...allocationItems(transaction),
+      ...allocationItems(transaction, actions),
       { label: t('common.delete'), icon: 'i-lucide-trash-2', color: 'rust' as const, onSelect: () => actions.remove(transaction) },
     ]
   }

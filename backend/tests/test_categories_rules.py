@@ -237,3 +237,59 @@ class TestRules:
         user.delete(f"/accounts/{account}")
 
         assert user.get("/cashflow/rules").json() == []
+
+
+class TestRulePreview:
+    """The count "Make it a rule?" shows: what Apply rules would change once the rule is added."""
+
+    def _preview(self, client, value: str, category_id: int, **extra) -> int:
+        response = client.post(
+            "/cashflow/rules/preview",
+            json={"label_operator": "contains", "label_value": value, "category_id": category_id, **extra},
+        )
+        assert response.status_code == 200, response.text
+        return response.json()["changed"]
+
+    def test_matches_what_apply_then_changes(self, user):
+        categories = _categories(user)
+        _import(user, _account(user))
+        shopping = categories["shopping"]["id"]
+
+        predicted = self._preview(user, "CB", shopping)
+        assert user.get("/cashflow/rules").json() == []  # nothing saved
+
+        _rule(user, "CB", shopping)
+        assert predicted == 2  # CB CAFÉ and CB BOULANGERIE
+        assert user.post("/cashflow/rules/apply").json() == {"changed": predicted}
+
+    def test_rules_already_in_place_and_manual_choices_win(self, user):
+        categories = _categories(user)
+        _import(user, _account(user))
+        _rule(user, "BOULANGERIE", categories["food.groceries"]["id"])
+        user.post("/cashflow/rules/apply")
+        cafe = _by_label(user)["CB CAFÉ DU MARCHÉ FACTURE CARTE DU 28/02"]
+        user.patch(f"/cashflow/transactions/{cafe['id']}", json={"category_id": categories["food.restaurants"]["id"]})
+
+        # CB BOULANGERIE keeps its earlier rule, CB CAFÉ its choice by hand: nothing left to sort.
+        predicted = self._preview(user, "CB", categories["shopping"]["id"])
+        _rule(user, "CB", categories["shopping"]["id"])
+        assert predicted == 0
+        assert user.post("/cashflow/rules/apply").json() == {"changed": 0}
+
+    def test_leaves_out_the_transaction_it_is_made_from(self, user):
+        categories = _categories(user)
+        _import(user, _account(user))
+        salary = _by_label(user)["VIR SALAIRE MARS"]
+
+        assert self._preview(user, "SALAIRE", categories["income.salary"]["id"]) == 1
+        assert self._preview(user, "SALAIRE", categories["income.salary"]["id"], exclude_transaction_id=salary["id"]) == 0
+
+    def test_refuses_what_a_new_rule_would_refuse(self, user):
+        categories = _categories(user)
+        response = user.post(
+            "/cashflow/rules/preview",
+            json={"label_operator": "regex", "label_value": "(unclosed", "category_id": categories["shopping"]["id"]},
+        )
+        assert response.status_code == 422
+        response = user.post("/cashflow/rules/preview", json={"label_operator": "contains", "label_value": "CB", "category_id": 99999})
+        assert response.status_code == 404

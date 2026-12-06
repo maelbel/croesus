@@ -1,9 +1,12 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRoute } from 'vue-router'
 import { useToast } from '@nuxt/ui/composables'
 import { useCashflowStore } from '../../../stores/cashflow'
 import { usePayeesStore } from '../../../stores/payees'
+import { useAssistantStore } from '../../../stores/assistant'
+import { useMediaQuery } from '../../../composables/useIsMobile'
 import { usePageAction, useSecondaryPageAction } from '../../../composables/usePageAction'
 import { useDeleteAction } from '../../../composables/useDeleteAction'
 import { useCashAccounts } from '../../../composables/useCashAccounts'
@@ -12,6 +15,7 @@ import {
   addMonths,
   collapseTransfers,
   filterCounts,
+  isTransactionFilter,
   matchesFilter,
   matchesSearch,
   monthRange,
@@ -22,6 +26,7 @@ import { formatCurrency, formatMonthYear, formatShare, formatShortMonth, formatS
 import { errorMessage } from '../../../lib/errors'
 import type { Transaction } from '../../../api/types'
 import TransactionList from '../TransactionList.vue'
+import TransactionPanel from '../TransactionPanel.vue'
 import TransferPairModal from '../TransferPairModal.vue'
 import AllocationModal, { type AllocationKind } from '../AllocationModal.vue'
 import TransactionFormModal from '../TransactionFormModal.vue'
@@ -31,10 +36,15 @@ import PageLoadingSkeleton from '../../PageLoadingSkeleton.vue'
 
 // Cash flow's first section, one month at a time: "Left to spend", the month's totals, then its
 // transactions by day with a search box and filter chips. Totals, chip counts and the list all come
-// from the same loaded month, so a chip's count is always the number of rows it shows.
+// from the same loaded month, so a chip's count is always the number of rows it shows. Choosing a
+// row opens it in the detail panel: beside the list on wide screens, in a slide-over otherwise.
+// A link can open the Uncategorized filter (?filter=uncategorized) or one transaction, on its own
+// month, with a category the Assistant proposes for it (?transaction=…&category=…).
 const { t } = useI18n()
 const cashflowStore = useCashflowStore()
 const payeesStore = usePayeesStore()
+const assistant = useAssistantStore()
+const route = useRoute()
 const remove = useDeleteAction('transaction')
 const toast = useToast()
 const accounts = useCashAccounts()
@@ -121,6 +131,65 @@ const rows = computed(() => searched.value.filter((transaction) => matchesFilter
 
 const loading = computed(() => cashflowStore.loading && monthTransactions.value.length === 0)
 
+// --- The open transaction ---
+
+const wide = useMediaQuery('(min-width: 1024px)')
+const selectedId = ref<number | null>(null)
+// Kept while it's in the month even when a filter hides it (e.g. just categorized under Uncategorized).
+const selected = computed(() => monthTransactions.value.find((transaction) => transaction.id === selectedId.value) ?? null)
+// On a wide screen the panel is always there: it opens the first row until one is chosen.
+watch(
+  [rows, wide],
+  () => {
+    if (wide.value && !selected.value && rows.value.length) selectedId.value = rows.value[0].id
+  },
+  { immediate: true },
+)
+const slideoverOpen = computed({
+  get: () => !wide.value && selected.value !== null,
+  set: (open) => {
+    if (!open) selectedId.value = null
+  },
+})
+
+/** Open what a link points at: a filter, or one transaction on its own month. */
+async function openFromLink() {
+  const linked = route.query.filter
+  if (isTransactionFilter(linked)) filter.value = linked
+  const transactionId = Number(route.query.transaction)
+  if (!transactionId) return
+  try {
+    const transaction = await cashflowStore.fetchTransaction(transactionId)
+    month.value = `${transaction.date.slice(0, 7)}-01`
+    selectedId.value = transactionId
+    const categoryId = Number(route.query.category)
+    if (categoryId && transaction.category_id === null) assistant.proposeCategory(transactionId, categoryId)
+  } catch {
+    // Deleted since the link was made: the month stays as it is.
+  }
+}
+onMounted(() => {
+  assistant.ensureSettings().catch(() => undefined)
+  openFromLink()
+})
+watch(() => route.query, openFromLink)
+
+// --- Suggestions from the Assistant, for what's still uncategorized ---
+
+const suggesting = ref(false)
+async function suggestCategories() {
+  suggesting.value = true
+  try {
+    const found = await assistant.suggestCategories(rows.value.slice(0, 30).map((transaction) => transaction.id))
+    if (!found.length) toast.add({ title: t('cashflow.noSuggestions'), color: 'neutral' })
+    else if (!selected.value || selected.value.category_id !== null) selectedId.value = found[0].transaction_id
+  } catch (error) {
+    toast.add({ title: t('cashflow.suggestFailed'), description: errorMessage(error), color: 'rust' })
+  } finally {
+    suggesting.value = false
+  }
+}
+
 async function unallocate(transaction: Transaction, kind: AllocationKind) {
   try {
     if (kind === 'contribution') await cashflowStore.setContribution(transaction, null)
@@ -138,23 +207,17 @@ async function unpair(transaction: Transaction) {
   }
 }
 
-async function categorize(transaction: Transaction, categoryId: number | null) {
-  try {
-    await cashflowStore.categorize([transaction.id], categoryId)
-  } catch (error) {
-    toast.add({ title: t('entities.transaction.saveError'), description: errorMessage(error), color: 'rust' })
-  }
-}
-
 function removeTransaction(transaction: Transaction) {
-  return remove(t('cashflow.deleteConfirm', { label: transaction.label_clean }), () =>
-    cashflowStore.removeTransaction(transaction),
-  )
+  return remove(t('cashflow.deleteConfirm', { label: transaction.label_clean }), async () => {
+    await cashflowStore.removeTransaction(transaction)
+    if (selectedId.value === transaction.id) selectedId.value = null
+  })
 }
 </script>
 
 <template>
-  <div class="flex flex-col gap-6">
+  <!-- Line height 1.5, as in the design (the app's body uses 1.62). -->
+  <div class="flex flex-col gap-6 leading-normal">
     <TransactionFormModal ref="transactionForm" :accounts="accounts" />
     <TransferPairModal :transaction="pairing" :accounts="accounts" @close="pairing = null" />
     <AllocationModal :transaction="allocating?.transaction ?? null" :kind="allocating?.kind ?? 'contribution'" @close="allocating = null" />
@@ -199,68 +262,116 @@ function removeTransaction(transaction: Transaction) {
       </UCard>
     </section>
 
-    <UCard
-      :ui="{
-        root: 'overflow-hidden rounded-2xl bg-elevated ring-0 divide-y divide-default',
-        header: 'px-5 py-4 sm:px-5',
-        body: 'p-0 sm:p-0',
-      }"
-    >
-      <template #header>
-        <div class="flex flex-wrap items-center gap-2.5">
-          <UInput
-            v-model="search"
-            type="search"
-            icon="i-lucide-search"
-            size="lg"
-            :placeholder="t('cashflow.searchPlaceholder')"
-            :aria-label="t('cashflow.searchLabel')"
-            class="min-w-0 flex-[1_1_220px]"
-          />
-          <div role="group" :aria-label="t('cashflow.filterLabel')" class="flex flex-wrap gap-1.5">
-            <UButton
-              v-for="option in TRANSACTION_FILTERS"
-              :key="option"
-              :color="filter === option ? 'primary' : 'neutral'"
-              :variant="filter === option ? 'solid' : 'outline'"
+    <div class="flex items-start gap-5">
+      <UCard
+        class="min-w-0 flex-1"
+        :ui="{
+          root: 'overflow-hidden rounded-2xl bg-elevated ring-0 divide-y divide-default',
+          header: 'px-5 py-4 sm:px-5',
+          body: 'p-0 sm:p-0',
+        }"
+      >
+        <template #header>
+          <div class="flex flex-wrap items-center gap-2.5">
+            <UInput
+              v-model="search"
+              type="search"
+              icon="i-lucide-search"
               size="lg"
-              class="rounded-full text-[13px] font-bold"
-              :aria-pressed="filter === option"
-              @click="filter = option"
+              :placeholder="t('cashflow.searchPlaceholder')"
+              :aria-label="t('cashflow.searchLabel')"
+              class="min-w-0 flex-[1_1_220px]"
+              :ui="{ base: 'min-h-11' }"
+            />
+            <div role="group" :aria-label="t('cashflow.filterLabel')" class="flex flex-wrap gap-1.5">
+              <UButton
+                v-for="option in TRANSACTION_FILTERS"
+                :key="option"
+                :color="filter === option ? 'primary' : 'neutral'"
+                :variant="filter === option ? 'solid' : 'outline'"
+                size="lg"
+                class="min-h-11 rounded-full py-0 text-[13px] font-bold"
+                :aria-pressed="filter === option"
+                @click="filter = option"
+              >
+                {{ t(`cashflow.filter_${option}`) }}
+                <span class="opacity-70">{{ counts[option] }}</span>
+              </UButton>
+            </div>
+            <UButton
+              v-if="filter === 'uncategorized' && assistant.suggestsCategories && rows.length"
+              icon="i-lucide-sparkles"
+              color="neutral"
+              variant="outline"
+              size="lg"
+              class="min-h-11 rounded-full py-0 text-[13px] font-bold"
+              :loading="suggesting"
+              @click="suggestCategories"
             >
-              {{ t(`cashflow.filter_${option}`) }}
-              <span class="opacity-70">{{ counts[option] }}</span>
+              {{ t('cashflow.suggestCategories') }}
             </UButton>
           </div>
-        </div>
-      </template>
+        </template>
 
-      <PageLoadingSkeleton v-if="loading" :rows="6" class="p-5" />
-      <TransactionList
-        v-else-if="rows.length"
-        :transactions="rows"
-        :lookup="monthTransactions"
-        :accounts="accounts"
-        :currency="currency"
-        :show-account="accountFilter === allAccounts && accounts.length > 1"
-        @edit="transactionForm?.openEdit($event)"
-        @remove="removeTransaction"
-        @categorize="categorize"
-        @pair="pairing = $event"
-        @unpair="unpair"
-        @allocate="(transaction, kind) => (allocating = { transaction, kind })"
-        @unallocate="unallocate"
-      />
-      <UEmpty
-        v-else-if="monthTransactions.length === 0"
-        icon="i-lucide-arrow-left-right"
-        :title="t('cashflow.emptyMonthTitle', { month: formatMonthYear(month) })"
-        :description="t('cashflow.emptyDescription')"
-        variant="naked"
-      />
-      <p v-else class="px-5 py-10 text-center text-sm text-muted">
-        {{ filter === 'uncategorized' && !search.trim() ? t('cashflow.emptyUncategorized') : t('cashflow.emptyFiltered') }}
-      </p>
-    </UCard>
+        <PageLoadingSkeleton v-if="loading" :rows="6" class="p-5" />
+        <TransactionList
+          v-else-if="rows.length"
+          :transactions="rows"
+          :lookup="monthTransactions"
+          :accounts="accounts"
+          :currency="currency"
+          :show-account="accountFilter === allAccounts && accounts.length > 1"
+          :selected-id="selectedId"
+          @select="selectedId = $event.id"
+        />
+        <UEmpty
+          v-else-if="monthTransactions.length === 0"
+          icon="i-lucide-arrow-left-right"
+          :title="t('cashflow.emptyMonthTitle', { month: formatMonthYear(month) })"
+          :description="t('cashflow.emptyDescription')"
+          variant="naked"
+        />
+        <p v-else class="px-5 py-10 text-center text-sm text-muted">
+          {{ filter === 'uncategorized' && !search.trim() ? t('cashflow.emptyUncategorized') : t('cashflow.emptyFiltered') }}
+        </p>
+      </UCard>
+
+      <UCard
+        v-if="wide && selected"
+        as="aside"
+        :aria-label="t('panel.title')"
+        class="sticky top-6 w-[340px] flex-none"
+        :ui="{ root: 'rounded-2xl bg-elevated ring-0', body: 'p-6 sm:p-6' }"
+      >
+        <TransactionPanel
+          :transaction="selected"
+          :accounts="accounts"
+          :lookup="monthTransactions"
+          @edit="transactionForm?.openEdit($event)"
+          @remove="removeTransaction"
+          @pair="pairing = $event"
+          @unpair="unpair"
+          @allocate="(transaction, kind) => (allocating = { transaction, kind })"
+          @unallocate="unallocate"
+        />
+      </UCard>
+    </div>
+
+    <USlideover v-model:open="slideoverOpen" :title="t('panel.title')" side="right" :ui="{ content: 'bg-elevated' }">
+      <template #body>
+        <TransactionPanel
+          v-if="selected"
+          :transaction="selected"
+          :accounts="accounts"
+          :lookup="monthTransactions"
+          @edit="transactionForm?.openEdit($event)"
+          @remove="removeTransaction"
+          @pair="pairing = $event"
+          @unpair="unpair"
+          @allocate="(transaction, kind) => (allocating = { transaction, kind })"
+          @unallocate="unallocate"
+        />
+      </template>
+    </USlideover>
   </div>
 </template>

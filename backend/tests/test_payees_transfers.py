@@ -285,3 +285,19 @@ def test_migration_backfills_payees_and_pairs_existing_transfers(tmp_path):
     assert names[payee_of[3]] == "CARREFOUR MARKET" and payee_of[3] == payee_of[4]
     assert pairs == [(1, 2)]
     engine.dispose()
+
+
+class TestOneTransaction:
+    def test_reads_one_transaction_with_its_links_and_only_its_owners(self, api):
+        alice = api.act_as(api.create_user("alice"))
+        checking, savings = _account(alice, "Compte courant"), _account(alice, "Livret A", "regulated_savings")
+        out = _tx(alice, checking, "-500.00", "VIR VERS LIVRET A", day=TODAY - timedelta(days=1))
+        into = _tx(alice, savings, "500.00", "VIR DEPUIS COMPTE", day=TODAY)
+
+        response = alice.get(f"/cashflow/transactions/{out['id']}")
+
+        assert response.status_code == 200
+        assert (response.json()["date"], response.json()["transfer_with"]) == (out["date"], into["id"])
+        assert alice.get("/cashflow/transactions/999999").status_code == 404
+        bob = api.act_as(api.create_user("bob"))
+        assert bob.get(f"/cashflow/transactions/{out['id']}").status_code == 404

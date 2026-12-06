@@ -60,7 +60,7 @@ const KINDS: Record<string, Describe> = {
     title: tc('pulse.uncategorized.title', Number(p.count)),
     detail: t('pulse.uncategorized.detail'),
     action: t('pulse.action.categorize'),
-    to: cashflowTab('inbox'),
+    to: cashflowTab('transactions', { filter: 'uncategorized' }),
   }),
   recurring_suggestions: (p) => ({
     title: tc('pulse.recurringSuggestions.title', Number(p.count)),

@@ -143,9 +143,9 @@ export const useCashflowStore = defineStore('cashflow', () => {
     return api.get<Transaction[]>(`/cashflow/liabilities/${liabilityId}/repayment-suggestions`)
   }
 
-  /** The uncategorized inbox (up to 1000 rows), without touching the filtered list above. */
-  function fetchUncategorized() {
-    return api.get<Transaction[]>(`/cashflow/transactions?uncategorized=true&limit=1000`)
+  /** One transaction, wherever it is (e.g. to open a link to it on its own month). */
+  function fetchTransaction(id: number) {
+    return api.get<Transaction>(`/cashflow/transactions/${id}`)
   }
 
   /** Set (or clear, with null) the category of several transactions by hand. */
@@ -224,8 +224,8 @@ export const useCashflowStore = defineStore('cashflow', () => {
     fetchReconciliation,
     refreshAfterLedgerChange,
     refreshAfterCategorizing,
+    fetchTransaction,
     categorize,
-    fetchUncategorized,
     pairTransfer,
     unpairTransfer,
     transferCandidates,

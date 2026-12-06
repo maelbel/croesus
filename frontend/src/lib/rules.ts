@@ -7,9 +7,3 @@ export function suggestRuleText(label: string, maxWords = 3): string {
     .filter((word) => word && !/\d/.test(word))
   return words.slice(0, maxWords).join(' ')
 }
-
-/** The next row to focus after the current one was categorized and removed from the list. */
-export function nextIndex(current: number, remaining: number): number {
-  if (remaining === 0) return 0
-  return Math.min(current, remaining - 1)
-}
