@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useCategoriesStore } from '../../stores/categories'
-import { categoryOptions, categoryPath } from '../../lib/categories'
+import { categoryName, categoryOptions, categoryPath } from '../../lib/categories'
 
 // Searchable category picker: parents with their subcategories indented below, and an
 // "Uncategorized" choice unless `required`. Typing filters by name.
@@ -19,8 +19,10 @@ const props = withDefaults(
     emptyWarning?: boolean
     /** Wrap a long name onto two lines instead of cutting it (a narrow field). */
     wrap?: boolean
+    /** Show the category's own name, without its parent ("Groceries"). */
+    short?: boolean
   }>(),
-  { required: false, size: 'sm', placeholder: undefined, autofocus: false, noneLabel: undefined, emptyWarning: false, wrap: false },
+  { required: false, size: 'sm', placeholder: undefined, autofocus: false, noneLabel: undefined, emptyWarning: false, wrap: false, short: false },
 )
 
 const emit = defineEmits<{ 'update:modelValue': [value: number | null] }>()
@@ -38,7 +40,8 @@ const items = computed(() => [
 const selected = computed(() => props.modelValue ?? (props.required ? undefined : NONE))
 const selectedLabel = computed(() => {
   const category = props.modelValue !== null ? categoriesStore.byId.get(props.modelValue) : undefined
-  return category ? categoryPath(category, categoriesStore.byId, t, te) : undefined
+  if (!category) return undefined
+  return props.short ? categoryName(category, t, te) : categoryPath(category, categoriesStore.byId, t, te)
 })
 
 function select(value: number) {

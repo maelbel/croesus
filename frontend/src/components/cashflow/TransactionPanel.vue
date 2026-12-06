@@ -3,10 +3,10 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useToast } from '@nuxt/ui/composables'
 import type { Account, Transaction } from '../../api/types'
-import { envelopesForCategories, isOwnMove } from '../../lib/cashflow'
-import { categoryPath } from '../../lib/categories'
+import { envelopeForCategory, isOwnMove } from '../../lib/cashflow'
+import { categoryName, categoryPath } from '../../lib/categories'
 import { errorMessage } from '../../lib/errors'
-import { formatCurrency, formatDayHeading, formatSignedCurrency } from '../../lib/format'
+import { formatDayHeading, formatSignedCurrency } from '../../lib/format'
 import { useCashflowStore } from '../../stores/cashflow'
 import { useCategoriesStore } from '../../stores/categories'
 import { useEnvelopesStore } from '../../stores/envelopes'
@@ -17,10 +17,11 @@ import CategoryPicker from './CategoryPicker.vue'
 import SplitEditor from './SplitEditor.vue'
 import type { AllocationKind } from './AllocationModal.vue'
 
-// Everything about one transaction, next to the list (or in a slide-over on narrow screens): its
-// figures and bank label, its category (or its parts, when split) and envelope, "Make it a rule?",
-// where else it shows up, and what can be done with it: split it, note it, and what the list's ⋯
-// menu used to hold.
+// Everything about one transaction, next to the list (or in a slide-over on narrow screens), as
+// the Transactions and "Transaction panel: split & actions" artboards draw it: its figures and bank
+// label, its category and envelope (or its parts, once split), "Make it a rule?", what links to it
+// in other apps (and marking it a transfer, a contribution or a repayment), and Split, Add note,
+// Delete. Edit is the link at the top right.
 const props = defineProps<{
   transaction: Transaction
   accounts: Account[]
@@ -52,26 +53,31 @@ const payeeName = computed(() => {
 })
 const ownMove = computed(() => isOwnMove(props.transaction))
 const split = computed(() => props.transaction.splits.length > 0)
-// A split transaction's parts may fill several envelopes.
-const envelopes = computed(() =>
-  envelopesForCategories(
-    split.value ? props.transaction.splits.map((part) => part.category_id) : [props.transaction.category_id],
-    (id) => categoriesStore.byId.get(id)?.parent_id ?? null,
-    envelopesStore.envelopes,
-  ),
-)
-const envelope = computed(() => (envelopes.value.length === 1 ? envelopes.value[0] : undefined))
-const partName = (categoryId: number | null) => {
-  const category = categoryId !== null ? categoriesStore.byId.get(categoryId) : undefined
-  return category ? categoryPath(category, categoriesStore.byId, t, te) : t('categories.none')
-}
+const parentOf = (id: number) => categoriesStore.byId.get(id)?.parent_id ?? null
+const envelope = computed(() => envelopeForCategory(props.transaction.category_id, parentOf, envelopesStore.envelopes))
 const links = useTransactionLinks(() => props.transaction, () => props.lookup)
+
+/** A split's parts as the artboard lists them: "Groceries · Courses   −€30.72". */
+const parts = computed(() =>
+  props.transaction.splits.map((part, index) => {
+    const category = part.category_id !== null ? categoriesStore.byId.get(part.category_id) : undefined
+    return {
+      key: index,
+      name: category ? categoryName(category, t, te) : t('categories.none'),
+      title: category ? categoryPath(category, categoriesStore.byId, t, te) : undefined,
+      envelope: envelopeForCategory(part.category_id, parentOf, envelopesStore.envelopes)?.name ?? null,
+      amount: formatSignedCurrency(Number(part.amount), account.value?.currency),
+    }
+  }),
+)
 
 // The design's field look (44px, raised background), and its 44px text buttons. style.css rounds every
 // Nuxt UI button into a pill, hence the important radius on fields.
 const FIELD = 'min-h-11 !rounded-xl bg-accented px-3 py-0 text-sm leading-normal font-bold ring-accented'
 const FIELD_LABEL = 'text-xs leading-normal font-bold tracking-wider text-muted uppercase'
-const ACTION = 'min-h-11 px-4 py-0 text-[13px] leading-normal font-bold'
+const ACTION = 'min-h-11 px-3.5 py-0 text-[13px] leading-normal font-bold'
+// The design's outline is a real 1px border; Nuxt UI's outline variant draws a ring inside instead.
+const OUTLINE = 'border border-accented bg-transparent ring-0'
 
 // --- Category and "Make it a rule?" ---
 
@@ -141,28 +147,27 @@ const saveNote = () =>
     editingNote.value = false
   }, 'entities.transaction.saveError')
 
-// --- More: Edit, and what it is (transfer, contribution, repayment): the old ⋯ menu's other actions ---
+// --- "Transfer, contribution or repayment…": the menu under the links (state C) ---
 
-const moreItems = computed(() => {
+const linkItems = computed(() => {
   const tx = props.transaction
-  const actions = [
-    { label: t('common.edit'), icon: 'i-lucide-pencil', onSelect: () => emit('edit', tx) },
+  const items = [
     tx.transfer_with == null
-      ? { label: t('transfers.markAsTransfer'), icon: 'i-lucide-arrow-left-right', onSelect: () => emit('pair', tx) }
-      : { label: t('transfers.notATransfer'), icon: 'i-lucide-unlink', onSelect: () => emit('unpair', tx) },
+      ? { label: t('panel.linkMenu.transfer'), description: t('panel.linkMenu.transferHint'), onSelect: () => emit('pair', tx) }
+      : { label: t('panel.linkMenu.unlinkTransfer'), onSelect: () => emit('unpair', tx) },
   ]
-  // Only a debit that isn't a transfer can pay into an investment or repay a loan.
+  // Only money going out that isn't a transfer can pay into an investment or repay a loan.
   if (amount.value < 0 && tx.transfer_with == null) {
-    actions.push(
+    items.push(
       tx.contribution_to == null
-        ? { label: t('allocations.markContribution'), icon: 'i-lucide-piggy-bank', onSelect: () => emit('allocate', tx, 'contribution') }
-        : { label: t('allocations.unmarkContribution'), icon: 'i-lucide-unlink', onSelect: () => emit('unallocate', tx, 'contribution') },
+        ? { label: t('panel.linkMenu.contribution'), description: t('panel.linkMenu.contributionHint'), onSelect: () => emit('allocate', tx, 'contribution') }
+        : { label: t('panel.linkMenu.unlinkContribution'), onSelect: () => emit('unallocate', tx, 'contribution') },
       tx.repayment_of == null
-        ? { label: t('allocations.markRepayment'), icon: 'i-lucide-landmark', onSelect: () => emit('allocate', tx, 'repayment') }
-        : { label: t('allocations.unmarkRepayment'), icon: 'i-lucide-unlink', onSelect: () => emit('unallocate', tx, 'repayment') },
+        ? { label: t('panel.linkMenu.repayment'), description: t('panel.linkMenu.repaymentHint'), onSelect: () => emit('allocate', tx, 'repayment') }
+        : { label: t('panel.linkMenu.unlinkRepayment'), onSelect: () => emit('unallocate', tx, 'repayment') },
     )
   }
-  return actions
+  return items
 })
 </script>
 
@@ -170,7 +175,10 @@ const moreItems = computed(() => {
   <!-- The design's spacing: 20px between sections, 6px under a label, 8px between links, line height 1.5. -->
   <div class="flex flex-col gap-5 leading-normal">
     <div>
-      <p class="text-[13px] text-muted">{{ formatDayHeading(transaction.date) }} · {{ account?.name ?? '…' }}</p>
+      <div class="flex justify-between gap-3 text-[13px]">
+        <span class="text-muted">{{ formatDayHeading(transaction.date) }} · {{ account?.name ?? '…' }}</span>
+        <ULink as="button" class="font-bold text-primary hover:text-link-hover" @click="emit('edit', transaction)">{{ t('common.edit') }}</ULink>
+      </div>
       <p class="mt-1.5 text-[32px] leading-[1.1] font-extrabold" :class="amount > 0 ? 'text-primary' : 'text-highlighted'">
         {{ formatSignedCurrency(amount, account?.currency) }}
       </p>
@@ -178,29 +186,32 @@ const moreItems = computed(() => {
     </div>
 
     <div class="flex flex-col gap-1.5">
-      <h3 class="text-xs leading-normal font-bold tracking-wider text-muted uppercase">{{ t('panel.bankLabel') }}</h3>
+      <h3 class="text-xs leading-normal !font-bold tracking-wider text-muted uppercase">{{ t('panel.bankLabel') }}</h3>
       <!-- Bank text is untrusted: always rendered as plain text, never as HTML. -->
       <p class="rounded-[10px] bg-default px-3 py-2.5 font-mono text-[13px] break-words text-toned">{{ transaction.label }}</p>
     </div>
 
-    <div class="grid grid-cols-2 gap-3">
+    <!-- Splitting (artboard state A): the parts take the place of the Category and Envelope fields. -->
+    <SplitEditor v-if="editingSplit" :transaction="transaction" :currency="account?.currency" @done="editingSplit = false" />
+
+    <!-- Split (state B): its parts, each with its envelope. -->
+    <div v-else-if="split" class="flex flex-col gap-1.5">
+      <h3 class="text-xs leading-normal !font-bold tracking-wider text-muted uppercase">{{ t('panel.split.title') }}</h3>
+      <ul class="divide-y divide-default rounded-xl bg-accented">
+        <li v-for="part in parts" :key="part.key" class="flex justify-between gap-3 px-3 py-2.5 text-sm leading-normal">
+          <span class="min-w-0" :title="part.title">
+            <span class="font-bold">{{ part.name }}</span>
+            <span v-if="part.envelope" class="text-muted"> · {{ part.envelope }}</span>
+          </span>
+          <span class="font-extrabold whitespace-nowrap">{{ part.amount }}</span>
+        </li>
+      </ul>
+      <p class="text-xs leading-normal text-muted">{{ t('panel.split.hint') }}</p>
+    </div>
+
+    <div v-else class="grid grid-cols-2 gap-3">
       <UFormField :label="t('cashflow.columnCategory')" :ui="{ label: FIELD_LABEL, container: 'mt-1.5' }">
         <p v-if="ownMove" class="flex min-h-11 items-center text-sm text-muted">{{ t('panel.noCategoryNeeded') }}</p>
-        <!-- While split (or being split), the parts below say the categories: no single picker. -->
-        <UButton
-          v-else-if="split || editingSplit"
-          color="neutral"
-          variant="outline"
-          trailing-icon="i-lucide-chevron-down"
-          :class="[FIELD, 'w-full justify-between']"
-          :ui="{ trailingIcon: 'text-muted' }"
-          :disabled="editingSplit"
-          @click="editingSplit = true"
-        >
-          <span class="line-clamp-2 text-left">
-            {{ editingSplit ? t('panel.split.editing') : t('panel.split.summary', { count: transaction.splits.length }) }}
-          </span>
-        </UButton>
         <CategoryPicker
           v-else
           :model-value="transaction.category_id"
@@ -227,88 +238,95 @@ const moreItems = computed(() => {
         >
           <span class="truncate">{{ envelope.name }}</span>
         </UButton>
-        <p v-else-if="envelopes.length > 1" :class="[FIELD, 'flex w-full items-center rounded-xl ring-1 ring-accented']">
-          {{ t('panel.envelopeCount', { count: envelopes.length }) }}
-        </p>
         <p v-else :class="[FIELD, 'flex w-full items-center rounded-xl ring-1 ring-accented']">—</p>
       </UFormField>
     </div>
 
-    <SplitEditor v-if="editingSplit" :transaction="transaction" :currency="account?.currency" @done="editingSplit = false" />
-    <ul v-else-if="split" class="flex flex-col gap-1.5" :aria-label="t('panel.split.title')">
-      <li v-for="(part, index) in transaction.splits" :key="index" class="flex justify-between gap-3 text-sm">
-        <span class="min-w-0 truncate text-toned">{{ partName(part.category_id) }}</span>
-        <span class="font-bold whitespace-nowrap">{{ formatCurrency(part.amount, account?.currency) }}</span>
-      </li>
-    </ul>
+    <template v-if="!editingSplit">
+      <UAlert
+        v-if="offer"
+        color="primary"
+        variant="subtle"
+        :title="t('panel.rule.title')"
+        :ui="{
+          root: 'rounded-[14px] border border-dashed border-primary/45 p-4 ring-0',
+          wrapper: 'gap-0',
+          title: 'text-sm leading-normal font-extrabold',
+          description: 'mt-1 text-sm leading-normal opacity-100',
+          actions: 'mt-3 gap-2',
+        }"
+        :actions="[
+          { label: t('panel.rule.create'), color: 'primary', class: [ACTION, 'px-4 font-extrabold'].join(' '), loading: saving, onClick: makeRule },
+          {
+            label: t('panel.rule.justThisOne'),
+            color: 'neutral',
+            variant: 'outline',
+            class: [ACTION, OUTLINE, 'px-4 bg-transparent'].join(' '),
+            disabled: saving,
+            onClick: keepJustThisOne,
+          },
+        ]"
+        orientation="vertical"
+      >
+        <template #description>
+          <i18n-t keypath="panel.rule.text" tag="span" class="text-toned">
+            <template #text><strong class="font-mono text-[13px] text-highlighted">{{ offer.text }}</strong></template>
+            <template #category>{{ offerCategory }}</template>
+          </i18n-t>
+          <span v-if="ruleCount !== null" class="text-toned">{{ ' ' + t('panel.rule.count', { count: ruleCount }, ruleCount) }}</span>
+        </template>
+      </UAlert>
 
-    <UAlert
-      v-if="offer"
-      color="primary"
-      variant="subtle"
-      :title="t('panel.rule.title')"
-      :ui="{
-        root: 'rounded-[14px] border border-dashed border-primary/45 p-4 ring-0',
-        wrapper: 'gap-0',
-        title: 'text-sm leading-normal font-extrabold',
-        description: 'mt-1 text-sm leading-normal opacity-100',
-        actions: 'mt-3 gap-2',
-      }"
-      :actions="[
-        { label: t('panel.rule.create'), color: 'primary', class: ACTION, loading: saving, onClick: makeRule },
-        {
-          label: t('panel.rule.justThisOne'),
-          color: 'neutral',
-          variant: 'outline',
-          class: [ACTION, 'bg-transparent'].join(' '),
-          disabled: saving,
-          onClick: keepJustThisOne,
-        },
-      ]"
-      orientation="vertical"
-    >
-      <template #description>
-        <span v-if="offer.source === 'assistant'" class="mb-1 flex items-center gap-1 text-xs font-bold">
-          <UIcon name="i-lucide-sparkles" />{{ t('panel.rule.suggested') }}
-        </span>
-        <i18n-t keypath="panel.rule.text" tag="span" class="text-toned">
-          <template #text><strong class="font-mono text-[13px] text-highlighted">{{ offer.text }}</strong></template>
-          <template #category>{{ offerCategory }}</template>
-        </i18n-t>
-        <span v-if="ruleCount !== null" class="text-toned">{{ ' ' + t('panel.rule.count', { count: ruleCount }, ruleCount) }}</span>
-      </template>
-    </UAlert>
-
-    <div class="flex flex-col gap-2">
-      <h3 class="text-xs leading-normal font-bold tracking-wider text-muted uppercase">{{ t('panel.links.title') }}</h3>
-      <ul v-if="links.length" class="flex flex-col gap-2">
-        <li v-for="link in links" :key="link.key">
-          <ULink :to="link.to" class="flex min-h-16 items-center gap-3 rounded-xl bg-accented px-3 py-2.5 text-default hover:ring-1 hover:ring-primary/40">
-            <UIcon :name="link.icon" class="size-[18px] flex-none text-primary" />
-            <span class="min-w-0 flex-1">
-              <span class="block truncate text-sm leading-normal font-bold">{{ link.label }}</span>
-              <span class="block truncate text-xs leading-normal text-muted">{{ link.meta }}</span>
-            </span>
-            <UIcon name="i-lucide-chevron-right" class="flex-none text-muted" />
-          </ULink>
-        </li>
-      </ul>
-      <p v-else class="text-sm text-muted">{{ t('panel.links.none') }}</p>
-    </div>
-
-    <div v-if="editingNote" class="flex flex-col gap-2">
-      <UFormField :label="t('cashflow.fieldNote')" :ui="{ label: FIELD_LABEL, container: 'mt-1.5' }">
-        <UTextarea v-model="note" :rows="3" autoresize autofocus class="w-full" />
-      </UFormField>
-      <div class="flex gap-2">
-        <UButton :label="t('common.save')" :class="ACTION" :loading="saving" @click="saveNote" />
-        <UButton :label="t('common.cancel')" color="neutral" variant="ghost" :class="ACTION" @click="editingNote = false" />
+      <div class="flex flex-col gap-2">
+        <h3 class="text-xs leading-normal !font-bold tracking-wider text-muted uppercase">{{ t('panel.links.title') }}</h3>
+        <ul class="flex flex-col gap-2">
+          <li v-for="link in links" :key="link.key">
+            <ULink :to="link.to" class="flex min-h-16 items-center gap-3 rounded-xl bg-accented px-3 py-2.5 text-default hover:ring-1 hover:ring-primary/40">
+              <UIcon :name="link.icon" class="size-[18px] flex-none text-primary" />
+              <span class="min-w-0 flex-1">
+                <span class="block truncate text-sm leading-normal font-bold">{{ link.label }}</span>
+                <span class="block truncate text-xs leading-normal text-muted">{{ link.meta }}</span>
+              </span>
+              <UIcon name="i-lucide-chevron-right" class="flex-none text-muted" />
+            </ULink>
+          </li>
+          <!-- State C: marking it a transfer, a contribution or a repayment (never a split, which is spending). -->
+          <li v-if="!split">
+            <UDropdownMenu
+              :items="linkItems" :content="{ side: 'bottom', align: 'start' }" :ui="{
+                content: 'w-(--reka-dropdown-menu-trigger-width) rounded-xl bg-accented p-1.5 ring-1 ring-accented',
+                item: '!rounded-[8px] px-2.5 py-2 before:!rounded-[8px] data-highlighted:before:bg-elevated',
+                itemLabel: 'text-sm leading-normal font-bold whitespace-normal',
+                itemDescription: 'text-xs leading-normal text-muted',
+              }"
+            >
+              <UButton
+                color="neutral"
+                variant="outline"
+                icon="i-lucide-plus"
+                :label="t('panel.linkMenu.trigger')"
+                class="min-h-16 w-full !rounded-xl border border-dashed border-accented bg-transparent px-3 py-2.5 text-sm leading-normal font-bold ring-0"
+                :ui="{ leadingIcon: 'size-[18px] text-primary', label: 'whitespace-normal text-left' }"
+              />
+            </UDropdownMenu>
+          </li>
+        </ul>
       </div>
-    </div>
-    <div v-else-if="transaction.note" class="flex flex-col gap-1.5">
-      <h3 class="text-xs leading-normal font-bold tracking-wider text-muted uppercase">{{ t('cashflow.fieldNote') }}</h3>
-      <p class="text-sm break-words whitespace-pre-line">{{ transaction.note }}</p>
-    </div>
+
+      <div v-if="editingNote" class="flex flex-col gap-2">
+        <UFormField :label="t('cashflow.fieldNote')" :ui="{ label: FIELD_LABEL }">
+          <UTextarea v-model="note" :rows="3" autoresize autofocus class="w-full" />
+        </UFormField>
+        <div class="flex gap-2">
+          <UButton :label="t('common.save')" :class="[ACTION, 'px-4']" :loading="saving" @click="saveNote" />
+          <UButton :label="t('common.cancel')" color="neutral" variant="ghost" :class="[ACTION, 'px-4']" @click="editingNote = false" />
+        </div>
+      </div>
+      <div v-else-if="transaction.note" class="flex flex-col gap-1.5">
+        <h3 class="text-xs leading-normal !font-bold tracking-wider text-muted uppercase">{{ t('cashflow.fieldNote') }}</h3>
+        <p class="text-sm break-words whitespace-pre-line">{{ transaction.note }}</p>
+      </div>
+    </template>
 
     <div class="flex flex-wrap gap-2 border-t border-default pt-4">
       <UButton
@@ -316,7 +334,7 @@ const moreItems = computed(() => {
         :label="t('panel.split.action')"
         color="neutral"
         variant="outline"
-        :class="[ACTION, 'px-3.5']"
+        :class="[ACTION, OUTLINE]"
         :disabled="editingSplit"
         @click="editingSplit = true"
       />
@@ -324,14 +342,10 @@ const moreItems = computed(() => {
         :label="transaction.note ? t('panel.editNote') : t('panel.addNote')"
         color="neutral"
         variant="outline"
-        :class="[ACTION, 'px-3.5']"
+        :class="[ACTION, OUTLINE]"
         @click="startNote"
       />
-      <UDropdownMenu :items="moreItems" :content="{ side: 'bottom', align: 'start' }">
-        <!-- Icon only: Split, Add note and Delete (the design's row) must still fit beside it. -->
-        <UButton :aria-label="t('panel.more')" color="neutral" variant="outline" icon="i-lucide-ellipsis" :class="[ACTION, 'w-11 justify-center px-0']" />
-      </UDropdownMenu>
-      <UButton :label="t('common.delete')" color="rust" variant="ghost" :class="[ACTION, 'ml-auto px-3.5']" @click="emit('remove', transaction)" />
+      <UButton :label="t('common.delete')" color="rust" variant="ghost" :class="[ACTION, 'ml-auto']" @click="emit('remove', transaction)" />
     </div>
   </div>
 </template>

@@ -42,7 +42,7 @@ const name = (transaction: Transaction) =>
   (transaction.payee_id !== null ? payeesStore.byId.get(transaction.payee_id)?.name : undefined) ?? transaction.label_clean
 
 /** The row's chip: what a move between your own accounts or a repayment is, else its category. */
-function chip(transaction: Transaction): { label: string; title: string | null; kind: 'move' | 'category' | 'none' } {
+function chip(transaction: Transaction): { label: string; title: string | null; kind: 'move' | 'category' | 'split' | 'none' } {
   if (transaction.transfer_with !== null) return { label: t('transfers.badge'), title: transferRoute(transaction), kind: 'move' }
   if (transaction.contribution_to !== null) return { label: t('allocations.contributionBadge'), title: allocation(transaction), kind: 'move' }
   if (transaction.repayment_of !== null) return { label: t('allocations.repaymentBadge'), title: allocation(transaction), kind: 'move' }
@@ -51,7 +51,7 @@ function chip(transaction: Transaction): { label: string; title: string | null; 
       const category = part.category_id !== null ? categoriesStore.byId.get(part.category_id) : undefined
       return category ? categoryName(category, t, te) : t('categories.none')
     })
-    return { label: t('panel.split.chip'), title: parts.join(' · '), kind: 'category' }
+    return { label: t('panel.split.chip', { count: parts.length }), title: parts.join(' · '), kind: 'split' }
   }
   const category = transaction.category_id !== null ? categoriesStore.byId.get(transaction.category_id) : undefined
   if (!category) return { label: t('categories.none'), title: null, kind: 'none' }
@@ -62,9 +62,10 @@ function chip(transaction: Transaction): { label: string; title: string | null; 
   }
 }
 
-const CHIP: Record<'move' | 'category' | 'none', string> = {
+const CHIP: Record<'move' | 'category' | 'split' | 'none', string> = {
   move: 'ring-accented text-subtle',
   category: 'ring-accented text-toned',
+  split: 'ring-accented text-toned',
   none: 'ring-0 border border-dashed border-warning text-warning',
 }
 </script>
@@ -110,6 +111,7 @@ const CHIP: Record<'move' | 'category' | 'none', string> = {
                 :class="CHIP[chip(transaction).kind]"
                 :title="chip(transaction).title ?? undefined"
               >
+                <UIcon v-if="chip(transaction).kind === 'split'" name="i-lucide-split" class="size-3 flex-none" />
                 <span class="truncate">{{ chip(transaction).label }}</span>
               </UBadge>
               <UIcon
