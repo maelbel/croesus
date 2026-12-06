@@ -4,7 +4,7 @@ import { api } from '../src/api/client'
 import { useCashflowStore } from '../src/stores/cashflow'
 import { useValuationsStore } from '../src/stores/valuations'
 import { useNetWorthStore } from '../src/stores/networth'
-import { cashAccounts, isCashAccount, totals, transactionQueryString } from '../src/lib/cashflow'
+import { cashAccounts, isCashAccount, monthTotals, transactionQueryString } from '../src/lib/cashflow'
 import type { Account, BankImport, Transaction } from '../src/api/types'
 
 vi.mock('../src/api/client', () => ({
@@ -72,10 +72,12 @@ describe('cash flow helpers', () => {
   })
 
   it('sums money in and out', () => {
-    expect(totals([{ amount: '-42.50' }, { amount: '2150.00' }, { amount: '-7.50' }])).toEqual({
-      inflow: 2150,
-      outflow: -50,
-      net: 2100,
+    expect(monthTotals([{ amount: '-42.50' }, { amount: '2150.00' }, { amount: '-7.50' }])).toEqual({
+      income: 2150,
+      spending: 50,
+      kept: 2100,
+      savingsRate: 2100 / 2150,
+      moved: 0,
     })
   })
 })
