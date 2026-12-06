@@ -30,6 +30,8 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
 import httpx
+from sqlalchemy.dialects.postgresql import insert as postgresql_insert
+from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
@@ -69,13 +71,30 @@ def _cache_lookup(db: Session, base: str, quote: str, ttl_minutes: int, now: dat
     return entry.rate
 
 
-def _cache_store(db: Session, base: str, quote: str, rate: Decimal, now: datetime) -> None:
-    entry = db.query(FxRateCache).filter(FxRateCache.base == base, FxRateCache.quote == quote).first()
-    if entry is not None:
-        entry.rate = rate
-        entry.fetched_at = now
-    else:
-        db.add(FxRateCache(base=base, quote=quote, rate=rate, fetched_at=now))
+_UPSERTS = {"postgresql": postgresql_insert, "sqlite": sqlite_insert}
+
+
+def _cache_store_all(db: Session, base: str, rates: dict[str, Decimal], now: datetime) -> None:
+    """Store a fetch's rates in one upsert, in quote order.
+
+    Two requests often miss the cache together (the dashboard loads net worth and its history in
+    parallel) and both store the same pairs. Reading each row then inserting or updating it lets
+    the second insert break the (base, quote) unique key, and lets the two transactions lock rows
+    in different orders, which PostgreSQL reports as a deadlock. A single INSERT ... ON CONFLICT
+    DO UPDATE in a fixed order does neither: the later request waits, then overwrites with rates
+    just as fresh."""
+    if not rates:
+        return
+    insert = _UPSERTS[db.bind.dialect.name]
+    statement = insert(FxRateCache).values(
+        [{"base": base, "quote": quote, "rate": rate, "fetched_at": now} for quote, rate in sorted(rates.items())]
+    )
+    statement = statement.on_conflict_do_update(
+        index_elements=["base", "quote"],
+        set_={"rate": statement.excluded.rate, "fetched_at": statement.excluded.fetched_at},
+    )
+    db.execute(statement)
+    db.commit()
 
 
 def get_rate(
@@ -109,9 +128,7 @@ def get_rate(
             f"No cached or live exchange rate available for {from_currency}->{to_currency}"
         ) from None
 
-    for quote, rate in rates.items():
-        _cache_store(db, from_currency, quote, rate, now)
-    db.commit()
+    _cache_store_all(db, from_currency, rates, now)
 
     if to_currency not in rates:
         # Frankfurter's response for this base didn't include the requested quote at all —
