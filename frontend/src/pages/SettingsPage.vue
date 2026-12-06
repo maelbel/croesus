@@ -23,6 +23,9 @@ import { resolveBaseUrl } from '../api/client'
 import { useConnectionForm, useApplyConnection } from '../composables/useConnectionForm'
 import { useConfirm } from '../composables/useConfirm'
 import ConnectionModeFields from '../components/ConnectionModeFields.vue'
+import AssistantSettingsSection from '../components/assistant/AssistantSettingsSection.vue'
+import { useRoute } from 'vue-router'
+import { ASSISTANT_APP_ID, useAssistantStore } from '../stores/assistant'
 
 const { t } = useI18n()
 const toast = useToast()
@@ -58,8 +61,32 @@ async function toggleApp(app: AppInfo, enabled: boolean) {
 // server — the self-hosted/browser build always just talks to VITE_API_URL.
 const isTauriApp = isTauri()
 
-type Category = 'appearance' | 'apps' | 'budget' | 'connection' | 'account' | 'danger' | 'about'
-const activeCategory = ref<Category>('appearance')
+type Category = 'appearance' | 'apps' | 'assistant' | 'budget' | 'connection' | 'account' | 'danger' | 'about'
+const CATEGORIES: Category[] = ['appearance', 'apps', 'assistant', 'budget', 'connection', 'account', 'danger', 'about']
+// A link can open a section directly (?section=assistant), e.g. from the Assistant page.
+const route = useRoute()
+const sectionFromQuery = (value: unknown): Category =>
+  (CATEGORIES as unknown[]).includes(value) ? (value as Category) : 'appearance'
+const activeCategory = ref<Category>(sectionFromQuery(route.query.section))
+watch(
+  () => route.query.section,
+  (section) => {
+    if (section) activeCategory.value = sectionFromQuery(section)
+  },
+)
+
+// The optional Assistant: its section shows while it's on, and Apps asks to set it up until a
+// provider is saved.
+const assistantStore = useAssistantStore()
+const assistantOn = computed(() => assistantStore.enabled)
+const assistantNeedsSetup = computed(() => assistantOn.value && assistantStore.settings?.configured === false)
+watch(
+  [activeCategory, assistantOn],
+  ([category, on]) => {
+    if (category === 'apps' && on) assistantStore.fetchSettings().catch(() => undefined)
+  },
+  { immediate: true },
+)
 
 // `onSelect` sets the active category explicitly rather than relying on
 // UNavigationMenu's v-model alone — its items default to `type: 'link'`,
@@ -78,6 +105,7 @@ function select(value: Category) {
 const categories = computed<NavigationMenuItem[]>(() => [
   { label: t('settings.appearanceTitle'), icon: 'i-lucide-palette', value: 'appearance' },
   { label: t('settings.appsTitle'), icon: 'i-lucide-layout-grid', value: 'apps' },
+  ...(assistantOn.value ? [{ label: t('settings.assistantTitle'), icon: 'i-lucide-sparkles', value: 'assistant' }] : []),
   { label: t('settings.budgetTitle'), icon: 'i-lucide-piggy-bank', value: 'budget' },
   ...(isTauriApp ? [{ label: t('settings.connectionTitle'), icon: 'i-lucide-server', value: 'connection' }] : []),
   ...(authStore.authEnabled ? [{ label: t('settings.accountTitle'), icon: 'i-lucide-user', value: 'account' }] : []),
@@ -258,7 +286,11 @@ async function deleteAllData() {
           <div v-for="app in appsStore.apps" :key="app.id" class="flex items-center gap-3.5 px-5 py-4">
             <UIcon :name="app.icon" class="size-5 flex-none text-muted" />
             <span class="flex min-w-0 flex-1 flex-col gap-0.5">
-              <span class="text-[14.5px] font-semibold">{{ appLabel(app) }}</span>
+              <span class="flex flex-wrap items-center gap-2 text-[14.5px] font-semibold">
+                {{ appLabel(app) }}
+                <UBadge v-if="app.id === ASSISTANT_APP_ID" color="neutral" variant="subtle" size="sm">{{ t('settings.appOptional') }}</UBadge>
+              </span>
+              <span v-if="app.id === ASSISTANT_APP_ID" class="text-[12.5px] text-muted">{{ t('settings.appAssistantDescription') }}</span>
               <span v-if="!app.can_hide" class="text-[12.5px] text-muted">{{ t('settings.appAlwaysOn') }}</span>
             </span>
             <USwitch
@@ -270,6 +302,20 @@ async function deleteAllData() {
             />
           </div>
         </div>
+        <div
+          v-if="assistantNeedsSetup"
+          class="flex flex-wrap items-center gap-3 rounded-[16px] border border-dashed border-primary/45 bg-primary/6 px-5 py-4 text-sm"
+        >
+          <span class="flex-[1_1_260px]">{{ t('settings.assistantSetupBanner') }}</span>
+          <UButton color="primary" class="min-h-11 rounded-full px-4 text-[13px] font-extrabold" @click="activeCategory = 'assistant'">
+            {{ t('settings.assistantSetup') }}
+          </UButton>
+        </div>
+      </div>
+
+      <div v-else-if="activeCategory === 'assistant'">
+        <AssistantSettingsSection v-if="assistantOn" />
+        <p v-else class="text-sm text-muted">{{ t('settings.assistantOff') }}</p>
       </div>
 
       <div v-else-if="activeCategory === 'budget'" class="flex flex-col gap-4">

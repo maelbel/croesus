@@ -7,6 +7,7 @@ import type { TableColumn, TableRow } from '@nuxt/ui'
 import type { Payee } from '../../api/types'
 import { usePayeesStore } from '../../stores/payees'
 import { useCashflowStore } from '../../stores/cashflow'
+import { useAssistantStore } from '../../stores/assistant'
 import { useDeleteAction } from '../../composables/useDeleteAction'
 import { errorMessage } from '../../lib/errors'
 import { deltaColorClass, formatCurrency, formatDate } from '../../lib/format'
@@ -18,8 +19,37 @@ const toast = useToast()
 const payeesStore = usePayeesStore()
 const cashflowStore = useCashflowStore()
 const remove = useDeleteAction('payee')
+const assistant = useAssistantStore()
 
-onMounted(() => payeesStore.fetchAll())
+onMounted(() => {
+  payeesStore.fetchAll()
+  assistant.ensureSettings().catch(() => undefined)
+})
+
+// With payee clean-up on, the Assistant proposes cleaner names (after an import, or on request),
+// one at a time, as designed: renaming is the user's choice.
+const nameSuggestion = computed(() => assistant.payeeSuggestions[0] ?? null)
+const suggestingNames = ref(false)
+
+async function suggestNames() {
+  suggestingNames.value = true
+  try {
+    const found = await assistant.suggestPayeeNames()
+    if (!found.length) toast.add({ title: t('payees.noNameSuggestions'), color: 'neutral' })
+  } catch (error) {
+    toast.add({ title: t('payees.suggestNamesFailed'), description: errorMessage(error), color: 'rust' })
+  } finally {
+    suggestingNames.value = false
+  }
+}
+
+async function acceptName() {
+  const suggestion = nameSuggestion.value
+  if (!suggestion) return
+  assistant.forgetPayeeSuggestion(suggestion.payee_id)
+  await run(() => payeesStore.rename(suggestion.payee_id, suggestion.name))
+  assistant.confirmed('payee_name')
+}
 
 const search = ref('')
 const shown = computed(() => {
@@ -83,7 +113,50 @@ const columns = computed<TableColumn<Payee>[]>(() => [
 
 <template>
   <div class="flex flex-col gap-4">
-    <UInput v-model="search" icon="i-lucide-search" :placeholder="t('payees.search')" class="max-w-sm" />
+    <section
+      v-if="nameSuggestion"
+      :aria-label="t('payees.cleanupTitle')"
+      class="flex flex-wrap items-center gap-3.5 rounded-[16px] border border-dashed border-primary/45 bg-primary/6 px-5 py-4"
+    >
+      <p class="m-0 flex-[1_1_360px] text-sm">
+        <strong class="text-primary">{{ t('payees.cleanupTitle') }}</strong>
+        <i18n-t keypath="payees.cleanupText" tag="span">
+          <template #current><span class="font-mono text-[13px]">{{ nameSuggestion.current_name }}</span></template>
+          <template #name><strong>{{ nameSuggestion.name }}</strong></template>
+        </i18n-t>
+        <span v-if="assistant.payeeSuggestions.length > 1" class="text-muted">
+          · {{ t('payees.cleanupMore', { count: assistant.payeeSuggestions.length - 1 }, assistant.payeeSuggestions.length - 1) }}
+        </span>
+      </p>
+      <div class="flex flex-wrap gap-2">
+        <UButton color="primary" class="min-h-11 rounded-full px-4 text-[13px] font-extrabold" @click="acceptName">
+          {{ t('payees.cleanupRename') }}
+        </UButton>
+        <UButton
+          color="neutral"
+          variant="outline"
+          class="min-h-11 rounded-full px-4 text-[13px]"
+          @click="assistant.forgetPayeeSuggestion(nameSuggestion.payee_id)"
+        >
+          {{ t('payees.cleanupKeep') }}
+        </UButton>
+      </div>
+    </section>
+
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <UInput v-model="search" icon="i-lucide-search" :placeholder="t('payees.search')" class="max-w-sm" />
+      <UButton
+        v-if="assistant.cleansPayees && payeesStore.payees.length"
+        size="sm"
+        color="neutral"
+        variant="outline"
+        icon="i-lucide-sparkles"
+        :loading="suggestingNames"
+        @click="suggestNames"
+      >
+        {{ t('payees.suggestNames') }}
+      </UButton>
+    </div>
 
     <UTable v-if="shown.length" :data="shown" :columns="columns">
       <template #name-cell="{ row }: { row: TableRow<Payee> }">

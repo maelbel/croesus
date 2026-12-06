@@ -179,6 +179,8 @@ const pageTitle = computed(
 // Settings is a fixed nav + form column, not a grid that benefits from extra width — every
 // other route (dashboard, accounts, tables...) uses the shell's full width instead.
 const isNarrowPage = computed(() => route.meta.narrow === true)
+// A page that draws its own heading (the Assistant) skips the shell's kicker and title.
+const isBarePage = computed(() => route.meta.bare === true)
 </script>
 
 <template>
@@ -218,7 +220,7 @@ const isNarrowPage = computed(() => route.meta.narrow === true)
 
       <div class="min-w-0">
         <main class="mx-auto w-full px-4 py-8 pb-16 sm:px-10" :class="isNarrowPage ? 'max-w-[900px]' : ''">
-          <div class="mb-8 flex flex-wrap items-end justify-between gap-4 sm:gap-6">
+          <div v-if="!isBarePage" class="mb-8 flex flex-wrap items-end justify-between gap-4 sm:gap-6">
             <div class="flex flex-col gap-1.5">
               <span class="text-sm text-muted">{{ pageKicker }}</span>
               <h1 class="text-[37px] leading-none tracking-tight">{{ pageTitle }}</h1>

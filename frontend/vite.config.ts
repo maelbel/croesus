@@ -18,7 +18,7 @@ export default defineConfig({
     vue(),
     ui({
       ui: appConfig.ui,
-      theme: { colors: ['moss', 'rust'] },
+      theme: { colors: ['moss', 'rust', 'warning'] },
     }),
   ],
   server: {

@@ -5,6 +5,7 @@ import { useToast } from '@nuxt/ui/composables'
 import type { TableColumn, TableRow } from '@nuxt/ui'
 import type { Account, CsvLayoutDraft, FileInspection, ImportPreview, ImportPreviewRow } from '../../api/types'
 import { useCashflowStore } from '../../stores/cashflow'
+import { useAssistantStore } from '../../stores/assistant'
 import { useValuationsStore } from '../../stores/valuations'
 import { errorMessage } from '../../lib/errors'
 import { deltaColorClass, formatCurrency, formatDate } from '../../lib/format'
@@ -28,6 +29,7 @@ const emit = defineEmits<{ 'update:open': [value: boolean] }>()
 const { t } = useI18n()
 const toast = useToast()
 const cashflowStore = useCashflowStore()
+const assistantStore = useAssistantStore()
 const valuationsStore = useValuationsStore()
 
 const selectedAccountId = ref<number | undefined>(undefined)
@@ -151,6 +153,9 @@ async function confirmImport() {
     }
     toast.add({ title: t('cashflow.imported', { count: result.new_count }, result.new_count), color: 'primary' })
     emit('update:open', false)
+    // The Assistant's suggestions for what was just imported, if the user switched them on. Not
+    // awaited: a slow or unreachable model mustn't hold up the import.
+    if (result.new_count > 0) void assistantStore.afterImport()
   } catch (error) {
     toast.add({ title: t('cashflow.importFailed'), description: errorMessage(error), color: 'rust' })
   } finally {

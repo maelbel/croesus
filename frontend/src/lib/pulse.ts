@@ -1,7 +1,7 @@
 import type { RouteLocationRaw } from 'vue-router'
 import type { Currency, PulseItem } from '../api/types'
 import { i18n } from '../i18n'
-import { formatCurrency, formatDate } from './format'
+import { formatCurrency, formatDate, formatMonth } from './format'
 
 /** A Pulse item as the feed shows it: worded in the user's language, with a link to the page
  * where it's resolved. */
@@ -95,6 +95,12 @@ const KINDS: Record<string, Describe> = {
     detail: t('pulse.staleValuation.detail', { date: date(p, 'last_date') }),
     action: t('pulse.action.addValuation'),
     to: account(p),
+  }),
+  monthly_recap: (p) => ({
+    title: t(Number(p.ready) ? 'pulse.monthlyRecap.ready' : 'pulse.monthlyRecap.write', { month: formatMonth(String(p.month)) }),
+    detail: t('pulse.monthlyRecap.detail'),
+    action: t(Number(p.ready) ? 'pulse.action.readRecap' : 'pulse.action.writeRecap'),
+    to: { name: 'assistant', query: { recap: String(p.month) } },
   }),
   unpriced_holdings: (p) => ({
     title: tc('pulse.unpricedHoldings.title', Number(p.count), { account: p.account_name }),

@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRoute } from 'vue-router'
 import { useToast } from '@nuxt/ui/composables'
 import type { Account, Transaction } from '../../api/types'
 import { useCashflowStore } from '../../stores/cashflow'
 import { useCategoriesStore } from '../../stores/categories'
+import { useAssistantStore } from '../../stores/assistant'
+import { categoryPath } from '../../lib/categories'
 import { errorMessage } from '../../lib/errors'
 import { deltaColorClass, formatCurrency, formatDate } from '../../lib/format'
 import { nextIndex, suggestRuleText } from '../../lib/inbox'
@@ -14,12 +17,17 @@ import CategoryPicker from './CategoryPicker.vue'
 //   ↓ / j, ↑ / k  move   ·   Enter / c  pick a category   ·   x  select for a bulk choice
 // "Remember" turns a choice into a rule (label contains …) and applies it, so similar
 // transactions leave the inbox at once.
+// With the Assistant on, a proposed category shows on the transaction ("Make it a rule?"), from
+// "Suggest categories", the suggestions asked for after an import, or an answer's "Review in
+// Cash flow" link (?transaction=…&category=…). Accepting one is the user's own choice, as usual.
 const props = defineProps<{ accounts: Account[] }>()
 
-const { t } = useI18n()
+const { t, te } = useI18n()
 const toast = useToast()
+const route = useRoute()
 const cashflowStore = useCashflowStore()
 const categoriesStore = useCategoriesStore()
+const assistant = useAssistantStore()
 
 const items = ref<Transaction[]>([])
 const loading = ref(true)
@@ -46,10 +54,59 @@ async function load() {
   }
 }
 
+/** The transaction an answer's proposal points at (?transaction=…&category=…), once. */
+function openProposal() {
+  const transactionId = Number(route.query.transaction)
+  const categoryId = Number(route.query.category)
+  if (!transactionId) return
+  const index = items.value.findIndex((tx) => tx.id === transactionId)
+  if (index < 0) return
+  active.value = index
+  if (categoryId) assistant.proposeCategory(transactionId, categoryId)
+  nextTick(() => root.value?.querySelector('[data-active="true"]')?.scrollIntoView({ block: 'nearest' }))
+}
+
 onMounted(async () => {
-  await load()
+  await Promise.all([load(), assistant.ensureSettings().catch(() => undefined)])
+  openProposal()
   root.value?.focus()
 })
+
+const suggestion = computed(() => (current.value ? assistant.categorySuggestions[current.value.id] ?? null : null))
+const suggestionCategory = computed(() => {
+  const category = suggestion.value ? categoriesStore.byId.get(suggestion.value.category_id) : undefined
+  return category ? categoryPath(category, categoriesStore.byId, t, te) : null
+})
+const suggestionRule = computed(() =>
+  suggestion.value && current.value ? (suggestion.value.rule_contains ?? suggestRuleText(current.value.label_clean)) : '',
+)
+const suggesting = ref(false)
+
+async function suggest() {
+  suggesting.value = true
+  try {
+    const found = await assistant.suggestCategories(items.value.slice(0, 30).map((tx) => tx.id))
+    if (!found.length) toast.add({ title: t('inbox.noSuggestions'), color: 'neutral' })
+  } catch (error) {
+    toast.add({ title: t('inbox.suggestFailed'), description: errorMessage(error), color: 'rust' })
+  } finally {
+    suggesting.value = false
+  }
+}
+
+/** Accept the proposed category, for this transaction only or as a rule too. */
+async function acceptSuggestion(asRule: boolean) {
+  const proposal = suggestion.value
+  if (!proposal) return
+  selected.value = new Set()
+  remember.value = asRule
+  ruleText.value = suggestionRule.value
+  await assign(proposal.category_id)
+  remember.value = false
+  assistant.forgetCategorySuggestion(proposal.transaction_id)
+  assistant.confirmed('category')
+  if (asRule) assistant.confirmed('rule')
+}
 
 function move(offset: number) {
   if (!items.value.length) return
@@ -114,7 +171,20 @@ function onKeydown(event: KeyboardEvent) {
 
 <template>
   <div ref="root" tabindex="0" class="flex flex-col gap-4 outline-none" @keydown="onKeydown">
-    <p class="text-sm text-muted">{{ t('inbox.help') }}</p>
+    <div class="flex flex-wrap items-center justify-between gap-3">
+      <p class="text-sm text-muted">{{ t('inbox.help') }}</p>
+      <UButton
+        v-if="assistant.suggestsCategories && items.length"
+        size="sm"
+        color="neutral"
+        variant="outline"
+        icon="i-lucide-sparkles"
+        :loading="suggesting"
+        @click="suggest"
+      >
+        {{ t('inbox.suggest') }}
+      </UButton>
+    </div>
 
     <UEmpty
       v-if="!loading && items.length === 0"
@@ -141,6 +211,27 @@ function onKeydown(event: KeyboardEvent) {
           <UButton v-else size="sm" icon="i-lucide-tag" :loading="saving" @click="picking = true">
             {{ t('inbox.pickCategory') }} <UKbd value="c" />
           </UButton>
+        </div>
+        <div
+          v-if="suggestion && suggestionCategory && !selected.size"
+          class="flex flex-col gap-2 rounded-[14px] border border-dashed border-primary/45 bg-primary/6 px-4 py-3.5"
+        >
+          <p class="flex items-center gap-1.5 text-xs font-bold text-primary">
+            <UIcon name="i-lucide-sparkles" class="size-3.5" />{{ t('inbox.suggested') }}
+          </p>
+          <p class="text-sm font-extrabold">{{ t('inbox.makeRule') }}</p>
+          <i18n-t keypath="inbox.makeRuleText" tag="p" class="text-sm">
+            <template #text><strong>{{ suggestionRule }}</strong></template>
+            <template #category>{{ suggestionCategory }}</template>
+          </i18n-t>
+          <div class="flex flex-wrap gap-2">
+            <UButton color="primary" :loading="saving" class="min-h-11 rounded-full px-4 text-[13px] font-extrabold" @click="acceptSuggestion(true)">
+              {{ t('inbox.createRule') }}
+            </UButton>
+            <UButton color="neutral" variant="outline" :disabled="saving" class="min-h-11 rounded-full px-4 text-[13px]" @click="acceptSuggestion(false)">
+              {{ t('inbox.justThisOne') }}
+            </UButton>
+          </div>
         </div>
         <div class="flex flex-wrap items-center gap-3">
           <UCheckbox v-model="remember" :label="t('inbox.remember')" />

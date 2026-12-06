@@ -4,7 +4,7 @@ import type { Currency } from '../api/types'
 
 const INTL_LOCALE: Record<string, string> = { en: 'en-US', fr: 'fr-FR' }
 
-function intlLocale(): string {
+export function intlLocale(): string {
   return INTL_LOCALE[i18n.global.locale.value] ?? 'en-US'
 }
 

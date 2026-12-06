@@ -605,3 +605,132 @@ export interface Pulse {
   /** Most urgent first. */
   items: PulseItem[]
 }
+
+// --- Assistant (optional app, off by default) ---------------------------------------------------
+
+export type AssistantProvider = 'ollama' | 'openai_compatible' | 'anthropic'
+
+/** What it can read: each switch opens the tools that read that data. */
+export interface AssistantReads {
+  transactions: boolean
+  accounts: boolean
+  envelopes: boolean
+  liabilities: boolean
+  notes: boolean
+}
+
+/** What it adds to the other apps. */
+export interface AssistantExtras {
+  category_suggestions: boolean
+  monthly_recap: boolean
+  payee_cleanup: boolean
+}
+
+export interface AssistantSettings {
+  /** False until the first save: the other fields are then the defaults. */
+  configured: boolean
+  provider: AssistantProvider
+  model: string
+  base_url: string | null
+  has_api_key: boolean
+  is_cloud: boolean
+  /** False: the server has no ASSISTANT_ENCRYPTION_KEY, so no API key can be stored. */
+  encryption_available: boolean
+  reads: AssistantReads
+  extras: AssistantExtras
+}
+
+export interface AssistantSettingsUpdate {
+  provider: AssistantProvider
+  model: string
+  base_url: string | null
+  /** Null keeps the stored key; an empty string removes it. */
+  api_key: string | null
+  reads?: AssistantReads
+  extras?: AssistantExtras
+  /** Required for a cloud provider: the user has seen what it receives. */
+  acknowledged_outbound: boolean
+}
+
+export interface AssistantConnectionTest {
+  ok: boolean
+  error: string | null
+}
+
+export interface AssistantToolUse {
+  name: string
+  arguments: Record<string, unknown>
+  /** What the figures are about: a category, an account, a loan… */
+  subject: string | null
+  period_from: string | null
+  period_to: string | null
+}
+
+/** A category proposed for an uncategorized transaction, to review in Cash flow. */
+export interface AssistantProposal {
+  kind: 'category'
+  transaction_id: number
+  category_id: number
+  category: string
+  payee: string
+  date: string
+  amount: string
+  currency: Currency
+  month: string
+  month_spent: string
+  month_spent_after: string
+}
+
+export interface AssistantMessage {
+  id: number
+  role: 'user' | 'assistant'
+  content: string
+  tools: AssistantToolUse[]
+  proposals: AssistantProposal[]
+  created_at: string
+}
+
+export interface AssistantConversation {
+  id: number
+  title: string
+  question_count: number
+  created_at: string
+  updated_at: string
+}
+
+export interface AssistantConversationDetail extends AssistantConversation {
+  messages: AssistantMessage[]
+}
+
+export interface AssistantActivity {
+  id: number
+  kind: 'test' | 'chat' | 'category_suggestions' | 'payee_suggestions' | 'monthly_recap'
+  provider: AssistantProvider
+  model: string
+  tools: string[]
+  ok: boolean
+  error: string | null
+  created_at: string
+}
+
+export interface AssistantCategorySuggestion {
+  transaction_id: number
+  category_id: number
+  /** Text for a "label contains" rule; null when none is suggested. */
+  rule_contains: string | null
+}
+
+export interface AssistantPayeeSuggestion {
+  payee_id: number
+  current_name: string
+  name: string
+}
+
+export interface AssistantRecap {
+  month: string
+  text: string
+  figures: Record<string, unknown>
+  created_at: string
+}
+
+export type AssistantProposalKind = 'category' | 'rule' | 'payee_name'

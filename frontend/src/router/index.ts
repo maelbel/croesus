@@ -74,6 +74,13 @@ const router = createRouter({
       // set dynamically via usePageTitle (see composables/usePageTitle.ts).
     },
     {
+      path: '/assistant',
+      name: 'assistant',
+      component: () => import('../pages/AssistantPage.vue'),
+      // The page carries its own heading, in its left column (as designed): no shell header.
+      meta: { title: 'router.assistant.title', bare: true },
+    },
+    {
       path: '/settings',
       name: 'settings',
       component: () => import('../pages/SettingsPage.vue'),
