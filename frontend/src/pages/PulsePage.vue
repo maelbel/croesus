@@ -14,6 +14,7 @@ import { fillRatio } from '../lib/envelopeStatus'
 import { errorMessage } from '../lib/errors'
 import { formatCurrency, formatDate, formatDayMonth, formatMonth, formatShare, formatSignedCurrency } from '../lib/format'
 import PageLoadingSkeleton from '../components/PageLoadingSkeleton.vue'
+import { cashflowTab } from '../lib/cashflowTabs'
 
 const NEXT_DAYS = 14
 
@@ -79,7 +80,7 @@ function appLabel(app: string): string {
       </p>
 
       <section v-if="showCashflow" :aria-label="t('pulse.glanceLabel')" class="grid grid-cols-1 gap-4 md:grid-cols-3">
-        <RouterLink :to="{ name: 'cashflow' }" class="neu-surface flex flex-col gap-1.5 p-5 hover:ring-1 hover:ring-primary/40">
+        <RouterLink :to="cashflowTab('transactions')" class="neu-surface flex flex-col gap-1.5 p-5 hover:ring-1 hover:ring-primary/40">
           <span class="text-xs font-bold tracking-wider text-muted uppercase">{{ t('leftToSpend.title') }}</span>
           <template v-if="leftToSpend && leftToSpend.left !== null">
             <span class="font-heading text-[34px] leading-tight font-extrabold" :class="Number(leftToSpend.left) < 0 ? 'text-rust' : 'text-primary'">
@@ -152,7 +153,7 @@ function appLabel(app: string): string {
           <section v-if="showCashflow" aria-labelledby="pulse-next" class="neu-surface py-2">
             <div class="flex items-baseline justify-between gap-3 px-5 pt-3 pb-2">
               <h2 id="pulse-next" class="text-lg font-extrabold">{{ t('pulse.nextDays', { count: NEXT_DAYS }) }}</h2>
-              <RouterLink :to="{ name: 'cashflow', query: { tab: 'upcoming' } }" class="text-sm font-bold text-primary">{{ t('pulse.allUpcoming') }}</RouterLink>
+              <RouterLink :to="cashflowTab('upcoming')" class="text-sm font-bold text-primary">{{ t('pulse.allUpcoming') }}</RouterLink>
             </div>
             <ul v-if="nextBills.length">
               <li v-for="bill in nextBills" :key="bill.id" class="flex items-center gap-3 border-t border-default px-5 py-3">

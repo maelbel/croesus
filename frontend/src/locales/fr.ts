@@ -329,6 +329,7 @@ export default {
     deleteEnvelopeHint: 'Supprime cette enveloppe. Son argent reste sur vos comptes.',
   },
   cashflow: {
+    sections: 'Sections de la trésorerie',
     tabTransactions: 'Opérations',
     tabImports: 'Imports',
     addTitle: 'Ajouter une opération',

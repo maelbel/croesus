@@ -332,6 +332,7 @@ export default {
     deleteEnvelopeHint: 'Removes this envelope. Its money stays in your accounts.',
   },
   cashflow: {
+    sections: 'Cash flow sections',
     tabTransactions: 'Transactions',
     tabImports: 'Imports',
     addTitle: 'Add a transaction',

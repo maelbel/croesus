@@ -10,6 +10,7 @@ import { accountTypeLabel, liabilityTypeLabel, type Currency } from '../../api/t
 import { formatCurrency, formatDate, formatPercent, deltaColorClass } from '../../lib/format'
 import { upcomingBills } from '../../lib/widgetSources'
 import { paidRatio } from '../../lib/liabilityMath'
+import { cashflowTab } from '../../lib/cashflowTabs'
 
 const props = defineProps<{ source?: string }>()
 
@@ -78,7 +79,7 @@ const rows = computed<Row[]>(() => {
       amount: r.kind === 'income' ? Number(r.amount) : -Number(r.amount),
       currency: accountsStore.accounts.find((a) => a.id === r.account_id)?.currency,
       deltaRatio: null,
-      go: () => router.push({ name: 'cashflow', query: { tab: 'upcoming' } }),
+      go: () => router.push(cashflowTab('upcoming')),
     }))
   }
   return []

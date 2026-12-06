@@ -1,97 +1,119 @@
-import { createRouter, createWebHistory } from 'vue-router'
+import { createRouter, createWebHistory, type RouteRecordRaw, type RouteRecordSingleView } from 'vue-router'
 import { usePageActionStore } from '../stores/pageActions'
 import { usePageTitleStore } from '../stores/pageTitle'
 import { useAppsStore } from '../stores/apps'
+import { CASHFLOW_TAB_LABELS, CASHFLOW_TABS, cashflowLanding, cashflowRouteName, type CashflowTab } from '../lib/cashflowTabs'
 
-const router = createRouter({
-  history: createWebHistory(),
-  routes: [
-    {
-      path: '/',
-      name: 'pulse',
-      component: () => import('../pages/PulsePage.vue'),
-      meta: { kicker: 'router.pulse.kicker', title: 'router.pulse.title' },
-    },
-    {
-      path: '/dashboard',
-      name: 'dashboard',
-      component: () => import('../pages/DashboardPage.vue'),
-      meta: { kicker: 'router.dashboard.kicker', title: 'router.dashboard.title' },
-    },
-    {
-      path: '/accounts',
-      name: 'accounts',
-      component: () => import('../pages/AccountsPage.vue'),
-      meta: { kicker: 'router.accounts.kicker', title: 'router.accounts.title' },
-    },
-    {
-      path: '/accounts/:id',
-      name: 'account',
-      component: () => import('../pages/AccountPage.vue'),
-      props: true,
-      // No meta kicker/title: this page's title is the account's own name,
-      // set dynamically via usePageTitle (see composables/usePageTitle.ts).
-    },
-    {
-      path: '/cashflow',
-      name: 'cashflow',
-      component: () => import('../pages/CashflowPage.vue'),
-      meta: { kicker: 'router.cashflow.kicker', title: 'router.cashflow.title' },
-    },
-    {
-      path: '/cashflow/payees/:id',
-      name: 'payee',
-      component: () => import('../pages/PayeePage.vue'),
-      props: true,
-      // Titled with the payee's own name (see usePageTitle in PayeePage.vue).
-    },
-    {
-      path: '/liabilities',
-      name: 'liabilities',
-      component: () => import('../pages/LiabilitiesPage.vue'),
-      meta: { kicker: 'router.liabilities.kicker', title: 'router.liabilities.title' },
-    },
-    {
-      path: '/liabilities/:id',
-      name: 'liability',
-      component: () => import('../pages/LiabilityPage.vue'),
-      props: true,
-      // No meta kicker/title: this page's title is the liability's own name,
-      // set dynamically via usePageTitle (see composables/usePageTitle.ts).
-    },
-    {
-      path: '/envelopes',
-      name: 'envelopes',
-      component: () => import('../pages/EnvelopesPage.vue'),
-      meta: { kicker: 'router.envelopes.kicker', title: 'router.envelopes.title' },
-    },
-    {
-      path: '/envelopes/:id',
-      name: 'envelope',
-      component: () => import('../pages/EnvelopePage.vue'),
-      props: true,
-      // No meta kicker/title: this page's title is the envelope's own name,
-      // set dynamically via usePageTitle (see composables/usePageTitle.ts).
-    },
-    {
-      path: '/assistant',
-      name: 'assistant',
-      component: () => import('../pages/AssistantPage.vue'),
-      // The page carries its own heading, in its left column (as designed): no shell header.
-      meta: { title: 'router.assistant.title', bare: true },
-    },
-    {
-      path: '/settings',
-      name: 'settings',
-      component: () => import('../pages/SettingsPage.vue'),
-      // Every other page uses the app's full-width shell (see App.vue), but settings' own
-      // content is a fixed nav + form column that was never designed to stretch — centering it
-      // in a capped-width column reads as intentional instead of leaving it stranded at the
-      // left edge of a much wider shell.
-      meta: { kicker: 'router.settings.kicker', title: 'router.settings.title', narrow: true },
-    },
-  ],
-})
+const CASHFLOW_TAB_PAGES: Record<CashflowTab, RouteRecordSingleView['component']> = {
+  transactions: () => import('../components/cashflow/tabs/TransactionsTab.vue'),
+  upcoming: () => import('../components/cashflow/tabs/UpcomingTab.vue'),
+  payees: () => import('../components/cashflow/PayeesList.vue'),
+  categories: () => import('../components/cashflow/tabs/CategoriesTab.vue'),
+  imports: () => import('../components/cashflow/tabs/ImportsTab.vue'),
+  inbox: () => import('../components/cashflow/tabs/InboxTab.vue'),
+}
+
+export const routes: RouteRecordRaw[] = [
+  {
+    path: '/',
+    name: 'pulse',
+    component: () => import('../pages/PulsePage.vue'),
+    meta: { kicker: 'router.pulse.kicker', title: 'router.pulse.title' },
+  },
+  {
+    path: '/dashboard',
+    name: 'dashboard',
+    component: () => import('../pages/DashboardPage.vue'),
+    meta: { kicker: 'router.dashboard.kicker', title: 'router.dashboard.title' },
+  },
+  {
+    path: '/accounts',
+    name: 'accounts',
+    component: () => import('../pages/AccountsPage.vue'),
+    meta: { kicker: 'router.accounts.kicker', title: 'router.accounts.title' },
+  },
+  {
+    path: '/accounts/:id',
+    name: 'account',
+    component: () => import('../pages/AccountPage.vue'),
+    props: true,
+    // No meta kicker/title: this page's title is the account's own name,
+    // set dynamically via usePageTitle (see composables/usePageTitle.ts).
+  },
+  {
+    // Each section is its own route; /cashflow (and an older ?tab= link) lands on one of them.
+    path: '/cashflow',
+    component: () => import('../pages/CashflowPage.vue'),
+    redirect: (to) => cashflowLanding(to.query),
+    children: [
+      ...CASHFLOW_TABS.map((tab) => ({
+        path: tab,
+        name: cashflowRouteName(tab),
+        component: CASHFLOW_TAB_PAGES[tab],
+        // Transactions keeps the app's name for Cash flow; the other sections are titled with their own.
+        meta: {
+          kicker: 'router.cashflow.kicker',
+          title: tab === 'transactions' ? 'router.cashflow.title' : CASHFLOW_TAB_LABELS[tab],
+        },
+      })),
+      { path: ':unknown(.*)*', redirect: { name: cashflowRouteName('transactions') } },
+    ],
+  },
+  {
+    path: '/cashflow/payees/:id',
+    name: 'payee',
+    component: () => import('../pages/PayeePage.vue'),
+    props: true,
+    // Titled with the payee's own name (see usePageTitle in PayeePage.vue).
+  },
+  {
+    path: '/liabilities',
+    name: 'liabilities',
+    component: () => import('../pages/LiabilitiesPage.vue'),
+    meta: { kicker: 'router.liabilities.kicker', title: 'router.liabilities.title' },
+  },
+  {
+    path: '/liabilities/:id',
+    name: 'liability',
+    component: () => import('../pages/LiabilityPage.vue'),
+    props: true,
+    // No meta kicker/title: this page's title is the liability's own name,
+    // set dynamically via usePageTitle (see composables/usePageTitle.ts).
+  },
+  {
+    path: '/envelopes',
+    name: 'envelopes',
+    component: () => import('../pages/EnvelopesPage.vue'),
+    meta: { kicker: 'router.envelopes.kicker', title: 'router.envelopes.title' },
+  },
+  {
+    path: '/envelopes/:id',
+    name: 'envelope',
+    component: () => import('../pages/EnvelopePage.vue'),
+    props: true,
+    // No meta kicker/title: this page's title is the envelope's own name,
+    // set dynamically via usePageTitle (see composables/usePageTitle.ts).
+  },
+  {
+    path: '/assistant',
+    name: 'assistant',
+    component: () => import('../pages/AssistantPage.vue'),
+    // The page carries its own heading, in its left column (as designed): no shell header.
+    meta: { title: 'router.assistant.title', bare: true },
+  },
+  {
+    path: '/settings',
+    name: 'settings',
+    component: () => import('../pages/SettingsPage.vue'),
+    // Every other page uses the app's full-width shell (see App.vue), but settings' own
+    // content is a fixed nav + form column that was never designed to stretch — centering it
+    // in a capped-width column reads as intentional instead of leaving it stranded at the
+    // left edge of a much wider shell.
+    meta: { kicker: 'router.settings.kicker', title: 'router.settings.title', narrow: true },
+  },
+]
+
+const router = createRouter({ history: createWebHistory(), routes })
 
 // Cleared here, before the outgoing page unmounts and the incoming one's
 // setup runs — not from the outgoing page's unmount (see usePageAction.ts

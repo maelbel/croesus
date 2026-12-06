@@ -3,6 +3,7 @@ import { useI18n } from 'vue-i18n'
 import type { Account, Recurring } from '../../api/types'
 import { useScheduleLabel } from '../../composables/useScheduleLabel'
 import { formatCurrency, formatDate } from '../../lib/format'
+import { cashflowTab } from '../../lib/cashflowTabs'
 
 // Recurring payments shown on another page (an account, a payee): what's expected and when.
 // Confirming, editing and stopping them stay in Cash flow › Upcoming.
@@ -17,7 +18,7 @@ const account = (id: number) => props.accounts.find((a) => a.id === id)
   <section class="flex flex-col gap-3">
     <div class="flex items-center justify-between gap-4">
       <span class="text-xs tracking-wide text-muted uppercase">{{ t('recurring.panelTitle') }}</span>
-      <RouterLink :to="{ name: 'cashflow', query: { tab: 'upcoming' } }" class="text-sm font-bold text-primary">{{ t('recurring.manage') }}</RouterLink>
+      <RouterLink :to="cashflowTab('upcoming')" class="text-sm font-bold text-primary">{{ t('recurring.manage') }}</RouterLink>
     </div>
     <ul class="neu-surface flex flex-col px-5 py-2">
       <li v-for="item in items" :key="item.id" class="flex items-center gap-3 border-t border-default py-3 text-sm first:border-t-0">
