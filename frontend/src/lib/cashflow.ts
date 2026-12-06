@@ -48,7 +48,7 @@ export type TransactionFilter = (typeof TRANSACTION_FILTERS)[number]
 
 const FILTER_TESTS: Record<TransactionFilter, (transaction: Transaction) => boolean> = {
   all: () => true,
-  // As the Inbox: a move between your own accounts needs no category.
+  // As the API's uncategorized search: a move between your own accounts needs no category.
   uncategorized: (transaction) => transaction.category_id === null && !isOwnMove(transaction),
   transfers: isOwnMove,
   repayments: (transaction) => transaction.repayment_of != null,
@@ -152,4 +152,23 @@ export function monthRange(month: string): { date_from: string; date_to: string 
   const last = new Date(`${addMonths(month, 1)}T00:00:00Z`)
   last.setUTCDate(0)
   return { date_from: month, date_to: last.toISOString().slice(0, 10) }
+}
+
+/** The envelope a category fills: one linked to it or to its parent (an envelope filled by a
+ * category is filled by its subcategories too). */
+export function envelopeForCategory<E extends { category_ids: number[] }>(
+  categoryId: number | null,
+  parentOf: (categoryId: number) => number | null,
+  envelopes: E[],
+): E | undefined {
+  if (categoryId === null) return undefined
+  const parent = parentOf(categoryId)
+  return (
+    envelopes.find((envelope) => envelope.category_ids.includes(categoryId)) ??
+    (parent !== null ? envelopes.find((envelope) => envelope.category_ids.includes(parent)) : undefined)
+  )
+}
+
+export function isTransactionFilter(value: unknown): value is TransactionFilter {
+  return (TRANSACTION_FILTERS as readonly unknown[]).includes(value)
 }

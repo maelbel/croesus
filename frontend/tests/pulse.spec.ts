@@ -58,7 +58,7 @@ describe('pulseEntries', () => {
     const [one, many] = pulseEntries([item('uncategorized', { count: 1 }), item('uncategorized', { count: 14 })])
     expect(one.title).toBe('1 transaction waiting for a category')
     expect(many.title).toBe('14 transactions waiting for a category')
-    expect(many.to).toEqual({ name: 'cashflow-inbox' })
+    expect(many.to).toEqual({ name: 'cashflow-transactions', query: { filter: 'uncategorized' } })
   })
 
   it('links envelopes and accounts to their own page', () => {

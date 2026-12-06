@@ -74,6 +74,16 @@ export const useCategoriesStore = defineStore('categories', () => {
     })
   }
 
+  /** How many past transactions `rule` would sort if it were created now (added last) and the
+   * rules applied, leaving out the transaction it's made from. Nothing is saved. */
+  async function previewRule(rule: RuleCreate, excludeTransactionId?: number) {
+    const result = await api.post<{ changed: number }>('/cashflow/rules/preview', {
+      ...rule,
+      exclude_transaction_id: excludeTransactionId ?? null,
+    })
+    return result.changed
+  }
+
   /** Apply the rules to every past transaction (manual categories are never changed). */
   async function applyRules() {
     return (await api.post<{ changed: number }>('/cashflow/rules/apply', {})).changed
@@ -94,6 +104,7 @@ export const useCategoriesStore = defineStore('categories', () => {
     deleteRule,
     moveRule,
     testLabel,
+    previewRule,
     applyRules,
   }
 })

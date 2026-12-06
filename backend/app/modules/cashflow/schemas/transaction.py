@@ -48,4 +48,5 @@ class TransactionRead(BaseModel):
     )
     contribution_to: int | None = Field(default=None, description="Investment account it was paid into")
     repayment_of: int | None = Field(default=None, description="Loan it repaid")
+    recurring_of: int | None = Field(default=None, description="The recurring payment it's one of")
     created_at: datetime

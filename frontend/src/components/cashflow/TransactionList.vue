@@ -3,16 +3,15 @@ import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { Account, Currency, Transaction } from '../../api/types'
 import { groupByDay } from '../../lib/cashflow'
+import { categoryName, categoryPath } from '../../lib/categories'
 import { formatDayHeading, formatSignedCurrency } from '../../lib/format'
+import { useCategoriesStore } from '../../stores/categories'
 import { usePayeesStore } from '../../stores/payees'
 import { useTransactionRow } from '../../composables/useTransactionRow'
-import EllipsisMenu from '../EllipsisMenu.vue'
-import CategoryPicker from './CategoryPicker.vue'
-import type { AllocationKind } from './AllocationModal.vue'
 
 // Cash flow's transactions as the design lists them: grouped by day with each day's total, each
-// row with the payee, the bank's own label, a category chip and the amount. The chip picks the
-// category and the ⋯ menu keeps the row's other actions until the detail panel (#117).
+// row with the payee, the bank's own label, a category chip and the amount. Choosing a row opens
+// it in the detail panel, where everything about it can be changed.
 const props = defineProps<{
   /** Newest first, already filtered. */
   transactions: Transaction[]
@@ -23,112 +22,109 @@ const props = defineProps<{
   currency?: Currency
   /** Name each row's account (several are listed). */
   showAccount: boolean
+  /** The row open in the panel. */
+  selectedId: number | null
 }>()
 
-const emit = defineEmits<{
-  edit: [transaction: Transaction]
-  remove: [transaction: Transaction]
-  categorize: [transaction: Transaction, categoryId: number | null]
-  pair: [transaction: Transaction]
-  unpair: [transaction: Transaction]
-  allocate: [transaction: Transaction, kind: AllocationKind]
-  unallocate: [transaction: Transaction, kind: AllocationKind]
-}>()
+const emit = defineEmits<{ select: [transaction: Transaction] }>()
 
-const { t } = useI18n()
+const { t, te } = useI18n()
 const payeesStore = usePayeesStore()
-const { accountsById, allocation, transferRoute, menuItems } = useTransactionRow(
+const categoriesStore = useCategoriesStore()
+const { accountsById, allocation, transferRoute } = useTransactionRow(
   () => props.accounts,
   () => props.lookup,
-  {
-    edit: (transaction) => emit('edit', transaction),
-    remove: (transaction) => emit('remove', transaction),
-    pair: (transaction) => emit('pair', transaction),
-    unpair: (transaction) => emit('unpair', transaction),
-    allocate: (transaction, kind) => emit('allocate', transaction, kind),
-    unallocate: (transaction, kind) => emit('unallocate', transaction, kind),
-  },
 )
 
 const groups = computed(() => groupByDay(props.transactions))
 
-const payee = (transaction: Transaction) =>
-  transaction.payee_id !== null ? payeesStore.byId.get(transaction.payee_id) : undefined
-const name = (transaction: Transaction) => payee(transaction)?.name ?? transaction.label_clean
+const name = (transaction: Transaction) =>
+  (transaction.payee_id !== null ? payeesStore.byId.get(transaction.payee_id)?.name : undefined) ?? transaction.label_clean
 
-/** A move between your own accounts or a loan repayment shows what it is instead of a category. */
-function kindChip(transaction: Transaction): { label: string; detail: string | null } | null {
-  if (transaction.transfer_with !== null) return { label: t('transfers.badge'), detail: transferRoute(transaction) }
-  if (transaction.contribution_to !== null) return { label: t('allocations.contributionBadge'), detail: allocation(transaction) }
-  if (transaction.repayment_of !== null) return { label: t('allocations.repaymentBadge'), detail: allocation(transaction) }
-  return null
+/** The row's chip: what a move between your own accounts or a repayment is, else its category. */
+function chip(transaction: Transaction): { label: string; title: string | null; kind: 'move' | 'category' | 'none' } {
+  if (transaction.transfer_with !== null) return { label: t('transfers.badge'), title: transferRoute(transaction), kind: 'move' }
+  if (transaction.contribution_to !== null) return { label: t('allocations.contributionBadge'), title: allocation(transaction), kind: 'move' }
+  if (transaction.repayment_of !== null) return { label: t('allocations.repaymentBadge'), title: allocation(transaction), kind: 'move' }
+  const category = transaction.category_id !== null ? categoriesStore.byId.get(transaction.category_id) : undefined
+  if (!category) return { label: t('categories.none'), title: null, kind: 'none' }
+  return {
+    label: categoryName(category, t, te),
+    title: categoryPath(category, categoriesStore.byId, t, te),
+    kind: 'category',
+  }
+}
+
+const CHIP: Record<'move' | 'category' | 'none', string> = {
+  move: 'ring-accented text-subtle',
+  category: 'ring-accented text-toned',
+  none: 'ring-0 border border-dashed border-warning text-warning',
 }
 </script>
 
 <template>
   <div>
     <section v-for="group in groups" :key="group.day" :aria-label="formatDayHeading(group.day)">
-      <div class="flex justify-between gap-3 bg-default/60 px-4 py-2.5 sm:px-5 text-xs font-bold tracking-wide text-muted uppercase">
+      <div class="flex justify-between gap-3 bg-default/60 px-4 py-2.5 text-xs font-bold tracking-wide text-muted uppercase sm:px-5">
         <span>{{ formatDayHeading(group.day) }}</span>
         <span v-if="currency">{{ formatSignedCurrency(group.total, currency) }}</span>
       </div>
       <ul>
-        <li
-          v-for="transaction in group.transactions"
-          :key="transaction.id"
-          class="grid min-h-16 grid-cols-[36px_minmax(0,1fr)_auto_auto] items-center gap-x-2.5 gap-y-1.5 border-t border-default px-4 py-3 sm:gap-x-3.5 sm:px-5 sm:grid-cols-[36px_minmax(0,1fr)_auto_auto_auto]"
-        >
-          <UAvatar
-            :text="name(transaction).charAt(0).toUpperCase()"
-            size="lg"
-            :ui="{ root: 'bg-accented', fallback: 'font-extrabold text-subtle' }"
-            aria-hidden="true"
-          />
+        <li v-for="transaction in group.transactions" :key="transaction.id" class="border-t border-default">
+          <!-- A row, not a pill: style.css rounds every Nuxt UI button, hence the important radius. -->
+          <UButton
+            color="neutral"
+            variant="ghost"
+            :aria-pressed="transaction.id === selectedId"
+            class="grid min-h-16 w-full grid-cols-[36px_minmax(0,1fr)_auto] items-center gap-x-2.5 gap-y-1.5 !rounded-none border-l-[3px] px-4 py-3 text-left font-normal sm:grid-cols-[36px_minmax(0,1fr)_auto_auto] sm:gap-x-3.5 sm:px-5"
+            :class="transaction.id === selectedId ? 'border-primary bg-accented hover:bg-accented' : 'border-transparent'"
+            @click="emit('select', transaction)"
+          >
+            <UAvatar
+              :text="name(transaction).charAt(0).toUpperCase()"
+              size="lg"
+              :ui="{ root: 'bg-accented', fallback: 'font-extrabold text-subtle' }"
+              aria-hidden="true"
+            />
 
-          <!-- Bank text is untrusted: always rendered as plain text, never as HTML. -->
-          <div class="min-w-0">
-            <ULink
-              v-if="payee(transaction)"
-              :to="{ name: 'payee', params: { id: transaction.payee_id } }"
-              class="block truncate text-[15px] font-bold text-default hover:underline"
-            >
-              {{ name(transaction) }}
-            </ULink>
-            <span v-else class="block truncate text-[15px] font-bold">{{ name(transaction) }}</span>
-            <span class="block truncate font-mono text-xs text-muted" :title="transaction.label">{{ transaction.label }}</span>
-            <span v-if="transaction.note" class="block truncate text-xs text-muted">{{ transaction.note }}</span>
-          </div>
-
-          <!-- On a phone the chip goes under the name, so the amount keeps its column. -->
-          <div class="col-start-2 row-start-2 flex items-center gap-1 sm:col-start-3 sm:row-start-1">
-            <UTooltip v-if="kindChip(transaction)" :text="kindChip(transaction)?.detail ?? undefined" :disabled="!kindChip(transaction)?.detail">
-              <UBadge variant="outline" color="neutral" class="rounded-full px-2.5 py-1 text-xs font-bold text-subtle ring-accented">
-                {{ kindChip(transaction)?.label }}
-              </UBadge>
-            </UTooltip>
-            <template v-else>
-              <CategoryPicker
-                chip
-                :model-value="transaction.category_id"
-                size="xs"
-                @update:model-value="emit('categorize', transaction, $event)"
-              />
-              <UTooltip v-if="transaction.category_source === 'rule'" :text="t('categories.setByRule')">
-                <UIcon name="i-lucide-wand-sparkles" class="text-muted" />
-              </UTooltip>
-            </template>
-          </div>
-
-          <div class="col-start-3 row-start-1 text-right sm:min-w-24 sm:col-start-4">
-            <span class="block text-[15px] font-extrabold whitespace-nowrap" :class="Number(transaction.amount) > 0 ? 'text-primary' : 'text-highlighted'">
-              {{ formatSignedCurrency(Number(transaction.amount), accountsById.get(transaction.account_id)?.currency) }}
+            <!-- Bank text is untrusted: always rendered as plain text, never as HTML. -->
+            <span class="min-w-0">
+              <span class="block truncate text-[15px] font-bold text-highlighted">{{ name(transaction) }}</span>
+              <span class="block truncate font-mono text-xs text-muted">{{ transaction.label }}</span>
+              <span v-if="transaction.note" class="block truncate text-xs text-muted">{{ transaction.note }}</span>
             </span>
-            <span v-if="showAccount" class="hidden truncate text-xs text-muted sm:block">{{ accountsById.get(transaction.account_id)?.name }}</span>
-          </div>
 
-          <div class="col-start-4 row-start-1 sm:col-start-5">
-            <EllipsisMenu :items="menuItems(transaction)" size="xs" />
-          </div>
+            <!-- On a phone the chip goes under the name, so the amount keeps its column. -->
+            <span class="col-start-2 row-start-2 flex items-center gap-1 sm:col-start-3 sm:row-start-1">
+              <UBadge
+                variant="outline"
+                color="neutral"
+                class="max-w-40 rounded-full px-2.5 py-1 text-xs font-bold"
+                :class="CHIP[chip(transaction).kind]"
+                :title="chip(transaction).title ?? undefined"
+              >
+                <span class="truncate">{{ chip(transaction).label }}</span>
+              </UBadge>
+              <UIcon
+                v-if="transaction.category_source === 'rule' && chip(transaction).kind === 'category'"
+                name="i-lucide-wand-sparkles"
+                class="text-muted"
+                :aria-label="t('categories.setByRule')"
+              />
+            </span>
+
+            <span class="col-start-3 row-start-1 text-right sm:col-start-4 sm:min-w-24">
+              <span
+                class="block text-[15px] font-extrabold whitespace-nowrap"
+                :class="Number(transaction.amount) > 0 ? 'text-primary' : 'text-highlighted'"
+              >
+                {{ formatSignedCurrency(Number(transaction.amount), accountsById.get(transaction.account_id)?.currency) }}
+              </span>
+              <span v-if="showAccount" class="hidden truncate text-xs text-muted sm:block">
+                {{ accountsById.get(transaction.account_id)?.name }}
+              </span>
+            </span>
+          </UButton>
         </li>
       </ul>
     </section>

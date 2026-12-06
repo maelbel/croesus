@@ -98,6 +98,18 @@ class RuleTest(BaseModel):
     account_id: int | None = None
 
 
+class RulePreview(RuleBase):
+    """A rule not saved yet, to see what it would do."""
+
+    exclude_transaction_id: int | None = Field(
+        default=None, description="Leave this transaction out of the count (the one the rule is made from)"
+    )
+
+
+class RulePreviewResult(BaseModel):
+    changed: int = Field(description="Past transactions whose category it would change, as Apply rules would")
+
+
 class RuleTestResult(BaseModel):
     """The rule that would set the category (`rule_id`), and the payee a rule would set."""
 

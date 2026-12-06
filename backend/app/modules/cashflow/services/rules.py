@@ -93,6 +93,31 @@ def first_match(
     )
 
 
+def preview_rule(db: Session, user_id: int, candidate: Rule, exclude_transaction_id: int | None = None) -> int:
+    """How many transactions would change category if `candidate` were added after every other
+    rule and the rules applied: a dry run of apply_rules for what this rule alone decides. Nothing
+    is saved."""
+    active = matchers(db, user_id)
+    added = Matcher.of(candidate)
+    if candidate.category_id is None or not candidate.enabled:
+        return 0
+    query = db.query(Transaction).filter(
+        Transaction.user_id == user_id,
+        Transaction.category_source.is_distinct_from(CategorySource.MANUAL),
+    )
+    if exclude_transaction_id is not None:
+        query = query.filter(Transaction.id != exclude_transaction_id)
+    changed = 0
+    for transaction in query:
+        args = (transaction.label_clean, transaction.amount, transaction.account_id)
+        # Rules already in place win: the new one only decides where none of them matches.
+        if first_match(active, *args) is not None or not added.matches(*args):
+            continue
+        if (transaction.category_id, transaction.category_source) != (candidate.category_id, CategorySource.RULE):
+            changed += 1
+    return changed
+
+
 def apply_rules(db: Session, user_id: int, transaction_ids: list[int] | None = None) -> int:
     """Apply the user's rules to their transactions (or only `transaction_ids`). Categories set
     by hand are skipped; a rule's payee replaces the one guessed from the label. Returns how many

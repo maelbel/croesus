@@ -233,6 +233,13 @@ def household(user):
 
 
 class TestConfirmAndDismiss:
+    def test_each_payment_says_which_recurring_payment_it_belongs_to(self, household):
+        client, checking, _, items = household
+        rent = items["LOYER"]
+        listed = client.get("/cashflow/transactions", params={"account_id": checking}).json()
+        assert {t["label"]: t["recurring_of"] for t in listed if t["date"] == "2026-10-05"} == {"PRLV SEPA LOYER": rent["id"]}
+        assert all(t["recurring_of"] is not None for t in listed)
+
     def test_suggestions_wait_for_the_user(self, user):
         account = _account(user)
         _monthly(user, account, "-10.99", "PRLV MUSIQUE PLUS", 2)

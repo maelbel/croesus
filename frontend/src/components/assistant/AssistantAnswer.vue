@@ -51,7 +51,7 @@ const chips = computed(() => [...new Set(props.message.tools.map(chip))])
           <strong class="text-primary">{{ t('assistant.proposal.label') }}</strong> · {{ proposalText(proposal, categoryLabel(proposal.category_id) ?? proposal.category) }}
         </p>
         <UButton
-          :to="cashflowTab('inbox', { transaction: String(proposal.transaction_id), category: String(proposal.category_id) })"
+          :to="cashflowTab('transactions', { transaction: String(proposal.transaction_id), category: String(proposal.category_id) })"
           color="primary"
           class="min-h-11 rounded-full px-4 text-[13px] font-extrabold"
         >

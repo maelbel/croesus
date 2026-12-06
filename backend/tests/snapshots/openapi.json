@@ -4091,6 +4091,142 @@
         "title": "RuleOrder",
         "type": "object"
       },
+      "RulePreview": {
+        "description": "A rule not saved yet, to see what it would do.",
+        "properties": {
+          "account_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Id"
+          },
+          "amount_max": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,12}|(?=[\\d.]{1,15}0*$)\\d{0,12}\\.\\d{0,2}0*$)",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount Max"
+          },
+          "amount_min": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,12}|(?=[\\d.]{1,15}0*$)\\d{0,12}\\.\\d{0,2}0*$)",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount Min"
+          },
+          "category_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Category Id"
+          },
+          "contribution_account_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Contribution Account Id"
+          },
+          "enabled": {
+            "default": true,
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "exclude_transaction_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Leave this transaction out of the count (the one the rule is made from)",
+            "title": "Exclude Transaction Id"
+          },
+          "label_operator": {
+            "$ref": "#/components/schemas/LabelOperator"
+          },
+          "label_value": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Label Value",
+            "type": "string"
+          },
+          "payee_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payee Id"
+          },
+          "repayment_liability_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Repayment Liability Id"
+          }
+        },
+        "required": [
+          "label_operator",
+          "label_value"
+        ],
+        "title": "RulePreview",
+        "type": "object"
+      },
+      "RulePreviewResult": {
+        "properties": {
+          "changed": {
+            "description": "Past transactions whose category it would change, as Apply rules would",
+            "title": "Changed",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "changed"
+        ],
+        "title": "RulePreviewResult",
+        "type": "object"
+      },
       "RuleRead": {
         "properties": {
           "account_id": {
@@ -4860,6 +4996,18 @@
               }
             ],
             "title": "Payee Id"
+          },
+          "recurring_of": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The recurring payment it's one of",
+            "title": "Recurring Of"
           },
           "repayment_of": {
             "anyOf": [
@@ -7837,6 +7985,48 @@
         ]
       }
     },
+    "/cashflow/rules/preview": {
+      "post": {
+        "description": "How many past transactions a rule would sort if it were created now (added last) and the\nrules applied: the count \"Make it a rule?\" shows. Nothing is saved.",
+        "operationId": "preview_new_rule_cashflow_rules_preview_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RulePreview"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RulePreviewResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview New Rule",
+        "tags": [
+          "cashflow"
+        ]
+      }
+    },
     "/cashflow/rules/test": {
       "post": {
         "description": "Which rule (and so which category), and which payee, a bank label would get, without\nsaving anything.",
@@ -8466,6 +8656,49 @@
           }
         },
         "summary": "Update Item",
+        "tags": [
+          "cashflow"
+        ]
+      }
+    },
+    "/cashflow/transactions/{transaction_id}": {
+      "get": {
+        "description": "One transaction, with its links as in the list (e.g. to open a link to it on its own month).",
+        "operationId": "get_transaction_cashflow_transactions__transaction_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "transaction_id",
+            "required": true,
+            "schema": {
+              "title": "Transaction Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransactionRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Transaction",
         "tags": [
           "cashflow"
         ]

@@ -15,6 +15,8 @@ from app.modules.cashflow.schemas.category import (
     CategoryUpdate,
     RuleCreate,
     RuleOrder,
+    RulePreview,
+    RulePreviewResult,
     RuleRead,
     RuleTest,
     RuleTestResult,
@@ -36,6 +38,7 @@ from app.modules.cashflow.services.rules import (
     compile_pattern,
     first_match,
     matchers,
+    preview_rule,
 )
 from app.platform.links import remove_links_of_many
 
@@ -214,6 +217,20 @@ def test_rules(payload: RuleTest, db: Session = Depends(get_db), user: User = De
         rule_id=rule.id if rule else None,
         category_id=rule.category_id if rule else None,
         payee_id=payee_rule.payee_id if payee_rule else None,
+    )
+
+
+@router.post("/rules/preview", response_model=RulePreviewResult)
+def preview_new_rule(payload: RulePreview, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """How many past transactions a rule would sort if it were created now (added last) and the
+    rules applied: the count "Make it a rule?" shows. Nothing is saved."""
+    fields = payload.model_dump(exclude={"exclude_transaction_id"})
+    _check_rule_targets(db, user, fields)
+    compile_pattern(payload.label_operator, payload.label_value)
+    # Never added to the session: only matched against, then dropped.
+    candidate = Rule(user_id=user.id, position=0, **fields)
+    return RulePreviewResult(
+        changed=preview_rule(db, user.id, candidate, payload.exclude_transaction_id)
     )
 
 

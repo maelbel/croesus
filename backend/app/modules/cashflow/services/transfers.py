@@ -75,11 +75,11 @@ def not_spending_ids_select(user_id: int):
 
 
 def annotate(db: Session, user_id: int, transactions: list[Transaction]) -> list[Transaction]:
-    """Set `transfer_with`, `contribution_to` (account) and `repayment_of` (liability) on each
-    transaction for the API response."""
+    """Set `transfer_with`, `contribution_to` (account), `repayment_of` (liability) and
+    `recurring_of` (the recurring payment it's one of) on each transaction for the API response."""
     ids = [t.id for t in transactions]
     pairs = paired_ids(db, user_id, ids)
-    targets: dict[str, dict[int, int]] = {"contribution": {}, "repayment": {}}
+    targets: dict[str, dict[int, int]] = {"contribution": {}, "repayment": {}, "recurring": {}}
     if ids:
         for link in db.query(Link).filter(
             Link.user_id == user_id,
@@ -92,6 +92,7 @@ def annotate(db: Session, user_id: int, transactions: list[Transaction]) -> list
         transaction.transfer_with = pairs.get(transaction.id)
         transaction.contribution_to = targets["contribution"].get(transaction.id)
         transaction.repayment_of = targets["repayment"].get(transaction.id)
+        transaction.recurring_of = targets["recurring"].get(transaction.id)
     return transactions
 
 
