@@ -62,11 +62,10 @@ describe('Cash flow tabs', () => {
     }
   })
 
-  it('leave a payee’s own page where it was', async () => {
+  it('open a payee’s own page as its details in the Payees tab', async () => {
     const router = testRouter()
     await router.push('/cashflow/payees/12')
-    expect(router.currentRoute.value.name).toBe('payee')
-    expect(router.currentRoute.value.params.id).toBe('12')
+    expect(router.currentRoute.value.fullPath).toBe('/cashflow/payees?payee=12')
   })
 
   it('link to a tab by name, with its own query', () => {

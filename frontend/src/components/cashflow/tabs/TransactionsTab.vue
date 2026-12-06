@@ -156,6 +156,7 @@ const slideoverOpen = computed({
 async function openFromLink() {
   const linked = route.query.filter
   if (isTransactionFilter(linked)) filter.value = linked
+  if (typeof route.query.search === 'string') search.value = route.query.search
   const transactionId = Number(route.query.transaction)
   if (!transactionId) return
   try {

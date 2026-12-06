@@ -158,11 +158,28 @@ export interface Payee {
   /** Net total, transfers between your own accounts left out. */
   total: string
   last_date: string | null
+  /** The category most of its transactions have. */
+  top_category_id: number | null
+  /** Net total over the last six months, the current one included. */
+  six_month_total: string
+  /** The bank labels it was built from, without dates and card numbers, most frequent first. */
+  labels: string[]
+  /** The rule that gives its transactions their category, and that rule's category. */
+  rule_id: number | null
+  default_category_id: number | null
+}
+
+/** Two payees that look like the same one: `payee` would merge into `into`. */
+export interface PayeeDuplicate {
+  payee: { id: number; name: string }
+  /** Its most frequent bank label, as the suggestion quotes it. */
+  label: string | null
+  transaction_count: number
+  into: { id: number; name: string }
 }
 
 export interface PayeeDetail extends Payee {
   monthly: { month: string; total: string }[]
-  top_category_id: number | null
   /** Loans its transactions repay. */
   repaid_liability_ids: number[]
   /** Your accounts its transactions pay into. */

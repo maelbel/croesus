@@ -14,7 +14,7 @@ import {
 const CASHFLOW_TAB_PAGES: Record<CashflowTab, RouteRecordSingleView['component']> = {
   transactions: () => import('../components/cashflow/tabs/TransactionsTab.vue'),
   upcoming: () => import('../components/cashflow/tabs/UpcomingTab.vue'),
-  payees: () => import('../components/cashflow/PayeesList.vue'),
+  payees: () => import('../components/cashflow/tabs/PayeesTab.vue'),
   categories: () => import('../components/cashflow/tabs/CategoriesTab.vue'),
   imports: () => import('../components/cashflow/tabs/ImportsTab.vue'),
 }
@@ -68,11 +68,10 @@ export const routes: RouteRecordRaw[] = [
     ],
   },
   {
+    // A payee's own page is now its details in the Payees tab: links to it keep working.
     path: '/cashflow/payees/:id',
     name: 'payee',
-    component: () => import('../pages/PayeePage.vue'),
-    props: true,
-    // Titled with the payee's own name (see usePageTitle in PayeePage.vue).
+    redirect: (to) => ({ name: cashflowRouteName('payees'), query: { payee: String(to.params.id) } }),
   },
   {
     path: '/liabilities',
