@@ -304,7 +304,7 @@ async function deleteAllData() {
         </div>
         <div
           v-if="assistantNeedsSetup"
-          class="flex flex-wrap items-center gap-3 rounded-[16px] border border-dashed border-primary/45 bg-primary/6 px-5 py-4 text-sm"
+          class="flex flex-wrap items-center gap-3 rounded-2xl border border-dashed border-primary/45 bg-primary/6 px-5 py-4 text-sm"
         >
           <span class="flex-[1_1_260px]">{{ t('settings.assistantSetupBanner') }}</span>
           <UButton color="primary" class="min-h-11 rounded-full px-4 text-[13px] font-extrabold" @click="activeCategory = 'assistant'">

@@ -11,6 +11,23 @@
   --font-mono: 'JetBrains Mono', ui-monospace, monospace;
 }
 
+/* The design's corners: 12px for inner boxes and icons, 16px for cards. Nuxt UI derives the whole
+   Tailwind radius scale from --ui-radius (16px here, for its pill buttons), which made rounded-xl
+   48px and rounded-2xl 64px; these two are pinned instead. Its components keep --ui-radius. */
+@theme {
+  --radius-xl: 12px;
+  --radius-2xl: 16px;
+}
+
+/* Colours the design uses that Nuxt UI has no token for, switched by the theme below:
+   text-subtle (hint icons, initials), bg-chart-muted (the grey bars next to the accent), and
+   hover:text-link-hover (text links). */
+@theme inline {
+  --color-subtle: var(--app-text-subtle);
+  --color-chart-muted: var(--app-chart-muted);
+  --color-link-hover: var(--app-link-hover);
+}
+
 /* Nuxt UI's Vite/Vue-plugin integration (no full Nuxt build) doesn't
    auto-generate literal --ui-color-<name>-<shade> values from app.config.ts
    the way the full Nuxt module does — it only wires up the Tailwind alias
@@ -104,7 +121,11 @@
   --ui-bg-accented: #1e1e22;
   --ui-text: #fafafa;
   --ui-text-muted: #8c8c95;
-  --ui-text-toned: #8c8c95;
+  /* Secondary text, a step brighter than muted (the design's #c9c9cf). */
+  --ui-text-toned: #c9c9cf;
+  --app-text-subtle: #a9a9b2;
+  --app-chart-muted: #6b6b75;
+  --app-link-hover: #7fe0bf;
   --ui-text-highlighted: #fafafa;
   --ui-border: rgba(255, 255, 255, 0.07);
   --ui-border-muted: rgba(255, 255, 255, 0.07);
@@ -124,7 +145,11 @@
   --ui-bg-accented: #f1f0ee;
   --ui-text: #0c0c0e;
   --ui-text-muted: #63636b;
-  --ui-text-toned: #63636b;
+  /* The design is dark only: a step darker than muted here, for the same emphasis on near-white. */
+  --ui-text-toned: #3f3f46;
+  --app-text-subtle: #52525a;
+  --app-chart-muted: #b8b8c0;
+  --app-link-hover: color-mix(in srgb, #0b6b50 78%, black);
   --ui-text-highlighted: #0c0c0e;
   --ui-border: rgba(0, 0, 0, 0.09);
   --ui-border-muted: rgba(0, 0, 0, 0.09);
@@ -205,12 +230,12 @@ span[data-slot='base'] {
    background contrast alone, no borders/rules, matching the design file. */
 .neu-surface {
   border: none;
-  border-radius: 18px;
+  border-radius: 16px;
   background: var(--ui-bg-elevated);
 }
 .neu-inset {
   border: none;
-  border-radius: 14px;
+  border-radius: 12px;
   background: var(--ui-bg-accented);
 }
 .neu-flat {

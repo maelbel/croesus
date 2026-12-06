@@ -122,5 +122,5 @@ export function pulseEntries(items: PulseItem[]): PulseEntry[] {
 export const PULSE_LEVEL_STYLE: Record<PulseItem['level'], { icon: string; color: string }> = {
   alert: { icon: 'i-lucide-triangle-alert', color: 'text-rust' },
   warning: { icon: 'i-lucide-circle-alert', color: 'text-warning' },
-  hint: { icon: 'i-lucide-lightbulb', color: 'text-muted' },
+  hint: { icon: 'i-lucide-lightbulb', color: 'text-subtle' },
 }

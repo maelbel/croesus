@@ -94,7 +94,7 @@ async function removeCurrent() {
 </script>
 
 <template>
-  <div class="mx-auto flex w-full max-w-[1360px] flex-wrap items-start gap-5">
+  <div class="flex w-full flex-wrap items-start gap-5">
     <PageLoadingSkeleton v-if="loading" :rows="6" class="w-full" />
 
     <template v-else>

@@ -66,7 +66,7 @@ async function toggle(key: keyof AssistantReads, on: boolean) {
           :key="item.conversation.id"
           type="button"
           :aria-current="store.current?.id === item.conversation.id ? 'true' : undefined"
-          class="block min-h-11 w-full cursor-pointer rounded-[12px] px-3 py-2.5 text-left"
+          class="block min-h-11 w-full cursor-pointer rounded-xl px-3 py-2.5 text-left"
           :class="store.current?.id === item.conversation.id ? 'bg-accented' : 'hover:bg-accented/60'"
           @click="emit('open', item.conversation.id)"
         >
@@ -95,7 +95,7 @@ async function toggle(key: keyof AssistantReads, on: boolean) {
       </label>
       <p class="mt-2.5 border-t border-default pt-3 text-[13px] text-muted">{{ t('assistant.canDo.footer') }}</p>
       <p class="mt-2 text-[13px]">
-        <RouterLink :to="{ name: 'settings', query: { section: 'assistant' } }" class="font-bold text-primary no-underline">
+        <RouterLink :to="{ name: 'settings', query: { section: 'assistant' } }" class="font-bold text-primary no-underline hover:text-link-hover">
           {{ t('assistant.settingsLink') }}
         </RouterLink>
       </p>
