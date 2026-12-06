@@ -32,6 +32,21 @@ def get_total_liabilities(
     return total, unconverted
 
 
+def latest_valuations(db: Session, user_id: int) -> dict[int, Valuation]:
+    """Each account's latest valuation (the latest entry of its latest day), by account id."""
+    rows = (
+        db.query(Valuation)
+        .options(joinedload(Valuation.account))
+        .filter(Valuation.user_id == user_id)
+        .order_by(Valuation.account_id, Valuation.date.desc(), Valuation.id.desc())
+        .all()
+    )
+    latest: dict[int, Valuation] = {}
+    for valuation in rows:
+        latest.setdefault(valuation.account_id, valuation)
+    return latest
+
+
 def get_current_net_worth(db: Session, user_id: int, reference_currency: str | None = None) -> dict:
     """Latest known valuation of each account, minus total liabilities. All
     values converted into reference_currency (default: settings.reference_currency)
@@ -43,20 +58,9 @@ def get_current_net_worth(db: Session, user_id: int, reference_currency: str | N
     the figures are partial rather than silently wrong."""
     reference_currency = reference_currency or get_settings().reference_currency
 
-    latest_per_account = (
-        db.query(Valuation)
-        .options(joinedload(Valuation.account))
-        .filter(Valuation.user_id == user_id)
-        .order_by(Valuation.account_id, Valuation.date.desc(), Valuation.id.desc())
-        .all()
-    )
-    seen: set[int] = set()
     total_assets = Decimal(0)
     unconverted_accounts: list[int] = []
-    for valuation in latest_per_account:
-        if valuation.account_id in seen:
-            continue
-        seen.add(valuation.account_id)
+    for valuation in latest_valuations(db, user_id).values():
         try:
             total_assets += fx.convert(db, valuation.value, valuation.account.currency, reference_currency)
         except fx.FxRateUnavailableError:

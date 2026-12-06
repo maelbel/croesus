@@ -24,6 +24,9 @@ from app.core.users import (
     get_or_create_user,
     get_user,
 )
+from app.modules.assistant.manifest import MANIFESTS as ASSISTANT_APPS
+from app.modules.assistant.pulse import register_pulse as register_assistant_pulse
+from app.modules.assistant.routes import assistant
 from app.modules.auth.routes import auth
 from app.modules.budget.manifest import MANIFESTS as BUDGET_APPS
 from app.modules.budget.pulse import register_pulse as register_envelopes_pulse
@@ -225,13 +228,15 @@ app.include_router(cashflow_allocations.router)
 app.include_router(cashflow_recurring.router)
 app.include_router(cashflow_stats.router)
 app.include_router(pulse.router)
+app.include_router(assistant.router)
 
-register_apps(*PULSE_APPS, *DASHBOARD_APPS, *WEALTH_APPS, *CASHFLOW_APPS, *BUDGET_APPS)
+register_apps(*PULSE_APPS, *DASHBOARD_APPS, *WEALTH_APPS, *CASHFLOW_APPS, *BUDGET_APPS, *ASSISTANT_APPS)
 register_cashflow_handlers()
 # Pulse lists items in this order within each level.
 register_cashflow_pulse()
 register_envelopes_pulse()
 register_accounts_pulse()
+register_assistant_pulse()
 
 
 @app.get("/health")

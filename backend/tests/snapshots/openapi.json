@@ -277,6 +277,87 @@
         "title": "AccountUpdate",
         "type": "object"
       },
+      "ActivityKind": {
+        "enum": [
+          "test",
+          "chat",
+          "category_suggestions",
+          "payee_suggestions",
+          "monthly_recap"
+        ],
+        "title": "ActivityKind",
+        "type": "string"
+      },
+      "ActivityRead": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ActivityKind"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          },
+          "provider": {
+            "$ref": "#/components/schemas/ProviderKind"
+          },
+          "tools": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tools",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "provider",
+          "model",
+          "tools",
+          "ok",
+          "error",
+          "created_at"
+        ],
+        "title": "ActivityRead",
+        "type": "object"
+      },
+      "ActivitySummary": {
+        "properties": {
+          "proposals_confirmed_this_month": {
+            "title": "Proposals Confirmed This Month",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "proposals_confirmed_this_month"
+        ],
+        "title": "ActivitySummary",
+        "type": "object"
+      },
       "AppRead": {
         "properties": {
           "can_hide": {
@@ -1087,6 +1168,59 @@
         "title": "CategorySpendingRead",
         "type": "object"
       },
+      "CategorySuggestionRead": {
+        "properties": {
+          "category_id": {
+            "title": "Category Id",
+            "type": "integer"
+          },
+          "rule_contains": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Text for a 'contains' rule; null when no rule is suggested",
+            "title": "Rule Contains"
+          },
+          "transaction_id": {
+            "title": "Transaction Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "transaction_id",
+          "category_id",
+          "rule_contains"
+        ],
+        "title": "CategorySuggestionRead",
+        "type": "object"
+      },
+      "CategorySuggestionsRequest": {
+        "properties": {
+          "transaction_ids": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "maxItems": 30,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Left out: the newest uncategorized transactions",
+            "title": "Transaction Ids"
+          }
+        },
+        "title": "CategorySuggestionsRequest",
+        "type": "object"
+      },
       "CategoryUpdate": {
         "properties": {
           "name": {
@@ -1129,6 +1263,50 @@
         "title": "CategoryUpdate",
         "type": "object"
       },
+      "ConfirmationCreate": {
+        "description": "Proposals the user just accepted, reported by the app where they did it.",
+        "properties": {
+          "count": {
+            "default": 1,
+            "maximum": 500.0,
+            "minimum": 1.0,
+            "title": "Count",
+            "type": "integer"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/ProposalKind"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "ConfirmationCreate",
+        "type": "object"
+      },
+      "ConnectionTest": {
+        "properties": {
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error"
+          },
+          "ok": {
+            "title": "Ok",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "ok"
+        ],
+        "title": "ConnectionTest",
+        "type": "object"
+      },
       "ContributionSet": {
         "properties": {
           "account_id": {
@@ -1140,6 +1318,84 @@
           "account_id"
         ],
         "title": "ContributionSet",
+        "type": "object"
+      },
+      "ConversationDetail": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "messages": {
+            "items": {
+              "$ref": "#/components/schemas/MessageRead"
+            },
+            "title": "Messages",
+            "type": "array"
+          },
+          "question_count": {
+            "title": "Question Count",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "question_count",
+          "created_at",
+          "updated_at",
+          "messages"
+        ],
+        "title": "ConversationDetail",
+        "type": "object"
+      },
+      "ConversationRead": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "question_count": {
+            "title": "Question Count",
+            "type": "integer"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "question_count",
+          "created_at",
+          "updated_at"
+        ],
+        "title": "ConversationRead",
         "type": "object"
       },
       "CsvLayout": {
@@ -1749,6 +2005,31 @@
           "amount"
         ],
         "title": "ExpectedPaymentRead",
+        "type": "object"
+      },
+      "Extras": {
+        "description": "What it adds to the other apps.",
+        "properties": {
+          "category_suggestions": {
+            "default": true,
+            "description": "Cash flow, for transactions no rule matched",
+            "title": "Category Suggestions",
+            "type": "boolean"
+          },
+          "monthly_recap": {
+            "default": true,
+            "description": "Pulse",
+            "title": "Monthly Recap",
+            "type": "boolean"
+          },
+          "payee_cleanup": {
+            "default": false,
+            "description": "Cash flow",
+            "title": "Payee Cleanup",
+            "type": "boolean"
+          }
+        },
+        "title": "Extras",
         "type": "object"
       },
       "FileInspection": {
@@ -2540,6 +2821,60 @@
         "title": "LoginRequest",
         "type": "object"
       },
+      "MessageRead": {
+        "properties": {
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "proposals": {
+            "description": "What an answer proposes; nothing is applied",
+            "items": {
+              "$ref": "#/components/schemas/ProposalRead"
+            },
+            "title": "Proposals",
+            "type": "array"
+          },
+          "role": {
+            "$ref": "#/components/schemas/MessageRole"
+          },
+          "tools": {
+            "description": "An answer's tools, in call order: where its figures come from",
+            "items": {
+              "$ref": "#/components/schemas/ToolUseRead"
+            },
+            "title": "Tools",
+            "type": "array"
+          }
+        },
+        "required": [
+          "id",
+          "role",
+          "content",
+          "tools",
+          "proposals",
+          "created_at"
+        ],
+        "title": "MessageRead",
+        "type": "object"
+      },
+      "MessageRole": {
+        "enum": [
+          "user",
+          "assistant"
+        ],
+        "title": "MessageRole",
+        "type": "string"
+      },
       "MonthStatsRead": {
         "properties": {
           "income": {
@@ -2655,6 +2990,40 @@
           "average_spending"
         ],
         "title": "MonthlyStats",
+        "type": "object"
+      },
+      "OutboundDataRead": {
+        "properties": {
+          "fields": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Fields",
+            "type": "array"
+          },
+          "scope": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The read switch that allows it (see ReadPermissions); null: always sent",
+            "title": "Scope"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "fields",
+          "scope"
+        ],
+        "title": "OutboundDataRead",
         "type": "object"
       },
       "PayeeDetail": {
@@ -2811,6 +3180,29 @@
         "title": "PayeeRename",
         "type": "object"
       },
+      "PayeeSuggestionRead": {
+        "properties": {
+          "current_name": {
+            "title": "Current Name",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "payee_id": {
+            "title": "Payee Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "payee_id",
+          "current_name",
+          "name"
+        ],
+        "title": "PayeeSuggestionRead",
+        "type": "object"
+      },
       "PreviewRow": {
         "properties": {
           "amount": {
@@ -2939,6 +3331,40 @@
         "title": "PriceRefreshResult",
         "type": "object"
       },
+      "Privacy": {
+        "description": "What a provider can receive: `sent` entries whose scope is switched off are not sent.\nOllama runs on your own machine or network; the others are third parties.",
+        "properties": {
+          "is_cloud": {
+            "title": "Is Cloud",
+            "type": "boolean"
+          },
+          "never_sent": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Never Sent",
+            "type": "array"
+          },
+          "provider": {
+            "$ref": "#/components/schemas/ProviderKind"
+          },
+          "sent": {
+            "items": {
+              "$ref": "#/components/schemas/OutboundDataRead"
+            },
+            "title": "Sent",
+            "type": "array"
+          }
+        },
+        "required": [
+          "provider",
+          "is_cloud",
+          "sent",
+          "never_sent"
+        ],
+        "title": "Privacy",
+        "type": "object"
+      },
       "ProjectedDayRead": {
         "properties": {
           "balance": {
@@ -2958,6 +3384,94 @@
         ],
         "title": "ProjectedDayRead",
         "type": "object"
+      },
+      "ProposalKind": {
+        "enum": [
+          "category",
+          "rule",
+          "payee_name"
+        ],
+        "title": "ProposalKind",
+        "type": "string"
+      },
+      "ProposalRead": {
+        "description": "A category proposed for an uncategorized transaction, to review in Cash flow. The figures\nare Croesus's: the category's spending that month, now and once the transaction is in it.",
+        "properties": {
+          "amount": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Amount",
+            "type": "string"
+          },
+          "category": {
+            "title": "Category",
+            "type": "string"
+          },
+          "category_id": {
+            "title": "Category Id",
+            "type": "integer"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "kind": {
+            "const": "category",
+            "title": "Kind",
+            "type": "string"
+          },
+          "month": {
+            "format": "date",
+            "title": "Month",
+            "type": "string"
+          },
+          "month_spent": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Month Spent",
+            "type": "string"
+          },
+          "month_spent_after": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Month Spent After",
+            "type": "string"
+          },
+          "payee": {
+            "title": "Payee",
+            "type": "string"
+          },
+          "transaction_id": {
+            "title": "Transaction Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "kind",
+          "transaction_id",
+          "category_id",
+          "category",
+          "payee",
+          "date",
+          "amount",
+          "currency",
+          "month",
+          "month_spent",
+          "month_spent_after"
+        ],
+        "title": "ProposalRead",
+        "type": "object"
+      },
+      "ProviderKind": {
+        "enum": [
+          "ollama",
+          "openai_compatible",
+          "anthropic"
+        ],
+        "title": "ProviderKind",
+        "type": "string"
       },
       "PulseItemRead": {
         "properties": {
@@ -3037,6 +3551,120 @@
           "items"
         ],
         "title": "PulseRead",
+        "type": "object"
+      },
+      "Question": {
+        "properties": {
+          "message": {
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "message"
+        ],
+        "title": "Question",
+        "type": "object"
+      },
+      "ReadPermissions": {
+        "description": "What it can read. Each switch opens the tools that read that data.",
+        "properties": {
+          "accounts": {
+            "default": true,
+            "description": "Accounts & valuations",
+            "title": "Accounts",
+            "type": "boolean"
+          },
+          "envelopes": {
+            "default": true,
+            "title": "Envelopes",
+            "type": "boolean"
+          },
+          "liabilities": {
+            "default": true,
+            "title": "Liabilities",
+            "type": "boolean"
+          },
+          "notes": {
+            "default": false,
+            "description": "Your notes on transactions",
+            "title": "Notes",
+            "type": "boolean"
+          },
+          "transactions": {
+            "default": true,
+            "description": "Transactions & payees; also allows proposing categories",
+            "title": "Transactions",
+            "type": "boolean"
+          }
+        },
+        "title": "ReadPermissions",
+        "type": "object"
+      },
+      "RecapRead": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "figures": {
+            "additionalProperties": true,
+            "description": "The figures Croesus computed and the text was written from",
+            "title": "Figures",
+            "type": "object"
+          },
+          "month": {
+            "format": "date",
+            "title": "Month",
+            "type": "string"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "month",
+          "text",
+          "figures",
+          "created_at"
+        ],
+        "title": "RecapRead",
+        "type": "object"
+      },
+      "RecapRequest": {
+        "properties": {
+          "language": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})?$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "e.g. fr, en-GB",
+            "title": "Language"
+          },
+          "month": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Any day of the month; the previous month when left out",
+            "title": "Month"
+          }
+        },
+        "title": "RecapRequest",
         "type": "object"
       },
       "ReconciliationRead": {
@@ -3792,6 +4420,138 @@
         "title": "RuleUpdate",
         "type": "object"
       },
+      "SettingsRead": {
+        "properties": {
+          "base_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Url"
+          },
+          "configured": {
+            "description": "False until the first save; the other fields are then the defaults",
+            "title": "Configured",
+            "type": "boolean"
+          },
+          "encryption_available": {
+            "description": "False: ASSISTANT_ENCRYPTION_KEY isn't set, no API key can be stored",
+            "title": "Encryption Available",
+            "type": "boolean"
+          },
+          "extras": {
+            "$ref": "#/components/schemas/Extras"
+          },
+          "has_api_key": {
+            "title": "Has Api Key",
+            "type": "boolean"
+          },
+          "is_cloud": {
+            "title": "Is Cloud",
+            "type": "boolean"
+          },
+          "model": {
+            "title": "Model",
+            "type": "string"
+          },
+          "provider": {
+            "$ref": "#/components/schemas/ProviderKind"
+          },
+          "reads": {
+            "$ref": "#/components/schemas/ReadPermissions"
+          }
+        },
+        "required": [
+          "configured",
+          "provider",
+          "model",
+          "base_url",
+          "has_api_key",
+          "is_cloud",
+          "encryption_available",
+          "reads",
+          "extras"
+        ],
+        "title": "SettingsRead",
+        "type": "object"
+      },
+      "SettingsUpdate": {
+        "properties": {
+          "acknowledged_outbound": {
+            "default": false,
+            "description": "Required for a cloud provider: the user has seen what it receives (GET /assistant/privacy)",
+            "title": "Acknowledged Outbound",
+            "type": "boolean"
+          },
+          "api_key": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null keeps the stored key; empty removes it",
+            "title": "Api Key"
+          },
+          "base_url": {
+            "anyOf": [
+              {
+                "maxLength": 500,
+                "pattern": "^https?://",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Base Url"
+          },
+          "extras": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Extras"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null keeps the current switches"
+          },
+          "model": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Model",
+            "type": "string"
+          },
+          "provider": {
+            "$ref": "#/components/schemas/ProviderKind"
+          },
+          "reads": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ReadPermissions"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null keeps the current switches"
+          }
+        },
+        "required": [
+          "provider",
+          "model"
+        ],
+        "title": "SettingsUpdate",
+        "type": "object"
+      },
       "SpendingByCategory": {
         "properties": {
           "categories": {
@@ -3871,6 +4631,63 @@
           "access_token"
         ],
         "title": "TokenResponse",
+        "type": "object"
+      },
+      "ToolUseRead": {
+        "properties": {
+          "arguments": {
+            "additionalProperties": true,
+            "title": "Arguments",
+            "type": "object"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "period_from": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period From"
+          },
+          "period_to": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Period To"
+          },
+          "subject": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the figures are about: a category, an account, a loan...",
+            "title": "Subject"
+          }
+        },
+        "required": [
+          "name",
+          "arguments",
+          "period_from",
+          "period_to"
+        ],
+        "title": "ToolUseRead",
         "type": "object"
       },
       "TransactionCreate": {
@@ -4990,6 +5807,615 @@
         "summary": "Update Item",
         "tags": [
           "assets"
+        ]
+      }
+    },
+    "/assistant/activity": {
+      "get": {
+        "description": "Every request sent to the provider, newest first.",
+        "operationId": "list_activity_assistant_activity_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 500,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ActivityRead"
+                  },
+                  "title": "Response List Activity Assistant Activity Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Activity",
+        "tags": [
+          "assistant"
+        ]
+      }
+    },
+    "/assistant/activity/summary": {
+      "get": {
+        "operationId": "activity_summary_assistant_activity_summary_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivitySummary"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Activity Summary",
+        "tags": [
+          "assistant"
+        ]
+      }
+    },
+    "/assistant/conversations": {
+      "get": {
+        "description": "Newest activity first.",
+        "operationId": "list_conversations_assistant_conversations_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ConversationRead"
+                  },
+                  "title": "Response List Conversations Assistant Conversations Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Conversations",
+        "tags": [
+          "assistant"
+        ]
+      },
+      "post": {
+        "description": "Ask a first question; the conversation is kept only if the provider answers.",
+        "operationId": "start_conversation_assistant_conversations_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Question"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Start Conversation",
+        "tags": [
+          "assistant"
+        ]
+      }
+    },
+    "/assistant/conversations/{conversation_id}": {
+      "delete": {
+        "operationId": "delete_conversation_assistant_conversations__conversation_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "title": "Conversation Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Delete Conversation",
+        "tags": [
+          "assistant"
+        ]
+      },
+      "get": {
+        "operationId": "get_conversation_assistant_conversations__conversation_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "title": "Conversation Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConversationDetail"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Conversation",
+        "tags": [
+          "assistant"
+        ]
+      }
+    },
+    "/assistant/conversations/{conversation_id}/messages": {
+      "post": {
+        "description": "Ask a follow-up question; returns the answer.",
+        "operationId": "ask_assistant_conversations__conversation_id__messages_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "conversation_id",
+            "required": true,
+            "schema": {
+              "title": "Conversation Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Question"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MessageRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Ask",
+        "tags": [
+          "assistant"
+        ]
+      }
+    },
+    "/assistant/privacy": {
+      "get": {
+        "description": "Everything this provider can receive, each with the read switch that allows it, and what\nit never receives. Shown before a provider is saved.",
+        "operationId": "get_privacy_assistant_privacy_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "provider",
+            "required": true,
+            "schema": {
+              "$ref": "#/components/schemas/ProviderKind"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Privacy"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Privacy",
+        "tags": [
+          "assistant"
+        ]
+      }
+    },
+    "/assistant/proposals/confirmed": {
+      "post": {
+        "description": "Record proposals the user accepted. The Assistant never applies them: the user does, in the\napp they belong to (e.g. categorizing in Cash flow), which then reports them here.",
+        "operationId": "proposals_confirmed_assistant_proposals_confirmed_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmationCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Proposals Confirmed",
+        "tags": [
+          "assistant"
+        ]
+      }
+    },
+    "/assistant/recap": {
+      "get": {
+        "operationId": "get_recap_assistant_recap_get",
+        "parameters": [
+          {
+            "description": "Any day of the month; the previous month when left out",
+            "in": "query",
+            "name": "month",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Any day of the month; the previous month when left out",
+              "title": "Month"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecapRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Recap",
+        "tags": [
+          "assistant"
+        ]
+      },
+      "post": {
+        "description": "Write (or write again) a month's recap from the figures Croesus computes.",
+        "operationId": "create_recap_assistant_recap_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecapRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecapRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Recap",
+        "tags": [
+          "assistant"
+        ]
+      }
+    },
+    "/assistant/settings": {
+      "get": {
+        "operationId": "get_settings_assistant_settings_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Settings",
+        "tags": [
+          "assistant"
+        ]
+      },
+      "put": {
+        "description": "Save the provider and what it may read and add. A cloud provider needs acknowledged_outbound.",
+        "operationId": "update_settings_assistant_settings_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettingsUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SettingsRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Settings",
+        "tags": [
+          "assistant"
+        ]
+      }
+    },
+    "/assistant/settings/test": {
+      "post": {
+        "description": "Send one tiny request with these settings (not saved), and say whether it worked.",
+        "operationId": "test_connection_assistant_settings_test_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SettingsUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionTest"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Test Connection",
+        "tags": [
+          "assistant"
+        ]
+      }
+    },
+    "/assistant/suggestions/categories": {
+      "post": {
+        "description": "Categories (and maybe a rule) proposed for these transactions, or the inbox. Nothing is\nsaved: accept one with the Cash flow endpoints, then report it to /assistant/proposals/confirmed.",
+        "operationId": "category_suggestions_assistant_suggestions_categories_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CategorySuggestionsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CategorySuggestionRead"
+                  },
+                  "title": "Response Category Suggestions Assistant Suggestions Categories Post",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Category Suggestions",
+        "tags": [
+          "assistant"
+        ]
+      }
+    },
+    "/assistant/suggestions/payees": {
+      "post": {
+        "description": "Cleaner names proposed for payees. Nothing is saved: rename with the Cash flow endpoints.",
+        "operationId": "payee_suggestions_assistant_suggestions_payees_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PayeeSuggestionRead"
+                  },
+                  "title": "Response Payee Suggestions Assistant Suggestions Payees Post",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Payee Suggestions",
+        "tags": [
+          "assistant"
         ]
       }
     },

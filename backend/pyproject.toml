@@ -22,6 +22,7 @@ dependencies = [
     "slowapi>=0.1.10",
     "defusedxml>=0.7.1",
     "python-multipart>=0.0.34",
+    "cryptography>=44",
 ]
 
 [tool.uv]
