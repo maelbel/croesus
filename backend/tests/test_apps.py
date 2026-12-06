@@ -14,13 +14,17 @@ def _apps(client) -> dict[str, dict]:
     return {app["id"]: app for app in client.get("/apps").json()}
 
 
-def test_lists_every_app_in_navigation_order_all_on_by_default(users):
+def test_lists_every_app_in_navigation_order_all_on_by_default_but_the_assistant(users):
     api, alice, _ = users
     apps = api.act_as(alice).get("/apps").json()
 
-    assert [app["id"] for app in apps] == ["pulse", "dashboard", "accounts", "cashflow", "liabilities", "envelopes"]
-    assert all(app["enabled"] for app in apps)
-    assert [app["route"] for app in apps] == ["/", "/dashboard", "/accounts", "/cashflow", "/liabilities", "/envelopes"]
+    assert [app["id"] for app in apps] == [
+        "pulse", "dashboard", "accounts", "cashflow", "liabilities", "envelopes", "assistant",
+    ]
+    assert {app["id"] for app in apps if not app["enabled"]} == {"assistant"}  # opt-in
+    assert [app["route"] for app in apps] == [
+        "/", "/dashboard", "/accounts", "/cashflow", "/liabilities", "/envelopes", "/assistant",
+    ]
     assert {app["id"]: app["can_hide"] for app in apps} == {
         "pulse": False,
         "dashboard": False,
@@ -28,6 +32,7 @@ def test_lists_every_app_in_navigation_order_all_on_by_default(users):
         "cashflow": True,
         "liabilities": True,
         "envelopes": True,
+        "assistant": True,
     }
 
 

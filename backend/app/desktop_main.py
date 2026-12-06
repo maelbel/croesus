@@ -12,10 +12,21 @@ from pathlib import Path
 from platformdirs import user_data_dir
 
 
+def _assistant_encryption_key(data_dir: Path) -> str:
+    """The desktop app has no .env: its key lives next to its database, created on first start."""
+    from cryptography.fernet import Fernet
+
+    key_file = data_dir / "assistant.key"
+    if not key_file.exists():
+        key_file.write_text(Fernet.generate_key().decode(), encoding="utf-8")
+    return key_file.read_text(encoding="utf-8").strip()
+
+
 def main() -> None:
     data_dir = Path(user_data_dir("croesus"))
     data_dir.mkdir(parents=True, exist_ok=True)
     os.environ["DATABASE_URL"] = f"sqlite:///{data_dir / 'croesus.db'}"
+    os.environ.setdefault("ASSISTANT_ENCRYPTION_KEY", _assistant_encryption_key(data_dir))
 
     from alembic.config import Config
 

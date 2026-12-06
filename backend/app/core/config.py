@@ -1,5 +1,7 @@
 from functools import lru_cache
 
+from cryptography.fernet import Fernet
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 DEFAULT_JWT_SECRET = "dev-insecure-secret-change-me"
@@ -54,6 +56,25 @@ class Settings(BaseSettings):
     update_check_enabled: bool = True
     # GitHub releases are infrequent, so a long TTL is fine.
     update_check_cache_ttl_minutes: int = 720
+
+    # Encrypts the Assistant's provider API keys at rest (a Fernet key: 32 url-safe base64-encoded
+    # bytes). Left unset, the Assistant still works with a provider that needs no key (Ollama),
+    # but refuses to store one.
+    assistant_encryption_key: str | None = None
+
+    @field_validator("assistant_encryption_key")
+    @classmethod
+    def _check_assistant_encryption_key(cls, value: str | None) -> str | None:
+        if not value:
+            return None
+        try:
+            Fernet(value.encode())
+        except ValueError as error:
+            raise ValueError(
+                "ASSISTANT_ENCRYPTION_KEY must be a Fernet key (32 url-safe base64-encoded bytes), "
+                'e.g. from: python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"'
+            ) from error
+        return value
 
     @property
     def password_enabled(self) -> bool:

@@ -139,6 +139,14 @@ if (enableOidc) {
   }
 }
 
+// The Assistant (off by default) encrypts provider API keys with it; a Fernet key is 32 bytes in
+// url-safe base64, padding included.
+if (!getEnv(env, 'ASSISTANT_ENCRYPTION_KEY')) {
+  env = setEnv(env, 'ASSISTANT_ENCRYPTION_KEY', randomBytes(32).toString('base64url') + '=')
+  writeFileSync(envPath, env)
+  p.log.info('Generated ASSISTANT_ENCRYPTION_KEY')
+}
+
 const remoteMode = cancelIfNeeded(
   await p.confirm({
     message: "Will you connect to this instance from the desktop app's remote mode?",

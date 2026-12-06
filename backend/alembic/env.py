@@ -5,6 +5,7 @@ from sqlalchemy import engine_from_config, pool
 # Importing each module's models package registers its tables on Base.metadata,
 # which autogenerate compares against. A new module must be added here.
 import app.core.users
+import app.modules.assistant.models
 import app.modules.budget.models
 import app.modules.cashflow.models
 import app.modules.dashboard.models

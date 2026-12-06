@@ -90,6 +90,11 @@ class CategorySpending:
 def spending_by_category(db: Session, user_id: int, month: date) -> list[CategorySpending]:
     """The month's spending (money out, as in monthly_stats) per top-level category,
     subcategories rolled up, largest first."""
+    return spending_by_category_between(db, user_id, month, add_months(month, 1))
+
+
+def spending_by_category_between(db: Session, user_id: int, start: date, end: date) -> list[CategorySpending]:
+    """Spending per top-level category over [start, end), as spending_by_category."""
     parents = dict(db.query(Category.id, Category.parent_id).filter(Category.user_id == user_id).all())
 
     def top(category_id: int | None) -> int | None:
@@ -98,7 +103,7 @@ def spending_by_category(db: Session, user_id: int, month: date) -> list[Categor
         return category_id
 
     rows = (
-        _scope(db, user_id, (Transaction.category_id, func.sum(Transaction.amount)), month, add_months(month, 1))
+        _scope(db, user_id, (Transaction.category_id, func.sum(Transaction.amount)), start, end)
         .filter(Transaction.amount < 0)
         .group_by(Transaction.category_id)
         .all()
@@ -112,3 +117,32 @@ def spending_by_category(db: Session, user_id: int, month: date) -> list[Categor
         key=lambda line: line.amount,
         reverse=True,
     )
+
+
+@dataclass(frozen=True)
+class MonthCategorySpending:
+    month: date  # its first day
+    count: int  # transactions
+    amount: Decimal  # positive
+
+
+def category_spending_by_month(
+    db: Session, user_id: int, category_ids: set[int], start: date, end: date
+) -> list[MonthCategorySpending]:
+    """Spending (as in monthly_stats) in these categories over [start, end), month by month,
+    oldest first, months without any included."""
+    rows = (
+        _scope(db, user_id, (Transaction.date, Transaction.amount), start, end)
+        .filter(Transaction.amount < 0, Transaction.category_id.in_(category_ids))
+        .all()
+    )
+    totals: dict[date, tuple[int, Decimal]] = {}
+    for day, amount in rows:
+        count, total = totals.get(month_start(day), (0, Decimal(0)))
+        totals[month_start(day)] = (count + 1, total - amount)
+    months, month = [], month_start(start)
+    while month < end:
+        count, total = totals.get(month, (0, Decimal(0)))
+        months.append(MonthCategorySpending(month, count, total.quantize(CENT)))
+        month = add_months(month, 1)
+    return months

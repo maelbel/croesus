@@ -8,6 +8,8 @@ whole payment when there's no rate), and writes a derived entry for that day. Th
 keep working unchanged.
 """
 
+from calendar import monthrange
+from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from decimal import Decimal
 
@@ -48,8 +50,11 @@ def record_manual_balance(db: Session, liability: Liability, amount: Decimal, on
 def principal_of(payment: Decimal, balance: Decimal, annual_rate_percent: Decimal | None) -> Decimal:
     """The part of a payment that reduces the balance: the payment minus a month's interest,
     never negative and never more than what's left."""
-    interest = (balance * (annual_rate_percent or 0) / 100 / 12).quantize(CENT) if balance > 0 else Decimal(0)
-    return max(Decimal(0), min(balance, payment - interest))
+    return max(Decimal(0), min(balance, payment - monthly_interest(balance, annual_rate_percent)))
+
+
+def monthly_interest(balance: Decimal, annual_rate_percent: Decimal | None) -> Decimal:
+    return (balance * (annual_rate_percent or 0) / 100 / 12).quantize(CENT) if balance > 0 else Decimal(0)
 
 
 def sync_liability_balances(db: Session, liability: Liability, repayments: list[tuple[date, Decimal]]) -> None:
@@ -117,3 +122,37 @@ def balance_on(entries: list[tuple[date, Decimal]], day: date) -> Decimal:
     (nothing older is known)."""
     before = [amount for entry_day, amount in entries if entry_day <= day]
     return before[-1] if before else entries[0][1]
+
+
+PAYOFF_HORIZON_MONTHS = 600  # 50 years: beyond that, the loan is treated as never paid off
+
+
+@dataclass(frozen=True)
+class Payoff:
+    months: int  # monthly payments left, the last one possibly smaller
+    last_payment: date
+    total_interest: Decimal
+
+
+def payoff(balance: Decimal, monthly_payment: Decimal, annual_rate_percent: Decimal | None, start: date) -> Payoff | None:
+    """When a loan is paid off if its monthly payment stays the same, the first payment one month
+    after `start`. None when the payment doesn't cover the interest (or it would take longer than
+    PAYOFF_HORIZON_MONTHS)."""
+    if balance <= 0:
+        return Payoff(0, start, Decimal(0))
+    interest_paid = Decimal(0)
+    for month in range(1, PAYOFF_HORIZON_MONTHS + 1):
+        principal = principal_of(monthly_payment, balance, annual_rate_percent)
+        if principal <= 0:
+            return None
+        interest_paid += monthly_interest(balance, annual_rate_percent)
+        balance -= principal
+        if balance <= 0:
+            return Payoff(month, _months_after(start, month), interest_paid.quantize(CENT))
+    return None
+
+
+def _months_after(day: date, months: int) -> date:
+    index = day.year * 12 + day.month - 1 + months
+    year, month = index // 12, index % 12 + 1
+    return date(year, month, min(day.day, monthrange(year, month)[1]))

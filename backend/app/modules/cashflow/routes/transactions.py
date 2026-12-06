@@ -1,7 +1,6 @@
 from datetime import date
 
 from fastapi import Depends, HTTPException, Query
-from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
 from app.api.crud_router import make_crud_router
@@ -29,9 +28,9 @@ from app.modules.cashflow.services.ledger import (
 )
 from app.modules.cashflow.services.payees import assign_payees
 from app.modules.cashflow.services.recurring import match_payments
+from app.modules.cashflow.services.search import TransactionSearch, search_transactions
 from app.modules.cashflow.services.transfers import (
     annotate,
-    not_spending_ids_select,
     pair_by_hand,
     pair_transfers,
     paired_ids,
@@ -93,14 +92,6 @@ router = make_crud_router(
     after_write=_after_write,
 )
 
-_LIKE_ESCAPE = "\\"
-
-
-def _escape_like(text: str) -> str:
-    for char in (_LIKE_ESCAPE, "%", "_"):
-        text = text.replace(char, _LIKE_ESCAPE + char)
-    return text
-
 
 @router.get("", response_model=list[TransactionRead])
 def list_transactions(
@@ -117,30 +108,16 @@ def list_transactions(
     user: User = Depends(get_current_user),
 ):
     """The current user's transactions, newest first."""
-    query = scoped(db, Transaction, user)
-    if account_id is not None:
-        query = query.filter(Transaction.account_id == account_id)
-    if date_from is not None:
-        query = query.filter(Transaction.date >= date_from)
-    if date_to is not None:
-        query = query.filter(Transaction.date <= date_to)
-    if category_id is not None:
-        query = query.filter(Transaction.category_id == category_id)
-    if payee_id is not None:
-        query = query.filter(Transaction.payee_id == payee_id)
-    if uncategorized:
-        # The inbox: transfers between your own accounts and contributions need no category.
-        query = query.filter(Transaction.category_id.is_(None), Transaction.id.notin_(not_spending_ids_select(user.id)))
-    if search and search.strip():
-        pattern = f"%{_escape_like(search.strip())}%"
-        query = query.filter(
-            or_(
-                Transaction.label.ilike(pattern, escape=_LIKE_ESCAPE),
-                Transaction.label_clean.ilike(pattern, escape=_LIKE_ESCAPE),
-                Transaction.note.ilike(pattern, escape=_LIKE_ESCAPE),
-            )
-        )
-    rows = query.order_by(Transaction.date.desc(), Transaction.id.desc()).offset(offset).limit(limit).all()
+    criteria = TransactionSearch(
+        account_id=account_id,
+        date_from=date_from,
+        date_to=date_to,
+        search=search,
+        category_id=category_id,
+        uncategorized=uncategorized,
+        payee_id=payee_id,
+    )
+    rows = search_transactions(db, user.id, criteria, limit, offset)
     return annotate(db, user.id, rows)
 
 

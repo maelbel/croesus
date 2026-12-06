@@ -21,6 +21,8 @@ ALLOWED_DEPENDENCIES: dict[str, set[str]] = {
     "cashflow": {"wealth"},
     # Envelopes filled by categories read the ledger (cash flow feeds the budget).
     "budget": {"cashflow"},
+    # The Assistant's read-only tools wrap the other apps' services, so its figures are theirs.
+    "assistant": {"cashflow", "budget", "wealth"},
 }
 
 MODULE_NAMES = sorted(
@@ -69,7 +71,7 @@ def _boundary_violations(source_dir: Path, allowed: tuple[str, ...]) -> list[str
 
 
 def test_modules_are_discovered():
-    assert {"auth", "budget", "cashflow", "dashboard", "pulse", "system", "wealth"} <= set(MODULE_NAMES)
+    assert {"assistant", "auth", "budget", "cashflow", "dashboard", "pulse", "system", "wealth"} <= set(MODULE_NAMES)
 
 
 @pytest.mark.parametrize("module", MODULE_NAMES)
