@@ -73,9 +73,9 @@ const parts = computed(() =>
 
 // The design's field look (44px, raised background), and its 44px text buttons. style.css rounds every
 // Nuxt UI button into a pill, hence the important radius on fields.
-const FIELD = 'min-h-11 !rounded-xl bg-accented px-3 py-0 text-sm leading-normal font-bold ring-accented'
-const FIELD_LABEL = 'text-xs leading-normal font-bold tracking-wider text-muted uppercase'
-const ACTION = 'min-h-11 px-3.5 py-0 text-[13px] leading-normal font-bold'
+const FIELD = 'min-h-11 !rounded-xl bg-accented px-3 py-0 text-sm font-bold ring-accented'
+const FIELD_LABEL = 'text-xs font-bold tracking-wider text-muted uppercase'
+const ACTION = 'min-h-11 px-3.5 py-0 text-[13px] font-bold'
 // The design's outline is a real 1px border; Nuxt UI's outline variant draws a ring inside instead.
 const OUTLINE = 'border border-accented bg-transparent ring-0'
 
@@ -173,7 +173,7 @@ const linkItems = computed(() => {
 
 <template>
   <!-- The design's spacing: 20px between sections, 6px under a label, 8px between links, line height 1.5. -->
-  <div class="flex flex-col gap-5 leading-normal">
+  <div class="flex flex-col gap-5">
     <div>
       <div class="flex justify-between gap-3 text-[13px]">
         <span class="text-muted">{{ formatDayHeading(transaction.date) }} · {{ account?.name ?? '…' }}</span>
@@ -182,11 +182,11 @@ const linkItems = computed(() => {
       <p class="mt-1.5 text-[32px] leading-[1.1] font-extrabold" :class="amount > 0 ? 'text-primary' : 'text-highlighted'">
         {{ formatSignedCurrency(amount, account?.currency) }}
       </p>
-      <p class="mt-1 text-lg leading-normal font-bold break-words">{{ payeeName }}</p>
+      <p class="mt-1 text-lg font-bold break-words">{{ payeeName }}</p>
     </div>
 
     <div class="flex flex-col gap-1.5">
-      <h3 class="text-xs leading-normal !font-bold tracking-wider text-muted uppercase">{{ t('panel.bankLabel') }}</h3>
+      <h3 class="text-xs font-bold tracking-wider text-muted uppercase">{{ t('panel.bankLabel') }}</h3>
       <!-- Bank text is untrusted: always rendered as plain text, never as HTML. -->
       <p class="rounded-[10px] bg-default px-3 py-2.5 font-mono text-[13px] break-words text-toned">{{ transaction.label }}</p>
     </div>
@@ -196,9 +196,9 @@ const linkItems = computed(() => {
 
     <!-- Split (state B): its parts, each with its envelope. -->
     <div v-else-if="split" class="flex flex-col gap-1.5">
-      <h3 class="text-xs leading-normal !font-bold tracking-wider text-muted uppercase">{{ t('panel.split.title') }}</h3>
+      <h3 class="text-xs font-bold tracking-wider text-muted uppercase">{{ t('panel.split.title') }}</h3>
       <ul class="divide-y divide-default rounded-xl bg-accented">
-        <li v-for="part in parts" :key="part.key" class="flex justify-between gap-3 px-3 py-2.5 text-sm leading-normal">
+        <li v-for="part in parts" :key="part.key" class="flex justify-between gap-3 px-3 py-2.5 text-sm">
           <span class="min-w-0" :title="part.title">
             <span class="font-bold">{{ part.name }}</span>
             <span v-if="part.envelope" class="text-muted"> · {{ part.envelope }}</span>
@@ -206,7 +206,7 @@ const linkItems = computed(() => {
           <span class="font-extrabold whitespace-nowrap">{{ part.amount }}</span>
         </li>
       </ul>
-      <p class="text-xs leading-normal text-muted">{{ t('panel.split.hint') }}</p>
+      <p class="text-xs text-muted">{{ t('panel.split.hint') }}</p>
     </div>
 
     <div v-else class="grid grid-cols-2 gap-3">
@@ -251,8 +251,8 @@ const linkItems = computed(() => {
         :ui="{
           root: 'rounded-[14px] border border-dashed border-primary/45 p-4 ring-0',
           wrapper: 'gap-0',
-          title: 'text-sm leading-normal font-extrabold',
-          description: 'mt-1 text-sm leading-normal opacity-100',
+          title: 'text-sm font-extrabold',
+          description: 'mt-1 text-sm opacity-100',
           actions: 'mt-3 gap-2',
         }"
         :actions="[
@@ -278,14 +278,14 @@ const linkItems = computed(() => {
       </UAlert>
 
       <div class="flex flex-col gap-2">
-        <h3 class="text-xs leading-normal !font-bold tracking-wider text-muted uppercase">{{ t('panel.links.title') }}</h3>
+        <h3 class="text-xs font-bold tracking-wider text-muted uppercase">{{ t('panel.links.title') }}</h3>
         <ul class="flex flex-col gap-2">
           <li v-for="link in links" :key="link.key">
             <ULink :to="link.to" class="flex min-h-16 items-center gap-3 rounded-xl bg-accented px-3 py-2.5 text-default hover:ring-1 hover:ring-primary/40">
               <UIcon :name="link.icon" class="size-[18px] flex-none text-primary" />
               <span class="min-w-0 flex-1">
-                <span class="block truncate text-sm leading-normal font-bold">{{ link.label }}</span>
-                <span class="block truncate text-xs leading-normal text-muted">{{ link.meta }}</span>
+                <span class="block truncate text-sm font-bold">{{ link.label }}</span>
+                <span class="block truncate text-xs text-muted">{{ link.meta }}</span>
               </span>
               <UIcon name="i-lucide-chevron-right" class="flex-none text-muted" />
             </ULink>
@@ -296,8 +296,8 @@ const linkItems = computed(() => {
               :items="linkItems" :content="{ side: 'bottom', align: 'start' }" :ui="{
                 content: 'w-(--reka-dropdown-menu-trigger-width) rounded-xl bg-accented p-1.5 ring-1 ring-accented',
                 item: '!rounded-[8px] px-2.5 py-2 before:!rounded-[8px] data-highlighted:before:bg-elevated',
-                itemLabel: 'text-sm leading-normal font-bold whitespace-normal',
-                itemDescription: 'text-xs leading-normal text-muted',
+                itemLabel: 'text-sm font-bold whitespace-normal',
+                itemDescription: 'text-xs text-muted',
               }"
             >
               <UButton
@@ -305,7 +305,7 @@ const linkItems = computed(() => {
                 variant="outline"
                 icon="i-lucide-plus"
                 :label="t('panel.linkMenu.trigger')"
-                class="min-h-16 w-full !rounded-xl border border-dashed border-accented bg-transparent px-3 py-2.5 text-sm leading-normal font-bold ring-0"
+                class="min-h-16 w-full !rounded-xl border border-dashed border-accented bg-transparent px-3 py-2.5 text-sm font-bold ring-0"
                 :ui="{ leadingIcon: 'size-[18px] text-primary', label: 'whitespace-normal text-left' }"
               />
             </UDropdownMenu>
@@ -323,7 +323,7 @@ const linkItems = computed(() => {
         </div>
       </div>
       <div v-else-if="transaction.note" class="flex flex-col gap-1.5">
-        <h3 class="text-xs leading-normal !font-bold tracking-wider text-muted uppercase">{{ t('cashflow.fieldNote') }}</h3>
+        <h3 class="text-xs font-bold tracking-wider text-muted uppercase">{{ t('cashflow.fieldNote') }}</h3>
         <p class="text-sm break-words whitespace-pre-line">{{ transaction.note }}</p>
       </div>
     </template>

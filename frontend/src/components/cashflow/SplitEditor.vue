@@ -51,14 +51,14 @@ const save = () => run(() => cashflowStore.splitTransaction(props.transaction.id
 const unsplit = () => run(() => cashflowStore.removeSplit(props.transaction.id))
 
 // The panel's field and button looks (see TransactionPanel.vue).
-const FIELD = 'min-h-11 !rounded-xl bg-accented px-3 py-0 text-sm leading-normal font-bold ring-accented'
-const ACTION = 'min-h-11 px-4 py-0 text-[13px] leading-normal'
+const FIELD = 'min-h-11 !rounded-xl bg-accented px-3 py-0 text-sm font-bold ring-accented'
+const ACTION = 'min-h-11 px-4 py-0 text-[13px]'
 </script>
 
 <template>
   <div class="flex flex-col gap-2">
     <!-- A p, as on the artboard: style.css resets heading margins, and this label sits 2px closer. -->
-    <p class="-mb-0.5 text-xs leading-normal font-bold tracking-wider text-muted uppercase">{{ t('panel.split.title') }}</p>
+    <p class="-mb-0.5 text-xs font-bold tracking-wider text-muted uppercase">{{ t('panel.split.title') }}</p>
     <div v-for="(draft, index) in drafts" :key="index" class="grid grid-cols-[minmax(0,1fr)_92px_44px] items-center gap-2">
       <CategoryPicker
         v-model="draft.categoryId"

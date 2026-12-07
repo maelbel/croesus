@@ -84,15 +84,15 @@ const barsLabel = computed(() =>
   }),
 )
 
-const LABEL = 'text-xs leading-normal font-bold tracking-wider text-muted uppercase'
+const LABEL = 'text-xs font-bold tracking-wider text-muted uppercase'
 const TILE = 'rounded-xl bg-accented px-4 py-3.5'
-const LINK = 'min-h-11 bg-accented px-4 py-0 text-[13px] leading-normal font-bold'
+const LINK = 'min-h-11 bg-accented px-4 py-0 text-[13px] font-bold'
 </script>
 
 <template>
   <section
     :aria-label="t('payees.details')"
-    class="flex min-w-0 flex-[999_1_560px] flex-col gap-[22px] rounded-2xl bg-elevated p-6 leading-normal"
+    class="flex min-w-0 flex-[999_1_560px] flex-col gap-[22px] rounded-2xl bg-elevated p-6"
   >
     <div class="flex flex-col gap-1.5">
       <label :for="`payee-name-${payee.id}`" :class="LABEL">{{ t('payees.name') }}</label>
@@ -123,7 +123,7 @@ const LINK = 'min-h-11 bg-accented px-4 py-0 text-[13px] leading-normal font-bol
     </div>
 
     <div class="flex flex-col gap-2.5">
-      <h3 class="text-[15px] leading-normal !font-extrabold">{{ t('payees.perMonthTitle') }}</h3>
+      <h3 class="text-[15px] font-extrabold">{{ t('payees.perMonthTitle') }}</h3>
       <div role="img" :aria-label="barsLabel" class="flex h-[110px] items-end gap-3">
         <div v-for="bar in bars" :key="bar.month" class="flex flex-1 flex-col items-center gap-1.5">
           <div
@@ -137,7 +137,7 @@ const LINK = 'min-h-11 bg-accented px-4 py-0 text-[13px] leading-normal font-bol
     </div>
 
     <div class="flex flex-col gap-2">
-      <h3 class="text-[15px] leading-normal !font-extrabold">{{ t('payees.labelsTitle') }}</h3>
+      <h3 class="text-[15px] font-extrabold">{{ t('payees.labelsTitle') }}</h3>
       <div class="flex flex-col gap-1.5">
         <!-- Bank text is untrusted: always rendered as plain text, never as HTML. -->
         <span v-for="label in payee.labels" :key="label" class="rounded-[10px] bg-default px-3 py-2 font-mono text-[13px] text-toned">
@@ -170,14 +170,14 @@ const LINK = 'min-h-11 bg-accented px-4 py-0 text-[13px] leading-normal font-bol
         color="neutral"
         variant="outline"
         aria-haspopup="dialog"
-        class="ml-auto min-h-11 border border-accented bg-transparent px-3.5 py-0 text-[13px] leading-normal font-bold ring-0"
+        class="ml-auto min-h-11 border border-accented bg-transparent px-3.5 py-0 text-[13px] font-bold ring-0"
         @click="emit('merge', payee)"
       />
       <UButton
         :label="t('common.delete')"
         color="rust"
         variant="ghost"
-        class="min-h-11 px-3.5 py-0 text-[13px] leading-normal font-bold"
+        class="min-h-11 px-3.5 py-0 text-[13px] font-bold"
         @click="emit('remove', payee)"
       />
     </div>

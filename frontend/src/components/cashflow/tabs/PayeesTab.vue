@@ -174,12 +174,12 @@ watch(
 )
 
 const CARD = 'flex flex-wrap items-center gap-3.5 rounded-2xl border border-dashed border-primary/45 bg-primary/6 px-5 py-4'
-const ACTION = 'min-h-11 px-4 py-0 text-[13px] leading-normal'
+const ACTION = 'min-h-11 px-4 py-0 text-[13px]'
 const OUTLINE = 'border border-accented bg-transparent font-bold ring-0'
 </script>
 
 <template>
-  <div class="flex flex-col gap-6 leading-normal">
+  <div class="flex flex-col gap-6">
     <RuleFormModal ref="ruleForm" :accounts="accounts" />
 
     <section v-if="duplicate" :aria-label="t('payees.duplicateTitle')" :class="CARD">
@@ -244,7 +244,7 @@ const OUTLINE = 'border border-accented bg-transparent font-bold ring-0'
           color="neutral"
           variant="ghost"
           :aria-pressed="payee.id === selected?.id"
-          class="flex min-h-15 w-full items-center gap-3 !rounded-none border-t border-l-[3px] border-t-default px-5 py-2.5 text-left leading-normal font-normal first-of-type:border-t-0"
+          class="flex min-h-15 w-full items-center gap-3 !rounded-none border-t border-l-[3px] border-t-default px-5 py-2.5 text-left font-normal first-of-type:border-t-0"
           :class="payee.id === selected?.id ? 'border-l-primary bg-accented hover:bg-accented' : 'border-l-transparent'"
           @click="select(payee)"
         >

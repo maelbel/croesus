@@ -73,7 +73,7 @@ const CHIP: Record<'move' | 'category' | 'split' | 'none', string> = {
 <template>
   <div>
     <section v-for="group in groups" :key="group.day" :aria-label="formatDayHeading(group.day)">
-      <div class="flex justify-between gap-3 bg-default/60 px-4 py-2.5 text-xs leading-normal font-bold tracking-wide text-muted uppercase sm:px-5">
+      <div class="flex justify-between gap-3 bg-default/60 px-4 py-2.5 text-xs font-bold tracking-wide text-muted uppercase sm:px-5">
         <span>{{ formatDayHeading(group.day) }}</span>
         <span v-if="currency">{{ formatSignedCurrency(group.total, currency) }}</span>
       </div>
@@ -98,8 +98,8 @@ const CHIP: Record<'move' | 'category' | 'split' | 'none', string> = {
             <!-- Bank text is untrusted: always rendered as plain text, never as HTML. -->
             <span class="min-w-0">
               <span class="block truncate text-[15px] font-bold text-highlighted">{{ name(transaction) }}</span>
-              <span class="block truncate font-mono text-xs leading-normal text-muted">{{ transaction.label }}</span>
-              <span v-if="transaction.note" class="block truncate text-xs leading-normal text-muted">{{ transaction.note }}</span>
+              <span class="block truncate font-mono text-xs text-muted">{{ transaction.label }}</span>
+              <span v-if="transaction.note" class="block truncate text-xs text-muted">{{ transaction.note }}</span>
             </span>
 
             <!-- On a phone the chip goes under the name, so the amount keeps its column. -->

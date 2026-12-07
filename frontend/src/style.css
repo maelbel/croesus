@@ -9,6 +9,15 @@
   --font-body: 'Manrope', system-ui, sans-serif;
   /* Model names and the Assistant's "Figures from Croesus" citations. */
   --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+
+  /* Every artboard of the design sets line-height 1.5 and lets text inherit it. Tailwind's text-xs…
+     text-xl each set their own (text-sm: 20px for 14px, about 1.43), so they're set to 1.5 here
+     too; a large headline sets its own (leading-[1.15]), as the design does. */
+  --text-xs--line-height: 1.5;
+  --text-sm--line-height: 1.5;
+  --text-base--line-height: 1.5;
+  --text-lg--line-height: 1.5;
+  --text-xl--line-height: 1.5;
 }
 
 /* The design's corners: 12px for inner boxes and icons, 16px for cards. Nuxt UI derives the whole
@@ -175,21 +184,25 @@ body {
   margin: 0;
   font-family: var(--font-body);
   font-size: 16px;
-  line-height: 1.62;
+  line-height: 1.5;
   font-variant-numeric: tabular-nums;
   font-feature-settings: 'tnum' 1;
 }
 
-h1,
-h2,
-h3,
-h4,
-h5,
-h6 {
-  font-family: var(--font-heading);
-  font-weight: 800;
-  letter-spacing: -0.01em;
-  margin: 0;
+/* In Tailwind's base layer, so a heading's own utilities (mb-2, font-bold, tracking-wider…) win
+   over these defaults; outside the layers, this rule would beat every utility. */
+@layer base {
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-family: var(--font-heading);
+    font-weight: 800;
+    letter-spacing: -0.01em;
+    margin: 0;
+  }
 }
 
 /* — striped progress bar (accounts / liabilities / envelopes) — */
