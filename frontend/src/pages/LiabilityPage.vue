@@ -88,8 +88,8 @@ watch(
   { immediate: true },
 )
 
-// Starts collapsed to a read-only summary, same rationale as AccountPage.vue:
-// most visits are to check the balance, not to change the liability's fields.
+// Starts collapsed to a read-only summary: most visits are to check the
+// balance, not to change the liability's fields.
 const editingDetails = ref(false)
 
 async function saveLiabilityDetails() {

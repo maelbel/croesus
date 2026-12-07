@@ -39,12 +39,13 @@ export const routes: RouteRecordRaw[] = [
     meta: { kicker: 'router.accounts.kicker', title: 'router.accounts.title' },
   },
   {
+    // One account: the same page, with that account's details beside the list (links from Pulse,
+    // the Dashboard and the Assistant land here).
     path: '/accounts/:id',
     name: 'account',
-    component: () => import('../pages/AccountPage.vue'),
+    component: () => import('../pages/AccountsPage.vue'),
     props: true,
-    // No meta kicker/title: this page's title is the account's own name,
-    // set dynamically via usePageTitle (see composables/usePageTitle.ts).
+    meta: { kicker: 'router.accounts.kicker', title: 'router.accounts.title' },
   },
   {
     // Each section is its own route; /cashflow (and an older ?tab= link) lands on one of them.
