@@ -174,10 +174,11 @@ def reconcile(
 
 
 def account_reconciliation(db: Session, account_id: int) -> Reconciliation:
-    """The account's current state against the most recent imported file that had a balance."""
+    """The account's current state against the most recent imported file that had a balance (an
+    undone import's file no longer describes the account)."""
     latest = (
         db.query(Import)
-        .filter(Import.account_id == account_id, Import.balance.isnot(None))
+        .filter(Import.account_id == account_id, Import.balance.isnot(None), Import.undone_at.is_(None))
         .order_by(Import.imported_at.desc(), Import.id.desc())
         .first()
     )

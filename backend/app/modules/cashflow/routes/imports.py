@@ -20,7 +20,12 @@ from app.core.ownership import get_owned_or_404, scoped
 from app.core.rate_limit import limiter
 from app.core.users import User
 from app.modules.cashflow.models import Import
-from app.modules.cashflow.schemas.csv import CsvLayout, Delimiter, FileInspection
+from app.modules.cashflow.schemas.csv import (
+    CsvLayout,
+    Delimiter,
+    FileInspection,
+    SavedCsvLayout,
+)
 from app.modules.cashflow.schemas.imports import (
     ImportPreview,
     ImportRead,
@@ -39,7 +44,9 @@ from app.modules.cashflow.services.importer import (
     commit_import,
     is_ofx_file,
     plan_import,
+    save_csv_layout,
     saved_csv_layout,
+    saved_csv_layouts,
     undo_import,
 )
 from app.modules.cashflow.services.ledger import (
@@ -118,6 +125,10 @@ def _import_read(bank_import: Import) -> ImportRead:
         balance_date=bank_import.balance_date,
         imported_at=bank_import.imported_at,
         can_undo=can_undo(bank_import),
+        check_status=bank_import.check_status,
+        check_difference=bank_import.check_difference,
+        undone_at=bank_import.undone_at,
+        removed_count=bank_import.removed_count,
     )
 
 
@@ -199,7 +210,7 @@ def list_imports(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    """Past imports, newest first."""
+    """Past imports, newest first, undone ones included (marked with `undone_at`)."""
     query = scoped(db, Import, user)
     if account_id is not None:
         query = query.filter(Import.account_id == account_id)
@@ -208,12 +219,36 @@ def list_imports(
 
 @router.delete("/imports/{import_id}", status_code=204)
 def delete_import(import_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    """Undo an import: removes every transaction it added, even edited ones. Only within 30 days."""
+    """Undo an import: removes every transaction it added, even edited ones. Only within 30 days.
+    The import stays in the history, marked undone."""
     bank_import = get_owned_or_404(db, Import, import_id, user, "Import")
+    if bank_import.undone_at is not None:
+        raise HTTPException(status_code=409, detail="This import has already been undone.")
     if not can_undo(bank_import):
         raise HTTPException(status_code=409, detail="Imports can only be undone within 30 days.")
     undo_import(db, bank_import)
     db.commit()
+
+
+@router.get("/csv-layouts", response_model=list[SavedCsvLayout])
+def list_csv_layouts(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """The CSV layout saved for each account, the one its next CSV file is read with."""
+    return [
+        SavedCsvLayout(account_id=row.account_id, layout=layout, updated_at=row.updated_at)
+        for row, layout in saved_csv_layouts(db, user.id)
+    ]
+
+
+@router.put("/csv-layouts/{account_id}", response_model=SavedCsvLayout)
+def save_layout(
+    account_id: int, layout: CsvLayout, db: Session = Depends(get_db), user: User = Depends(get_current_user)
+):
+    """Save how this account's CSV files are read; its next CSV file starts from it."""
+    account = require_cash_account(db, user, account_id)
+    row = save_csv_layout(db, account, layout)
+    db.commit()
+    db.refresh(row)
+    return SavedCsvLayout(account_id=row.account_id, layout=layout, updated_at=row.updated_at)
 
 
 @router.get("/accounts/{account_id}/reconciliation", response_model=ReconciliationRead)

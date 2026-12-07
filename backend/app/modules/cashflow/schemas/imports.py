@@ -3,7 +3,9 @@ from datetime import datetime
 from decimal import Decimal
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
+
+CheckStatus = Literal["matched", "mismatch", "no_anchor", "no_file_balance"]
 
 
 class ReconciliationRead(BaseModel):
@@ -11,7 +13,7 @@ class ReconciliationRead(BaseModel):
     means the account has no manual value to start the ledger from; `file_balance` can be saved
     as one."""
 
-    status: Literal["matched", "mismatch", "no_anchor", "no_file_balance"]
+    status: CheckStatus
     file_balance: Decimal | None = None
     file_balance_date: DateValue | None = None
     ledger_balance: Decimal | None = None
@@ -49,3 +51,9 @@ class ImportRead(BaseModel):
     balance_date: DateValue | None
     imported_at: datetime
     can_undo: bool
+    check_status: CheckStatus | None = Field(
+        description="The balance check when the import was confirmed; null for imports made before it was kept"
+    )
+    check_difference: Decimal | None = Field(description="File balance minus ledger, for a mismatch")
+    undone_at: datetime | None = Field(description="When the import was undone; null while it stands")
+    removed_count: int | None = Field(description="Transactions removed by undoing it")

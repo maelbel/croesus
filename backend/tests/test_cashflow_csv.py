@@ -165,3 +165,49 @@ class TestSavedLayout:
         _post(api.act_as(alice), "/cashflow/imports", account, layout=FR_LAYOUT)
 
         assert _post(api.act_as(bob), "/cashflow/imports/inspect", account).status_code == 404
+
+
+class TestEditLayouts:
+    """Saved CSV layouts, listed and edited on the Imports tab."""
+
+    def test_lists_the_layout_saved_for_each_account(self, user):
+        first, second = _account(user), _account(user)
+        _post(user, "/cashflow/imports", first, layout=FR_LAYOUT)
+
+        [saved] = user.get("/cashflow/csv-layouts").json()
+
+        assert saved["account_id"] == first
+        assert saved["layout"] == {**FR_LAYOUT, "amount_column": None}
+        assert saved["updated_at"]
+        assert second not in [line["account_id"] for line in user.get("/cashflow/csv-layouts").json()]
+
+    def test_an_edited_layout_is_used_for_the_next_file(self, user):
+        account = _account(user)
+        _post(user, "/cashflow/imports", account, layout=FR_LAYOUT)
+        edited = {**FR_LAYOUT, "balance_column": None, "label_columns": [1, 4]}
+
+        response = user.put(f"/cashflow/csv-layouts/{account}", json=edited)
+
+        assert response.status_code == 200, response.text
+        assert response.json()["layout"]["label_columns"] == [1, 4]
+        assert _post(user, "/cashflow/imports/inspect", account).json()["saved_layout"]["label_columns"] == [1, 4]
+
+    def test_a_layout_can_be_saved_before_any_import(self, user):
+        account = _account(user)
+        assert user.put(f"/cashflow/csv-layouts/{account}", json=FR_LAYOUT).status_code == 200
+        assert _post(user, "/cashflow/imports/inspect", account).json()["saved_layout_fits"] is True
+
+    def test_an_invalid_layout_is_refused(self, user):
+        account = _account(user)
+        no_amount = {**FR_LAYOUT, "debit_column": None, "credit_column": None}
+        assert user.put(f"/cashflow/csv-layouts/{account}", json=no_amount).status_code == 422
+        assert user.get("/cashflow/csv-layouts").json() == []
+
+    def test_only_your_own_cash_accounts(self, api):
+        alice, bob = api.create_user("alice"), api.create_user("bob")
+        account = _account(api.act_as(alice))
+        brokerage = api.act_as(bob).post("/accounts", json={"name": "PEA", "type": "pea"}).json()["id"]
+
+        assert api.act_as(bob).put(f"/cashflow/csv-layouts/{account}", json=FR_LAYOUT).status_code == 404
+        assert api.act_as(bob).put(f"/cashflow/csv-layouts/{brokerage}", json=FR_LAYOUT).status_code == 422
+        assert api.act_as(bob).get("/cashflow/csv-layouts").json() == []

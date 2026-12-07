@@ -273,7 +273,9 @@ class TestUndo:
         assert user.delete(f"/cashflow/imports/{bank_import['id']}").status_code == 204
 
         assert [t["id"] for t in _transactions(user)] == [manual["id"]]
-        assert user.get("/cashflow/imports").json() == []
+        [undone] = user.get("/cashflow/imports").json()
+        assert (undone["id"], undone["removed_count"], undone["can_undo"]) == (bank_import["id"], 4, False)
+        assert undone["undone_at"] is not None
         assert _valuations(user, account)["2026-03-04"] == ("1099.00", LEDGER_VALUATION_NOTE)
         assert "2026-03-05" not in _valuations(user, account)
 
@@ -290,12 +292,66 @@ class TestUndo:
         assert response.status_code == 409
         assert len(_transactions(user)) == 4
 
+    def test_an_undone_import_cannot_be_undone_again(self, user):
+        account = _account(user)
+        _upload(user, account)
+        import_id = user.get("/cashflow/imports").json()[0]["id"]
+        user.delete(f"/cashflow/imports/{import_id}")
+
+        response = user.delete(f"/cashflow/imports/{import_id}")
+
+        assert response.status_code == 409
+        assert "already been undone" in response.json()["detail"]
+
+    def test_an_undone_file_no_longer_checks_the_account(self, user):
+        account = _account(user)
+        _manual_value(user, account, "2026-02-28", "1100.00")
+        _upload(user, account)
+        assert user.get(f"/cashflow/accounts/{account}/reconciliation").json()["status"] == "matched"
+
+        user.delete(f"/cashflow/imports/{user.get('/cashflow/imports').json()[0]['id']}")
+
+        assert user.get(f"/cashflow/accounts/{account}/reconciliation").json()["status"] == "no_file_balance"
+
     def test_reimporting_after_undo_adds_the_rows_again(self, user):
         account = _account(user)
         _upload(user, account)
         user.delete(f"/cashflow/imports/{user.get('/cashflow/imports').json()[0]['id']}")
 
         assert _upload(user, account).json()["new_count"] == 4
+
+
+class TestImportCheck:
+    """The balance check made when an import is confirmed is kept for the history."""
+
+    def _check(self, client) -> tuple[str | None, str | None]:
+        latest = client.get("/cashflow/imports").json()[0]
+        return latest["check_status"], latest["check_difference"]
+
+    def test_a_matching_balance(self, user):
+        account = _account(user)
+        _manual_value(user, account, "2026-02-28", "1100.00")  # + 2005.30 = the file's 3105.30
+        _upload(user, account)
+        assert self._check(user) == ("matched", "0.00")
+
+    def test_a_balance_off_keeps_the_difference(self, user):
+        account = _account(user)
+        _manual_value(user, account, "2026-02-28", "1000.00")
+        _upload(user, account)
+        assert self._check(user) == ("mismatch", "100.00")
+
+    def test_without_a_starting_balance(self, user):
+        _upload(user, _account(user))
+        assert self._check(user) == ("no_anchor", None)
+
+    def test_it_stays_as_it_was_when_the_ledger_changes_later(self, user):
+        account = _account(user)
+        _manual_value(user, account, "2026-02-28", "1100.00")
+        _upload(user, account)
+        user.post("/cashflow/transactions", json={"account_id": account, "date": "2026-03-02", "amount": "-5", "label": "x"})
+
+        assert self._check(user) == ("matched", "0.00")
+        assert user.get(f"/cashflow/accounts/{account}/reconciliation").json()["status"] == "mismatch"
 
 
 class TestTransactions:
