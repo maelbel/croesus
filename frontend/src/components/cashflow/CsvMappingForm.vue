@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { CSV_DATE_FORMATS, CSV_DECIMAL_MARKS, CSV_DELIMITERS, type CsvLayoutDraft } from '../../api/types'
-import { COLUMN_ROLES, columnRole, columnTitles, missingChoices, withColumnRole, type ColumnRole } from '../../lib/csvLayout'
+import { COLUMN_ROLES, columnLetter, columnRole, columnTitles, withColumnRole, type ColumnRole } from '../../lib/csvLayout'
 
-// How to read a CSV file: reading settings, then a role for each column, shown on the file's own
-// first lines so the user sees what they're mapping. Cell text comes from the bank and is
-// rendered as plain text only.
+// How to read a CSV file, as the CSV column mapping artboard draws it: the separator, decimal mark
+// and date format as choices, then a role for each column ("Column A · “Date”") above the file's
+// own first lines. Lines before the header sit behind "Change", as they rarely need it. Cell text
+// comes from the bank and is rendered as plain text only. Without rows (editing a saved layout),
+// only the columns' roles show.
 const props = defineProps<{
   modelValue: CsvLayoutDraft
   rows: string[][]
@@ -21,77 +23,119 @@ function update(patch: Partial<CsvLayoutDraft>) {
   emit('update:modelValue', { ...props.modelValue, ...patch })
 }
 
-const delimiterOptions = computed(() =>
-  CSV_DELIMITERS.map((value) => ({ value, label: t(`csv.delimiter_${{ ';': 'semicolon', ',': 'comma', '\t': 'tab', '|': 'pipe' }[value]}`) })),
-)
-const decimalOptions = computed(() =>
-  CSV_DECIMAL_MARKS.map((value) => ({ value, label: value === ',' ? t('csv.decimalComma') : t('csv.decimalDot') })),
-)
-const dateOptions = CSV_DATE_FORMATS.map((value) => ({ value, label: value }))
+const DELIMITER_NAMES = { ';': 'semicolon', ',': 'comma', '\t': 'tab', '|': 'pipe' } as const
+
+const groups = computed(() => [
+  {
+    key: 'delimiter' as const,
+    label: t('csv.delimiter'),
+    options: CSV_DELIMITERS.map((value) => ({ value, text: value === '\t' ? t('csv.delimiter_tab') : value, title: t(`csv.delimiter_${DELIMITER_NAMES[value]}`) })),
+  },
+  {
+    key: 'decimal_mark' as const,
+    label: t('csv.decimalMark'),
+    options: CSV_DECIMAL_MARKS.map((value) => ({ value, text: value === ',' ? '1 234,56' : '1,234.56', title: value === ',' ? t('csv.decimalComma') : t('csv.decimalDot') })),
+  },
+  {
+    key: 'date_format' as const,
+    label: t('csv.dateFormat'),
+    options: CSV_DATE_FORMATS.map((value) => ({ value, text: value, title: value })),
+  },
+])
+
 const roleOptions = computed(() => COLUMN_ROLES.map((value) => ({ value, label: t(`csv.role_${value}`) })))
 
-const titles = computed(() => columnTitles(props.rows, props.modelValue, props.columnCount))
-const missing = computed(() => missingChoices(props.modelValue))
+const columns = computed(() => {
+  const titles = columnTitles(props.rows, props.modelValue, props.columnCount)
+  return titles.map((title, index) => {
+    const letter = columnLetter(index)
+    return { index, role: columnRole(props.modelValue, index), label: title === letter ? t('csv.columnLetter', { letter }) : t('csv.columnNamed', { letter, header: title }) }
+  })
+})
+
+// The file's data lines: what's above the header, and the header itself, aren't data.
+const dataRows = computed(() => props.rows.slice(props.modelValue.skip_rows + (props.modelValue.has_header ? 1 : 0)))
+
+const changingHeader = ref(false)
+const headerSummary = computed(() => {
+  const parts = []
+  if (props.modelValue.skip_rows) parts.push(t('csv.linesSkipped', { count: props.modelValue.skip_rows }, props.modelValue.skip_rows))
+  parts.push(props.modelValue.has_header ? t('csv.oneHeaderRow') : t('csv.noHeaderRow'))
+  return parts.join(' · ')
+})
 
 function setRole(column: number, role: ColumnRole) {
   emit('update:modelValue', withColumnRole(props.modelValue, column, role))
 }
-
-function rowClass(index: number) {
-  if (index < props.modelValue.skip_rows) return 'text-dimmed line-through'
-  if (props.modelValue.has_header && index === props.modelValue.skip_rows) return 'font-semibold text-toned'
-  return ''
-}
 </script>
 
 <template>
-  <div class="flex flex-col gap-4">
-    <div class="grid grid-cols-2 gap-3 sm:grid-cols-3">
-      <UFormField :label="t('csv.delimiter')">
-        <USelect :model-value="modelValue.delimiter ?? undefined" :items="delimiterOptions" class="w-full" @update:model-value="update({ delimiter: $event })" />
-      </UFormField>
-      <UFormField :label="t('csv.decimalMark')">
-        <USelect :model-value="modelValue.decimal_mark ?? undefined" :items="decimalOptions" class="w-full" @update:model-value="update({ decimal_mark: $event })" />
-      </UFormField>
-      <UFormField :label="t('csv.dateFormat')">
-        <USelect :model-value="modelValue.date_format ?? undefined" :items="dateOptions" class="w-full" @update:model-value="update({ date_format: $event })" />
-      </UFormField>
-      <UFormField :label="t('csv.skipRows')" :hint="t('csv.skipRowsHint')">
-        <UInputNumber :model-value="modelValue.skip_rows" :min="0" :max="50" class="w-full" @update:model-value="update({ skip_rows: $event ?? 0 })" />
-      </UFormField>
-      <UFormField :label="t('csv.header')" class="sm:col-span-2">
-        <UCheckbox :model-value="modelValue.has_header" :label="t('csv.hasHeader')" @update:model-value="update({ has_header: $event === true })" />
-      </UFormField>
-    </div>
+  <div class="flex flex-col gap-6">
+    <section :aria-label="t('csv.fileFormat')" class="neu-surface grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-4 bg-default px-6 py-5">
+      <div v-for="group in groups" :key="group.key" role="radiogroup" :aria-label="group.label">
+        <p class="mb-2 text-[13px] font-bold text-toned">{{ group.label }}</p>
+        <div class="flex flex-wrap gap-1.5">
+          <button
+            v-for="option in group.options"
+            :key="option.value"
+            type="button"
+            role="radio"
+            :aria-checked="modelValue[group.key] === option.value"
+            :title="option.title"
+            class="min-h-11 cursor-pointer rounded-full border px-3.5 font-mono text-[13px] font-medium"
+            :class="modelValue[group.key] === option.value ? 'border-primary bg-primary/10 text-primary' : 'border-accented text-toned'"
+            @click="update({ [group.key]: option.value })"
+          >
+            {{ option.text }}
+          </button>
+        </div>
+      </div>
+      <div class="col-span-full flex flex-col gap-3 text-[13px] text-muted">
+        <slot name="note" />
+        <p class="flex flex-wrap items-center gap-x-2">
+          <span>{{ headerSummary }}</span>
+          <UButton variant="link" size="sm" class="min-h-11 px-0 font-bold" :aria-expanded="changingHeader" @click="changingHeader = !changingHeader">
+            {{ t('csv.changeHeader') }}
+          </UButton>
+        </p>
+        <div v-if="changingHeader" class="flex flex-wrap items-end gap-4">
+          <UFormField :label="t('csv.skipRows')" :hint="t('csv.skipRowsHint')">
+            <UInputNumber :model-value="modelValue.skip_rows" :min="0" :max="50" class="w-36" @update:model-value="update({ skip_rows: $event ?? 0 })" />
+          </UFormField>
+          <UCheckbox :model-value="modelValue.has_header" :label="t('csv.hasHeader')" class="min-h-11 items-center" @update:model-value="update({ has_header: $event === true })" />
+        </div>
+      </div>
+    </section>
 
-    <div class="neu-inset max-h-[40vh] overflow-auto">
-      <table class="w-full text-left text-sm">
-        <thead class="sticky top-0 bg-default">
-          <tr>
-            <th v-for="(title, column) in titles" :key="column" class="min-w-36 p-2 align-top">
-              <div class="flex flex-col gap-1.5">
-                <span class="truncate text-xs text-muted" :title="title">{{ title }}</span>
+    <section aria-labelledby="csv-columns-title" class="neu-surface overflow-hidden bg-default">
+      <h2 id="csv-columns-title" class="px-6 pt-4.5 pb-1 text-lg font-extrabold">{{ t('csv.columnsTitle') }}</h2>
+      <p class="px-6 pb-3 text-sm text-muted">{{ t('csv.columnsHint') }}</p>
+      <div class="overflow-x-auto">
+        <table class="w-full border-collapse text-[13px]" :style="{ minWidth: `${Math.max(columnCount * 164, 320)}px` }">
+          <thead>
+            <tr>
+              <th v-for="column in columns" :key="column.index" scope="col" class="px-3 py-2.5 text-left align-top">
+                <label :for="`csv-column-${column.index}`" class="mb-1.5 block truncate text-xs font-bold text-muted" :title="column.label">{{ column.label }}</label>
                 <USelect
-                  :model-value="columnRole(modelValue, column)"
+                  :id="`csv-column-${column.index}`"
+                  :model-value="column.role"
                   :items="roleOptions"
-                  size="xs"
-                  :aria-label="t('csv.columnRole', { column: title })"
-                  @update:model-value="setRole(column, $event as ColumnRole)"
+                  class="w-full min-w-32"
+                  :ui="{ base: column.role === 'ignore' ? 'min-h-11 font-bold text-muted' : 'min-h-11 font-bold ring-primary' }"
+                  @update:model-value="setRole(column.index, $event as ColumnRole)"
                 />
-              </div>
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr v-for="(row, index) in rows" :key="index" :class="rowClass(index)" class="border-t border-default">
-            <td v-for="column in columnCount" :key="column" class="max-w-56 truncate p-2" :title="row[column - 1]">{{ row[column - 1] ?? '' }}</td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
-
-    <p v-if="missing.length" class="text-sm text-muted">
-      {{ t('csv.stillNeeded') }} {{ missing.map((key) => t(key)).join(', ') }}
-    </p>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="(row, index) in dataRows" :key="index" class="border-t border-default">
+              <td v-for="column in columnCount" :key="column" class="max-w-56 truncate px-3 py-2.5 font-mono whitespace-nowrap text-toned" :title="row[column - 1]">
+                {{ row[column - 1] ?? '' }}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
   </div>
 </template>

@@ -37,7 +37,6 @@ import EllipsisMenu from '../components/EllipsisMenu.vue'
 import PageLoadingSkeleton from '../components/PageLoadingSkeleton.vue'
 import TransactionsTable from '../components/cashflow/TransactionsTable.vue'
 import TransactionFormModal from '../components/cashflow/TransactionFormModal.vue'
-import ImportSlideover from '../components/cashflow/ImportSlideover.vue'
 import ReconciliationAlert from '../components/cashflow/ReconciliationAlert.vue'
 import TransferPairModal from '../components/cashflow/TransferPairModal.vue'
 import AllocationModal, { type AllocationKind } from '../components/cashflow/AllocationModal.vue'
@@ -229,7 +228,6 @@ const showReconciliation = computed(
 const accountTransactions = computed(() =>
   cashflowStore.query.account_id === account.value?.id ? cashflowStore.transactions : [],
 )
-const importOpen = ref(false)
 const transactionForm = ref<InstanceType<typeof TransactionFormModal> | null>(null)
 const deleteTransaction = useDeleteAction('transaction')
 
@@ -522,7 +520,6 @@ const detailTabs = computed(() => [
       <TransactionFormModal ref="transactionForm" :accounts="[account]" />
       <TransferPairModal :transaction="pairing" :accounts="cashAccounts(accountsStore.accounts)" @close="pairing = null" />
       <AllocationModal :transaction="allocating?.transaction ?? null" :kind="allocating?.kind ?? 'contribution'" @close="allocating = null" />
-      <ImportSlideover v-model:open="importOpen" :accounts="[account]" :account-id="account.id" />
       <ReconciliationAlert
         v-if="showReconciliation && reconciliation"
         :reconciliation="reconciliation"
@@ -542,7 +539,7 @@ const detailTabs = computed(() => [
             <UButton variant="outline" color="neutral" size="sm" icon="i-lucide-plus" @click="transactionForm?.openCreate(account.id)">
               {{ t('cashflow.addTitle') }}
             </UButton>
-            <UButton size="sm" icon="i-lucide-file-up" @click="importOpen = true">{{ t('cashflow.importAction') }}</UButton>
+            <UButton size="sm" icon="i-lucide-file-up" :to="{ name: 'import', query: { account: String(account.id) } }">{{ t('cashflow.importAction') }}</UButton>
           </div>
           <TransactionsTable
             v-if="accountTransactions.length"

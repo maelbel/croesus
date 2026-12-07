@@ -68,6 +68,14 @@ export const routes: RouteRecordRaw[] = [
     ],
   },
   {
+    // Importing a bank file, in steps (File chosen, Columns, Review, Saved). The page draws its own
+    // heading, at the design's narrower 1120px. ?account=… preselects the account.
+    path: '/cashflow/import',
+    name: 'import',
+    component: () => import('../pages/ImportPage.vue'),
+    meta: { title: 'importFlow.fileHeading', bare: true, narrow: true },
+  },
+  {
     // A payee's own page is now its details in the Payees tab: links to it keep working.
     path: '/cashflow/payees/:id',
     name: 'payee',

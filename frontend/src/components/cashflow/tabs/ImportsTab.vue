@@ -1,13 +1,14 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onMounted } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { useRouter } from 'vue-router'
 import { useCashAccounts } from '../../../composables/useCashAccounts'
 import { usePageTitle } from '../../../composables/usePageTitle'
 import { CASHFLOW_TAB_LABELS } from '../../../lib/cashflowTabs'
 import { useCashflowStore } from '../../../stores/cashflow'
+import { useImportFlowStore } from '../../../stores/importFlow'
 import CsvLayoutsPanel from '../CsvLayoutsPanel.vue'
 import ImportDropZone from '../ImportDropZone.vue'
-import ImportSlideover from '../ImportSlideover.vue'
 import ImportsList from '../ImportsList.vue'
 
 // Cash flow › Imports, as the artboard draws it: a drop zone for a new bank file, the history of
@@ -23,11 +24,12 @@ usePageTitle(
 
 onMounted(() => cashflowStore.fetchCsvLayouts().catch(() => undefined))
 
-const importOpen = ref(false)
-const droppedFile = ref<File | null>(null)
+// A dropped or chosen file opens the import flow with it.
+const router = useRouter()
+const flow = useImportFlowStore()
 function openImport(file: File) {
-  droppedFile.value = file
-  importOpen.value = true
+  flow.start(file)
+  router.push({ name: 'import' })
 }
 </script>
 
@@ -39,7 +41,5 @@ function openImport(file: File) {
       <ImportsList :imports="cashflowStore.imports" :accounts="accounts" />
       <CsvLayoutsPanel :layouts="cashflowStore.csvLayouts" :accounts="accounts" />
     </div>
-
-    <ImportSlideover v-model:open="importOpen" :accounts="accounts" :initial-file="droppedFile" />
   </div>
 </template>

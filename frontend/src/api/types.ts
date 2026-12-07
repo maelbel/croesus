@@ -242,6 +242,14 @@ export interface ImportPreviewRow {
   amount: string | null
   label: string | null
   reason: string | null
+  /** A new row's category once saved (asked with with_outcome), or a duplicate's in the ledger. */
+  category_id: number | null
+  /** The rest is only filled in when asked with with_outcome: what saving does to a new row. */
+  category_by_rule: boolean
+  transfer_account_id: number | null
+  contribution_account_id: number | null
+  repayment_liability_id: number | null
+  recurring: boolean
 }
 
 export interface ImportPreview {
@@ -252,6 +260,12 @@ export interface ImportPreview {
   rejected_count: number
   rows: ImportPreviewRow[]
   reconciliation: Reconciliation
+  date_from: string | null
+  date_to: string | null
+  /** New rows a rule categorizes; null unless asked with with_outcome. */
+  sorted_by_rules: number | null
+  /** New rows still without a category, transfers and contributions aside; null unless asked. */
+  left_to_categorize: number | null
 }
 
 export const CSV_DELIMITERS = [';', ',', '\t', '|'] as const
