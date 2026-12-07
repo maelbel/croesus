@@ -89,12 +89,12 @@ export const routes: RouteRecordRaw[] = [
     meta: { kicker: 'router.liabilities.kicker', title: 'router.liabilities.title' },
   },
   {
+    // One loan: the same page, with that loan's details beside the list.
     path: '/liabilities/:id',
     name: 'liability',
-    component: () => import('../pages/LiabilityPage.vue'),
+    component: () => import('../pages/LiabilitiesPage.vue'),
     props: true,
-    // No meta kicker/title: this page's title is the liability's own name,
-    // set dynamically via usePageTitle (see composables/usePageTitle.ts).
+    meta: { kicker: 'router.liabilities.kicker', title: 'router.liabilities.title' },
   },
   {
     path: '/envelopes',
