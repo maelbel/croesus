@@ -27,6 +27,15 @@ class PreviewRow(BaseModel):
     amount: Decimal | None
     label: str | None
     reason: str | None = None
+    category_id: int | None = Field(
+        None,
+        description="A new row's category once saved (with_outcome only), or a duplicate's category in the ledger",
+    )
+    category_by_rule: bool = Field(False, description="A rule sets the category (with_outcome only)")
+    transfer_account_id: int | None = Field(None, description="Paired as a transfer with this account (with_outcome only)")
+    contribution_account_id: int | None = Field(None, description="A contribution to this account (with_outcome only)")
+    repayment_liability_id: int | None = Field(None, description="A repayment of this loan (with_outcome only)")
+    recurring: bool = Field(False, description="Matches a recurring payment (with_outcome only)")
 
 
 class ImportPreview(BaseModel):
@@ -37,6 +46,12 @@ class ImportPreview(BaseModel):
     rejected_count: int
     rows: list[PreviewRow]
     reconciliation: ReconciliationRead
+    date_from: DateValue | None = Field(None, description="The earliest row read")
+    date_to: DateValue | None = Field(None, description="The latest row read")
+    sorted_by_rules: int | None = Field(None, description="New rows a rule categorizes (with_outcome only)")
+    left_to_categorize: int | None = Field(
+        None, description="New rows still without a category, transfers and contributions aside (with_outcome only)"
+    )
 
 
 class ImportRead(BaseModel):

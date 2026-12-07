@@ -40,10 +40,13 @@ from app.modules.cashflow.services.csv_import import (
 from app.modules.cashflow.services.errors import ImportFileError
 from app.modules.cashflow.services.importer import (
     ImportPlan,
+    PlannedRow,
+    RowOutcome,
     can_undo,
     commit_import,
     is_ofx_file,
     plan_import,
+    rehearse_import,
     save_csv_layout,
     saved_csv_layout,
     saved_csv_layouts,
@@ -100,15 +103,33 @@ def _plan(
         raise HTTPException(status_code=422, detail=str(exc)) from None
 
 
-def _preview_read(plan: ImportPlan) -> ImportPreview:
+def _preview_row(row: PlannedRow, outcome: RowOutcome | None) -> PreviewRow:
+    fields = asdict(row)
+    existing = fields.pop("existing_category_id")
+    if outcome is not None:
+        fields |= asdict(outcome)
+    elif row.status == "duplicate":
+        fields["category_id"] = existing
+    return PreviewRow(**fields)
+
+
+def _preview_read(plan: ImportPlan, outcomes: list[RowOutcome] | None = None) -> ImportPreview:
+    """`outcomes`, from rehearse_import, are the new rows' in order: what saving does to them."""
+    pending = iter(outcomes or [])
+    rows = [_preview_row(row, next(pending) if outcomes is not None and row.status == "new" else None) for row in plan.rows]
+    dates = [row.date for row in plan.rows if row.date is not None]
     return ImportPreview(
         format=plan.statement.format,
         currency=plan.statement.currency,
         new_count=len(plan.new),
         duplicate_count=plan.duplicate_count,
         rejected_count=plan.rejected_count,
-        rows=[PreviewRow(**asdict(row)) for row in plan.rows],
+        rows=rows,
         reconciliation=ReconciliationRead(**asdict(plan.reconciliation)),
+        date_from=min(dates, default=None),
+        date_to=max(dates, default=None),
+        sorted_by_rules=sum(o.category_by_rule for o in outcomes) if outcomes is not None else None,
+        left_to_categorize=sum(o.left_to_categorize for o in outcomes) if outcomes is not None else None,
     )
 
 
@@ -139,14 +160,20 @@ def preview_import(
     account_id: int = Form(...),
     file: UploadFile = File(...),
     csv_layout: str | None = Form(None, description="JSON CsvLayout; required for a CSV file"),
+    with_outcome: bool = Form(
+        False,
+        description="Also say what saving does to each new row (category, transfer, repayment, recurring "
+        "payment), by rehearsing the save and undoing it; slower",
+    ),
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
     """What importing this OFX, QFX or CSV file would add, without saving anything. The file
     isn't kept: send it again to POST /cashflow/imports to confirm. Each row shows how it was
     read, so this is also the live check of a CSV layout."""
-    _, plan = _plan(db, user, account_id, request, file, _csv_layout(csv_layout))
-    return _preview_read(plan)
+    account, plan = _plan(db, user, account_id, request, file, _csv_layout(csv_layout))
+    outcomes = rehearse_import(db, account, plan, _file_name(file)) if with_outcome else None
+    return _preview_read(plan, outcomes)
 
 
 @router.post("/imports/inspect", response_model=FileInspection)
@@ -191,14 +218,15 @@ def create_import(
     account_id: int = Form(...),
     file: UploadFile = File(...),
     csv_layout: str | None = Form(None, description="JSON CsvLayout; required for a CSV file"),
+    remember_layout: bool = Form(True, description="Keep the CSV layout for the account's next file"),
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
     """Import an OFX, QFX or CSV file into a cash account. Rows already imported are skipped. A
-    CSV layout is remembered for the account's next file."""
+    CSV layout is remembered for the account's next file, unless remember_layout is false."""
     layout = _csv_layout(csv_layout)
     account, plan = _plan(db, user, account_id, request, file, layout)
-    bank_import = commit_import(db, account, plan, _file_name(file), layout)
+    bank_import = commit_import(db, account, plan, _file_name(file), layout if remember_layout else None)
     db.commit()
     db.refresh(bank_import)
     return _import_read(bank_import)

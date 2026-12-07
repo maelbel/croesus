@@ -817,6 +817,12 @@
             "contentMediaType": "application/octet-stream",
             "title": "File",
             "type": "string"
+          },
+          "remember_layout": {
+            "default": true,
+            "description": "Keep the CSV layout for the account's next file",
+            "title": "Remember Layout",
+            "type": "boolean"
           }
         },
         "required": [
@@ -885,6 +891,12 @@
             "contentMediaType": "application/octet-stream",
             "title": "File",
             "type": "string"
+          },
+          "with_outcome": {
+            "default": false,
+            "description": "Also say what saving does to each new row (category, transfer, repayment, recurring payment), by rehearsing the save and undoing it; slower",
+            "title": "With Outcome",
+            "type": "boolean"
           }
         },
         "required": [
@@ -2174,6 +2186,32 @@
             ],
             "title": "Currency"
           },
+          "date_from": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The earliest row read",
+            "title": "Date From"
+          },
+          "date_to": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The latest row read",
+            "title": "Date To"
+          },
           "duplicate_count": {
             "title": "Duplicate Count",
             "type": "integer"
@@ -2181,6 +2219,18 @@
           "format": {
             "title": "Format",
             "type": "string"
+          },
+          "left_to_categorize": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "New rows still without a category, transfers and contributions aside (with_outcome only)",
+            "title": "Left To Categorize"
           },
           "new_count": {
             "title": "New Count",
@@ -2199,6 +2249,18 @@
             },
             "title": "Rows",
             "type": "array"
+          },
+          "sorted_by_rules": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "New rows a rule categorizes (with_outcome only)",
+            "title": "Sorted By Rules"
           }
         },
         "required": [
@@ -3494,6 +3556,36 @@
             ],
             "title": "Amount"
           },
+          "category_by_rule": {
+            "default": false,
+            "description": "A rule sets the category (with_outcome only)",
+            "title": "Category By Rule",
+            "type": "boolean"
+          },
+          "category_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A new row's category once saved (with_outcome only), or a duplicate's category in the ledger",
+            "title": "Category Id"
+          },
+          "contribution_account_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A contribution to this account (with_outcome only)",
+            "title": "Contribution Account Id"
+          },
           "date": {
             "anyOf": [
               {
@@ -3528,6 +3620,24 @@
             ],
             "title": "Reason"
           },
+          "recurring": {
+            "default": false,
+            "description": "Matches a recurring payment (with_outcome only)",
+            "title": "Recurring",
+            "type": "boolean"
+          },
+          "repayment_liability_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A repayment of this loan (with_outcome only)",
+            "title": "Repayment Liability Id"
+          },
           "status": {
             "enum": [
               "new",
@@ -3536,6 +3646,18 @@
             ],
             "title": "Status",
             "type": "string"
+          },
+          "transfer_account_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Paired as a transfer with this account (with_outcome only)",
+            "title": "Transfer Account Id"
           }
         },
         "required": [
@@ -7576,7 +7698,7 @@
         ]
       },
       "post": {
-        "description": "Import an OFX, QFX or CSV file into a cash account. Rows already imported are skipped. A\nCSV layout is remembered for the account's next file.",
+        "description": "Import an OFX, QFX or CSV file into a cash account. Rows already imported are skipped. A\nCSV layout is remembered for the account's next file, unless remember_layout is false.",
         "operationId": "create_import_cashflow_imports_post",
         "requestBody": {
           "content": {
