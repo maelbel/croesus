@@ -2,14 +2,6 @@ import type { Envelope } from '../api/types'
 
 export type EnvelopeStatusKey = 'unfunded' | 'funded' | 'empty' | 'filling' | 'overspent'
 
-export const ENVELOPE_STATUS_COLOR: Record<EnvelopeStatusKey, 'neutral' | 'primary' | 'rust'> = {
-  unfunded: 'neutral',
-  funded: 'primary',
-  empty: 'neutral',
-  filling: 'neutral',
-  overspent: 'rust',
-}
-
 type Amounts = Pick<Envelope, 'target_amount' | 'current_amount'>
 
 /** How full the envelope is, between 0 and 1 (an overspent envelope is empty, not negative). */
@@ -27,11 +19,6 @@ export function envelopeStatus(envelope: Amounts): EnvelopeStatusKey {
   if (fillRatio(envelope) >= 1) return 'funded'
   if (current === 0) return 'empty'
   return 'filling'
-}
-
-/** The locale key of a status label, e.g. "envelopes.statusOverspent". */
-export function envelopeStatusLabelKey(key: EnvelopeStatusKey): string {
-  return `envelopes.status${key.charAt(0).toUpperCase()}${key.slice(1)}`
 }
 
 /** What to send for an envelope form: once categories fill the envelope, its amount is derived on

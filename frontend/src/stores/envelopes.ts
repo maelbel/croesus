@@ -15,5 +15,10 @@ export const useEnvelopesStore = defineStore('envelopes', () => {
     return api.get<Transaction[]>(`/envelopes/${id}/transactions`)
   }
 
-  return { envelopes, loading, fetchAll, create, update, remove, fetchTransactions }
+  /** What an envelope spent each of the last `months` months, oldest first. */
+  function fetchHistory(id: number, months = 3) {
+    return api.get<{ month: string; spent: string }[]>(`/envelopes/${id}/history?months=${months}`)
+  }
+
+  return { envelopes, loading, fetchAll, create, update, remove, fetchTransactions, fetchHistory }
 })
