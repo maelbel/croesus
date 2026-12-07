@@ -54,10 +54,32 @@ export default {
         content: 'z-30 w-auto min-w-(--reka-select-trigger-width)',
       },
     },
+    selectMenu: {
+      slots: {
+        base: 'cursor-pointer',
+        item: 'cursor-pointer',
+      },
+    },
     checkbox: {
       slots: {
         base: 'cursor-pointer',
         label: 'cursor-pointer',
+      },
+    },
+    switch: {
+      slots: {
+        base: 'cursor-pointer',
+        label: 'cursor-pointer',
+      },
+    },
+    // A ULink without `to` renders a <button>, with no pointer of its own. Its disabled variant's
+    // cursor-not-allowed still wins (variants merge after base).
+    link: {
+      base: 'cursor-pointer',
+    },
+    fileUpload: {
+      slots: {
+        base: 'cursor-pointer',
       },
     },
     radioGroup: {
