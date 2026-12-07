@@ -11,6 +11,8 @@ const props = defineProps<{
   accounts: Account[]
 }>()
 
+const emit = defineEmits<{ saved: [transaction: Transaction] }>()
+
 const { t } = useI18n()
 const cashflowStore = useCashflowStore()
 
@@ -26,7 +28,11 @@ const form = useCrudForm<Transaction, TransactionCreate, TransactionUpdate>({
     label: transaction.label,
     note: transaction.note,
   }),
-  create: (payload) => cashflowStore.createTransaction({ ...payload, note: payload.note || null }),
+  create: async (payload) => {
+    const created = await cashflowStore.createTransaction({ ...payload, note: payload.note || null })
+    emit('saved', created)
+    return created
+  },
   update: (id, payload) => cashflowStore.updateTransaction(id, payload),
   // The account can't change once a transaction exists.
   toUpdatePayload: ({ date, amount, label, note }) => ({ date, amount, label, note: note || null }),
@@ -34,9 +40,12 @@ const form = useCrudForm<Transaction, TransactionCreate, TransactionUpdate>({
 
 const accountOptions = computed(() => props.accounts.map((account) => ({ label: account.name, value: account.id })))
 
-function openCreate(accountId?: number) {
+/** A new transaction, in this account and with these values when given (the import review's
+ * "Add the missing one" starts from the difference). */
+function openCreate(accountId?: number, prefill: Partial<Pick<TransactionCreate, 'date' | 'amount' | 'label'>> = {}) {
   form.openCreate()
   if (accountId !== undefined) form.state.form.account_id = accountId
+  Object.assign(form.state.form, prefill)
 }
 
 defineExpose({ openCreate, openEdit: form.openEdit })

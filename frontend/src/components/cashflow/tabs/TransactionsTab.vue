@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import { useToast } from '@nuxt/ui/composables'
 import { useCashflowStore } from '../../../stores/cashflow'
 import { usePayeesStore } from '../../../stores/payees'
@@ -30,7 +30,6 @@ import TransactionPanel from '../TransactionPanel.vue'
 import TransferPairModal from '../TransferPairModal.vue'
 import AllocationModal, { type AllocationKind } from '../AllocationModal.vue'
 import TransactionFormModal from '../TransactionFormModal.vue'
-import ImportSlideover from '../ImportSlideover.vue'
 import LeftToSpendCard from '../LeftToSpendCard.vue'
 import PageLoadingSkeleton from '../../PageLoadingSkeleton.vue'
 
@@ -45,16 +44,16 @@ const cashflowStore = useCashflowStore()
 const payeesStore = usePayeesStore()
 const assistant = useAssistantStore()
 const route = useRoute()
+const router = useRouter()
 const remove = useDeleteAction('transaction')
 const toast = useToast()
 const accounts = useCashAccounts()
 
 const pairing = ref<Transaction | null>(null)
 const allocating = ref<{ transaction: Transaction; kind: AllocationKind } | null>(null)
-const importOpen = ref(false)
 const transactionForm = ref<InstanceType<typeof TransactionFormModal> | null>(null)
 
-usePageAction(() => t('cashflow.importAction'), () => (importOpen.value = true))
+usePageAction(() => t('cashflow.importAction'), () => router.push({ name: 'import' }))
 useSecondaryPageAction(() => t('cashflow.addTitle'), () => transactionForm.value?.openCreate())
 
 const now = new Date()
@@ -222,7 +221,6 @@ function removeTransaction(transaction: Transaction) {
     <TransactionFormModal ref="transactionForm" :accounts="accounts" />
     <TransferPairModal :transaction="pairing" :accounts="accounts" @close="pairing = null" />
     <AllocationModal :transaction="allocating?.transaction ?? null" :kind="allocating?.kind ?? 'contribution'" @close="allocating = null" />
-    <ImportSlideover v-model:open="importOpen" :accounts="accounts" />
 
     <LeftToSpendCard v-if="accounts.length" />
 

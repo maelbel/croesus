@@ -221,16 +221,22 @@ export const useCashflowStore = defineStore('cashflow', () => {
   }
 
   /** What importing the file would add; saves nothing. A CSV file needs its layout. */
-  function previewImport(accountId: number, file: File, csvLayout?: CsvLayout | null) {
-    return api.postForm<ImportPreview>('/cashflow/imports/preview', layoutForm(accountId, file, csvLayout))
+  /** What importing the file would add; saves nothing. A CSV file needs its layout. With
+   * `withOutcome`, each new row also says what saving does to it (its category and where that
+   * comes from, a transfer, a repayment…): the server rehearses the save and undoes it. */
+  function previewImport(accountId: number, file: File, csvLayout?: CsvLayout | null, withOutcome = false) {
+    const form = layoutForm(accountId, file, csvLayout)
+    if (withOutcome) form.append('with_outcome', 'true')
+    return api.postForm<ImportPreview>('/cashflow/imports/preview', form)
   }
 
   /** Imports the file (the server re-reads it: nothing is kept between preview and confirm). A
-   * CSV layout is remembered for the account's next file. */
-  async function commitImport(accountId: number, file: File, csvLayout?: CsvLayout | null) {
-    const created = await api.postForm<BankImport>('/cashflow/imports', layoutForm(accountId, file, csvLayout))
-    // A CSV import saves its layout for the account's next file.
-    await Promise.all([refreshAfterLedgerChange(accountId), ...(csvLayout ? [fetchCsvLayouts()] : [])])
+   * CSV layout is remembered for the account's next file unless `rememberLayout` is false. */
+  async function commitImport(accountId: number, file: File, csvLayout?: CsvLayout | null, rememberLayout = true) {
+    const form = layoutForm(accountId, file, csvLayout)
+    if (csvLayout && !rememberLayout) form.append('remember_layout', 'false')
+    const created = await api.postForm<BankImport>('/cashflow/imports', form)
+    await Promise.all([refreshAfterLedgerChange(accountId), ...(csvLayout && rememberLayout ? [fetchCsvLayouts()] : [])])
     return created
   }
 

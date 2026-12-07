@@ -4,7 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { useToast } from '@nuxt/ui/composables'
 import type { CsvLayoutDraft, SavedCsvLayout } from '../../api/types'
 import { useCashflowStore } from '../../stores/cashflow'
-import { completeLayout } from '../../lib/csvLayout'
+import { completeLayout, missingChoices } from '../../lib/csvLayout'
 import { editableColumnCount } from '../../lib/imports'
 import { errorMessage } from '../../lib/errors'
 import CsvMappingForm from './CsvMappingForm.vue'
@@ -30,6 +30,7 @@ watch(
   { immediate: true },
 )
 const layout = computed(() => (draft.value ? completeLayout(draft.value) : null))
+const missing = computed(() => (draft.value ? missingChoices(draft.value).map((key) => t(key)) : []))
 
 async function save() {
   if (!props.saved || !layout.value) return
@@ -56,6 +57,7 @@ async function save() {
   >
     <template #body>
       <CsvMappingForm v-if="draft" v-model="draft" :rows="[]" :column-count="columnCount" />
+      <p v-if="missing.length" class="mt-4 text-sm text-warning">{{ t('csv.stillNeeded') }} {{ missing.join(', ') }}</p>
     </template>
     <template #footer>
       <div class="flex flex-1 justify-end gap-2.5">

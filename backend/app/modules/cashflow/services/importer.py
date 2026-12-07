@@ -1,7 +1,9 @@
 """Turning a bank file into ledger rows: preview, then confirm.
 
 Both steps run the same plan_import() on the uploaded bytes, so the preview shows exactly what
-confirming will save, and the file never has to be kept between the two requests.
+confirming will save, and the file never has to be kept between the two requests. The review can
+also rehearse the save itself (rehearse_import): commit_import runs for real, its outcome is read,
+and the session is rolled back, so the categories it shows are the ones Save will set.
 """
 
 import hashlib
@@ -12,7 +14,7 @@ from decimal import Decimal
 
 from sqlalchemy.orm import Session
 
-from app.modules.cashflow.models import CsvLayout, Import, Transaction
+from app.modules.cashflow.models import CategorySource, CsvLayout, Import, Transaction
 from app.modules.cashflow.schemas.csv import CsvLayout as CsvLayoutSettings
 from app.modules.cashflow.services.allocations import resync_all_liabilities
 from app.modules.cashflow.services.csv_import import read_csv
@@ -36,7 +38,7 @@ from app.modules.cashflow.services.payees import assign_payees
 from app.modules.cashflow.services.recurring import detect_recurring, match_payments
 from app.modules.cashflow.services.rules import apply_rules
 from app.modules.cashflow.services.splits import delete_parts_where
-from app.modules.cashflow.services.transfers import pair_transfers
+from app.modules.cashflow.services.transfers import annotate, pair_transfers
 from app.modules.wealth.models import Account
 from app.platform.events import TRANSACTIONS_IMPORTED, publish
 from app.platform.links import remove_links_of_many
@@ -52,6 +54,25 @@ class PlannedRow:
     amount: Decimal | None
     label: str | None
     reason: str | None = None
+    # For a duplicate: the category of the transaction already in the ledger.
+    existing_category_id: int | None = None
+
+
+@dataclass(frozen=True)
+class RowOutcome:
+    """What saving does to one new row, as commit_import leaves it."""
+
+    category_id: int | None
+    category_by_rule: bool
+    transfer_account_id: int | None  # the other account of a transfer between your own accounts
+    contribution_account_id: int | None
+    repayment_liability_id: int | None
+    recurring: bool  # matched a recurring payment
+
+    @property
+    def left_to_categorize(self) -> bool:
+        """Still needs a category: moving money to your own accounts doesn't."""
+        return self.category_id is None and self.transfer_account_id is None and self.contribution_account_id is None
 
 
 @dataclass
@@ -85,13 +106,13 @@ def dedup_keys(account_id: int, transactions: list[ParsedTransaction]) -> list[s
     return keys
 
 
-def _existing_keys(db: Session, account_id: int, keys: list[str]) -> set[str]:
-    found: set[str] = set()
+def _existing_keys(db: Session, account_id: int, keys: list[str]) -> dict[str, int | None]:
+    """The keys already in the account's ledger, each with its transaction's category."""
+    found: dict[str, int | None] = {}
     for start in range(0, len(keys), _KEY_LOOKUP_CHUNK):
         chunk = keys[start : start + _KEY_LOOKUP_CHUNK]
         found.update(
-            key
-            for (key,) in db.query(Transaction.dedup_key).filter(
+            db.query(Transaction.dedup_key, Transaction.category_id).filter(
                 Transaction.account_id == account_id, Transaction.dedup_key.in_(chunk)
             )
         )
@@ -134,7 +155,13 @@ def plan_import(
         duplicate = key in already_imported or key in in_this_file
         in_this_file.add(key)
         plan.rows.append(
-            PlannedRow(status="duplicate" if duplicate else "new", date=txn.date, amount=txn.amount, label=txn.label)
+            PlannedRow(
+                status="duplicate" if duplicate else "new",
+                date=txn.date,
+                amount=txn.amount,
+                label=txn.label,
+                existing_category_id=already_imported.get(key),
+            )
         )
         if duplicate:
             plan.duplicate_count += 1
@@ -238,6 +265,36 @@ def commit_import(
         transaction_ids=[t.id for t in transactions],
     )
     return bank_import
+
+
+def rehearse_import(db: Session, account: Account, plan: ImportPlan, file_name: str) -> list[RowOutcome]:
+    """What saving the plan would do to each of its new rows, in plan.new's order: runs
+    commit_import for real (payees, rules, transfers, repayments, recurring payments), reads the
+    result, then rolls the session back. The caller must have nothing pending it wants to keep."""
+    try:
+        bank_import = commit_import(db, account, plan, file_name)
+        saved = (
+            db.query(Transaction).filter(Transaction.import_id == bank_import.id).order_by(Transaction.id).all()
+        )
+        annotate(db, account.user_id, saved)
+        counterparts = dict(
+            db.query(Transaction.id, Transaction.account_id).filter(
+                Transaction.id.in_([t.transfer_with for t in saved if t.transfer_with is not None] or [0])
+            )
+        )
+        return [
+            RowOutcome(
+                category_id=t.category_id,
+                category_by_rule=t.category_source == CategorySource.RULE,
+                transfer_account_id=counterparts.get(t.transfer_with) if t.transfer_with is not None else None,
+                contribution_account_id=t.contribution_to,
+                repayment_liability_id=t.repayment_of,
+                recurring=t.recurring_of is not None,
+            )
+            for t in saved
+        ]
+    finally:
+        db.rollback()
 
 
 def _now() -> datetime:
