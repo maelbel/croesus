@@ -158,6 +158,12 @@ export function formatDayHeading(value: string): string {
   return formatter.format(new Date(`${value.slice(0, 10)}T00:00:00Z`))
 }
 
+/** The time of day of an API timestamp (naive, UTC): "15:00". */
+export function formatTime(timestamp: string): string {
+  const utc = /(?:[zZ]|[+-]\d\d:?\d\d)$/.test(timestamp) ? timestamp : `${timestamp}Z`
+  return new Intl.DateTimeFormat(intlLocale(), { hour: '2-digit', minute: '2-digit' }).format(new Date(utc))
+}
+
 /** A month with its year (YYYY-MM-DD → "November 2026"). */
 export function formatMonthYear(value: string): string {
   return calendarFormat(value, 'monthYear', { month: 'long', year: 'numeric' })

@@ -156,6 +156,9 @@ async function openFromLink() {
   const linked = route.query.filter
   if (isTransactionFilter(linked)) filter.value = linked
   if (typeof route.query.search === 'string') search.value = route.query.search
+  // ?account=… (from an account's details): that account's transactions.
+  const accountId = Number(route.query.account)
+  if (accounts.value.some((account) => account.id === accountId)) accountFilter.value = accountId
   const transactionId = Number(route.query.transaction)
   if (!transactionId) return
   try {

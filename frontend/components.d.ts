@@ -11,7 +11,13 @@ export {}
 /* prettier-ignore */
 declare module 'vue' {
   export interface GlobalComponents {
-    AccountContributions: typeof import('./src/components/AccountContributions.vue')['default']
+    AccountCashSection: typeof import('./src/components/accounts/AccountCashSection.vue')['default']
+    AccountDetails: typeof import('./src/components/accounts/AccountDetails.vue')['default']
+    AccountFormModal: typeof import('./src/components/accounts/AccountFormModal.vue')['default']
+    AccountHoldings: typeof import('./src/components/accounts/AccountHoldings.vue')['default']
+    AccountInvestmentSection: typeof import('./src/components/accounts/AccountInvestmentSection.vue')['default']
+    AccountsList: typeof import('./src/components/accounts/AccountsList.vue')['default']
+    AccountValuations: typeof import('./src/components/accounts/AccountValuations.vue')['default']
     ActivitySlideover: typeof import('./src/components/assistant/ActivitySlideover.vue')['default']
     AddWidgetSlideover: typeof import('./src/components/AddWidgetSlideover.vue')['default']
     AllocationModal: typeof import('./src/components/cashflow/AllocationModal.vue')['default']
@@ -108,7 +114,6 @@ declare module 'vue' {
     USlideover: typeof import('./node_modules/.pnpm/@nuxt+ui@4.10.0_57cd19d9475972ea6c7bb5b5278a25b1/node_modules/@nuxt/ui/dist/runtime/components/Slideover.vue')['default']
     USwitch: typeof import('./node_modules/.pnpm/@nuxt+ui@4.10.0_57cd19d9475972ea6c7bb5b5278a25b1/node_modules/@nuxt/ui/dist/runtime/components/Switch.vue')['default']
     UTable: typeof import('./node_modules/.pnpm/@nuxt+ui@4.10.0_57cd19d9475972ea6c7bb5b5278a25b1/node_modules/@nuxt/ui/dist/runtime/components/Table.vue')['default']
-    UTabs: typeof import('./node_modules/.pnpm/@nuxt+ui@4.10.0_57cd19d9475972ea6c7bb5b5278a25b1/node_modules/@nuxt/ui/dist/runtime/components/Tabs.vue')['default']
     UTextarea: typeof import('./node_modules/.pnpm/@nuxt+ui@4.10.0_57cd19d9475972ea6c7bb5b5278a25b1/node_modules/@nuxt/ui/dist/runtime/components/Textarea.vue')['default']
     UTooltip: typeof import('./node_modules/.pnpm/@nuxt+ui@4.10.0_57cd19d9475972ea6c7bb5b5278a25b1/node_modules/@nuxt/ui/dist/runtime/components/Tooltip.vue')['default']
     WidgetCard: typeof import('./src/components/WidgetCard.vue')['default']
