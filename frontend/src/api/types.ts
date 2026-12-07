@@ -303,6 +303,20 @@ export interface BankImport {
   balance_date: string | null
   imported_at: string
   can_undo: boolean
+  /** The balance check when the import was confirmed; null for imports made before it was kept. */
+  check_status: ReconciliationStatus | null
+  /** File balance minus ledger, for a mismatch. */
+  check_difference: string | null
+  /** When the import was undone (its transactions removed); null while it stands. */
+  undone_at: string | null
+  removed_count: number | null
+}
+
+/** GET /cashflow/csv-layouts: the layout an account's next CSV file is read with. */
+export interface SavedCsvLayout {
+  account_id: number
+  layout: CsvLayout
+  updated_at: string
 }
 
 export const ASSET_CLASSES = ['stock', 'etf', 'crypto', 'fund', 'other'] as const

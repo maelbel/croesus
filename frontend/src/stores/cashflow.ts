@@ -3,6 +3,7 @@ import { ref } from 'vue'
 import { api } from '../api/client'
 import type {
   BankImport,
+  SavedCsvLayout,
   CsvDelimiter,
   CsvLayout,
   FileInspection,
@@ -32,6 +33,7 @@ export const useCashflowStore = defineStore('cashflow', () => {
   const query = ref<TransactionQuery>({})
   const loading = ref(false)
   const imports = ref<BankImport[]>([])
+  const csvLayouts = ref<SavedCsvLayout[]>([])
   const reconciliations = ref<Record<number, Reconciliation>>({})
   // Only the response to the most recently started fetch is applied (filters change fast).
   let fetchSeq = 0
@@ -50,6 +52,16 @@ export const useCashflowStore = defineStore('cashflow', () => {
 
   async function fetchImports() {
     imports.value = await api.get<BankImport[]>('/cashflow/imports')
+  }
+
+  async function fetchCsvLayouts() {
+    csvLayouts.value = await api.get<SavedCsvLayout[]>('/cashflow/csv-layouts')
+  }
+
+  /** Save how an account's CSV files are read: its next CSV file starts from this layout. */
+  async function saveCsvLayout(accountId: number, layout: CsvLayout) {
+    await api.put<SavedCsvLayout>(`/cashflow/csv-layouts/${accountId}`, layout)
+    await fetchCsvLayouts()
   }
 
   async function fetchReconciliation(accountId: number) {
@@ -217,7 +229,8 @@ export const useCashflowStore = defineStore('cashflow', () => {
    * CSV layout is remembered for the account's next file. */
   async function commitImport(accountId: number, file: File, csvLayout?: CsvLayout | null) {
     const created = await api.postForm<BankImport>('/cashflow/imports', layoutForm(accountId, file, csvLayout))
-    await refreshAfterLedgerChange(accountId)
+    // A CSV import saves its layout for the account's next file.
+    await Promise.all([refreshAfterLedgerChange(accountId), ...(csvLayout ? [fetchCsvLayouts()] : [])])
     return created
   }
 
@@ -234,6 +247,9 @@ export const useCashflowStore = defineStore('cashflow', () => {
     reconciliations,
     fetchTransactions,
     fetchImports,
+    csvLayouts,
+    fetchCsvLayouts,
+    saveCsvLayout,
     fetchReconciliation,
     refreshAfterLedgerChange,
     refreshAfterCategorizing,
