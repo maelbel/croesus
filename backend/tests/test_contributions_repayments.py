@@ -207,6 +207,22 @@ class TestLoanBalance:
         user.delete(f"/liabilities/{loan['id']}")
         assert user.get("/cashflow/rules").json() == []
 
+    def test_each_repayment_says_how_it_was_matched(self, user):
+        checking = _account(user)
+        loan = _loan(user, remaining="1000", monthly="100")
+        user.post(
+            "/cashflow/rules",
+            json={"label_operator": "starts_with", "label_value": "ECHEANCE PRET", "repayment_liability_id": loan["id"]},
+        )
+        by_rule = _tx(user, checking, "-100.00", "ECHEANCE PRET 03/26", day=TODAY - timedelta(days=30))
+        user.post("/cashflow/rules/apply")
+        by_hand = _tx(user, checking, "-100.00", "VIR BANQUE", day=TODAY - timedelta(days=1))
+        user.post(f"/cashflow/transactions/{by_hand['id']}/repayment", json={"liability_id": loan["id"]})
+
+        origins = user.get(f"/cashflow/liabilities/{loan['id']}/repayments").json()["origins"]
+
+        assert origins == {str(by_rule["id"]): "rule", str(by_hand["id"]): "user"}
+
     def test_the_last_manual_balance_cant_be_deleted(self, user):
         loan = _loan(user)
         only = _manual_today(user, loan["id"])
@@ -289,3 +305,40 @@ def test_migration_gives_each_loan_its_current_balance(tmp_path):
         (1, TODAY, Decimal(150000), None)
     ]
     engine.dispose()
+
+
+class TestLinkedAccount:
+    """A loan names the account holding what it paid for (#141)."""
+
+    def test_set_changed_and_cleared(self, user):
+        flat = _account(user, "real_estate", "Appartement Lyon")
+        car = _account(user, "other", "Voiture")
+        loan = _loan(user, linked_account_id=flat)
+        assert loan["linked_account_id"] == flat
+
+        changed = user.patch(f"/liabilities/{loan['id']}", json={"linked_account_id": car}).json()
+        assert changed["linked_account_id"] == car
+        cleared = user.patch(f"/liabilities/{loan['id']}", json={"linked_account_id": None}).json()
+        assert cleared["linked_account_id"] is None
+        assert _loan(user)["linked_account_id"] is None
+
+    def test_only_your_own_accounts(self, api):
+        alice, bob = api.create_user("alice"), api.create_user("bob")
+        flat = _account(api.act_as(alice), "real_estate", "Appartement Lyon")
+
+        response = api.act_as(bob).post(
+            "/liabilities",
+            json={"name": "Prêt", "type": "mortgage", "initial_amount": "1000", "remaining_amount": "900", "linked_account_id": flat},
+        )
+        assert response.status_code == 404
+        loan = _loan(api.act_as(bob))
+        assert api.act_as(bob).patch(f"/liabilities/{loan['id']}", json={"linked_account_id": flat}).status_code == 404
+
+    def test_deleting_the_account_unlinks_the_loan(self, user):
+        flat = _account(user, "real_estate", "Appartement Lyon")
+        loan = _loan(user, linked_account_id=flat)
+
+        assert user.delete(f"/accounts/{flat}").status_code == 204
+
+        [kept] = [x for x in user.get("/liabilities").json() if x["id"] == loan["id"]]
+        assert kept["linked_account_id"] is None

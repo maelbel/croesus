@@ -1,4 +1,4 @@
-import type { Account, AccountType, Asset } from '../api/types'
+import type { Account, AccountType, Asset, LiabilityType } from '../api/types'
 import type { MonthTotals } from './cashflow'
 
 // The Accounts page, as the Wealth › Accounts artboard draws it: the accounts grouped by kind, each
@@ -76,22 +76,26 @@ export type TagTone = 'muted' | 'warn' | 'up' | 'down'
 export type AccountTag =
   | { kind: 'ledger'; checkBalance: boolean; tone: TagTone }
   | { kind: 'converted'; value: number; tone: TagTone }
+  | { kind: 'linkedLoan'; loanType: LiabilityType; tone: TagTone }
   | { kind: 'stale'; days: number; tone: TagTone }
   | { kind: 'performance'; ratio: number; tone: TagTone }
 
 /** The tag under a row's value. A cash account says it's from the ledger (amber when the bank's
- * balance differs); an account in another currency gives its value in the reference one; one valued
- * by hand that's gone stale says for how long; otherwise how it's performing (its holdings against
- * their cost, else its value over 30 days). */
+ * balance differs); an account in another currency gives its value in the reference one; one a
+ * loan paid for says so ("Mortgage linked"); one valued by hand that's gone stale says for how
+ * long; otherwise how it's performing (its holdings against their cost, else its value over 30
+ * days). */
 export function accountTag(input: {
   isCash: boolean
   balanceDiffers: boolean
   convertedValue: number | null
+  linkedLoanType?: LiabilityType | null
   staleDays: number | null
   performance: number | null
 }): AccountTag | null {
   if (input.isCash) return { kind: 'ledger', checkBalance: input.balanceDiffers, tone: input.balanceDiffers ? 'warn' : 'muted' }
   if (input.convertedValue !== null) return { kind: 'converted', value: input.convertedValue, tone: 'muted' }
+  if (input.linkedLoanType) return { kind: 'linkedLoan', loanType: input.linkedLoanType, tone: 'muted' }
   if (input.staleDays !== null) return { kind: 'stale', days: input.staleDays, tone: 'muted' }
   if (input.performance !== null) {
     const rounded = Math.round(input.performance * 1000) / 1000

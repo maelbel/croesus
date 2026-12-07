@@ -197,10 +197,15 @@ export interface LiabilityBalance {
 }
 
 /** Transactions linked to an investment account (contributions) or a loan (repayments). */
+/** How a link was made: by one of your rules, by Croesus, or by you. */
+export type LinkOrigin = 'rule' | 'auto' | 'user'
+
 export interface LinkedTransactions {
   transactions: Transaction[]
   /** What was paid in, as a positive amount. */
   total: string
+  /** How each transaction (by id) was linked. */
+  origins: Record<number, LinkOrigin>
 }
 
 /** GET /cashflow/rules/matches: one line per rule, in the rules' order. */
@@ -384,6 +389,8 @@ export interface Liability {
   interest_rate: string | null
   start_date: string | null
   end_date: string | null
+  /** The account holding what the loan paid for (a flat, a car), if any. */
+  linked_account_id: number | null
   created_at: string
   updated_at: string
 }

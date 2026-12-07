@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { accountTypeLabel, type Account } from '../../api/types'
+import { accountTypeLabel, liabilityTypeLabel, type Account } from '../../api/types'
 import { accountTag, groupAccounts, holdingsGainRatio, staleDays, subLineExtra, valueSource, type AccountTag, type TagTone } from '../../lib/accounts'
 import { isCashAccount } from '../../lib/cashflow'
 import { formatCurrency, formatPercent } from '../../lib/format'
@@ -9,6 +9,7 @@ import { useAssetsStore } from '../../stores/assets'
 import { useCashflowStore } from '../../stores/cashflow'
 import { useCurrencyStore } from '../../stores/currency'
 import { useFxRatesStore } from '../../stores/fxRates'
+import { useLiabilitiesStore } from '../../stores/liabilities'
 import { useValuationsStore } from '../../stores/valuations'
 
 // The accounts, grouped by kind as the artboard draws them: each row with its name, a sub-line, its
@@ -21,6 +22,7 @@ const assetsStore = useAssetsStore()
 const cashflowStore = useCashflowStore()
 const currencyStore = useCurrencyStore()
 const fxRatesStore = useFxRatesStore()
+const liabilitiesStore = useLiabilitiesStore()
 const valuationsStore = useValuationsStore()
 
 const TONE: Record<TagTone, string> = { muted: 'text-muted', warn: 'text-warning', up: 'text-primary', down: 'text-rust' }
@@ -32,6 +34,8 @@ function tagText(tag: AccountTag): string {
       return tag.checkBalance ? t('accounts.tagLedgerCheck') : t('accounts.tagLedger')
     case 'converted':
       return `≈ ${formatCurrency(tag.value, currencyStore.referenceCurrency)}`
+    case 'linkedLoan':
+      return t('accounts.tagLinkedLoan', { kind: liabilityTypeLabel(tag.loanType) })
     case 'stale':
       return t('accounts.tagStale', { count: tag.days }, tag.days)
     case 'performance':
@@ -49,6 +53,7 @@ function row(account: Account) {
     isCash: cash,
     balanceDiffers: cashflowStore.reconciliations[account.id]?.status === 'mismatch',
     convertedValue: foreign ? fxRatesStore.convert(value, account.currency) : null,
+    linkedLoanType: liabilitiesStore.liabilities.find((loan) => loan.linked_account_id === account.id)?.type ?? null,
     staleDays: valueSource(cash, assets) === 'hand' ? staleDays(valuationsStore.latest(account.id)?.date ?? null, today) : null,
     performance: holdingsGainRatio(assets) ?? valuationsStore.changeOverDays(account.id, 30)?.ratio ?? null,
   })
@@ -66,7 +71,7 @@ const groups = computed(() =>
 </script>
 
 <template>
-  <section :aria-label="t('accounts.listLabel')" class="neu-surface min-w-0 flex-[1_1_380px] bg-default py-2">
+  <section :aria-label="t('accounts.listLabel')" class="neu-surface min-w-0 flex-[1_1_380px] bg-default pt-1 pb-4">
     <div v-for="{ group, rows } in groups" :key="group">
       <p class="px-5 pt-3.5 pb-1.5 text-xs font-bold tracking-[0.06em] text-muted uppercase">{{ t(`accounts.group_${group}`) }}</p>
       <button

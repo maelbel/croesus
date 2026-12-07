@@ -11,6 +11,7 @@ import { useAccountsStore } from '../../stores/accounts'
 import { useAssetsStore } from '../../stores/assets'
 import { useCashflowStatsStore } from '../../stores/cashflowStats'
 import { useCurrencyStore } from '../../stores/currency'
+import { useLiabilitiesStore } from '../../stores/liabilities'
 import { useValuationsStore } from '../../stores/valuations'
 import EllipsisMenu from '../EllipsisMenu.vue'
 import AccountCashSection from './AccountCashSection.vue'
@@ -31,6 +32,7 @@ const assetsStore = useAssetsStore()
 const statsStore = useCashflowStatsStore()
 const currencyStore = useCurrencyStore()
 const valuationsStore = useValuationsStore()
+const liabilitiesStore = useLiabilitiesStore()
 statsStore.ensureMonthly().catch(() => undefined)
 
 const isCash = computed(() => isCashAccount(props.account.type))
@@ -59,6 +61,9 @@ const emergency = computed(() => {
     target: target > 0 ? { amount: target, ratio: Math.min(1, value.value / target) } : null,
   }
 })
+
+// Loans that paid for what this account holds (a mortgage on the flat): named under its note.
+const loans = computed(() => liabilitiesStore.liabilities.filter((loan) => loan.linked_account_id === props.account.id))
 
 const valuations = ref<InstanceType<typeof AccountValuations> | null>(null)
 
@@ -101,8 +106,14 @@ const menu = computed(() => [
     <AccountCashSection v-if="isCash" :key="`cash-${account.id}`" :account="account" />
     <AccountInvestmentSection v-else-if="isInvestment" :key="`investment-${account.id}`" :account="account" />
 
-    <div v-if="account.notes || emergency || stale !== null" class="flex flex-col gap-4">
+    <div v-if="account.notes || emergency || stale !== null || loans.length" class="flex flex-col gap-4">
       <p v-if="account.notes" class="text-[15px] whitespace-pre-line text-toned">{{ account.notes }}</p>
+      <i18n-t v-for="loan in loans" :key="loan.id" keypath="accounts.linkedLoan" tag="p" class="text-[15px] text-toned">
+        <template #loan>
+          <RouterLink :to="{ name: 'liability', params: { id: String(loan.id) } }" class="font-bold text-primary no-underline">{{ loan.name }}</RouterLink>
+        </template>
+        <template #left>{{ formatCurrency(loan.remaining_amount, loan.currency) }}</template>
+      </i18n-t>
       <p v-if="emergency" class="text-[15px] text-toned">
         <template v-if="emergency.months !== null">{{ t('accounts.coversMonths', { months: emergency.months }) }}</template>
         <template v-if="emergency.target">

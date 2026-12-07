@@ -84,8 +84,8 @@ watch(
   { immediate: true },
 )
 
-// Starts collapsed to a read-only summary, as LiabilityPage.vue does: most
-// visits are to check the balance, not to change the envelope's own fields.
+// Starts collapsed to a read-only summary: most visits are to check the
+// balance, not to change the envelope's own fields.
 const editingDetails = ref(false)
 
 async function saveEnvelopeDetails() {
