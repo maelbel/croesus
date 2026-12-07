@@ -2687,6 +2687,18 @@
             ],
             "title": "Interest Rate"
           },
+          "linked_account_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The account holding what the loan paid for (a flat, a car), if any",
+            "title": "Linked Account Id"
+          },
           "monthly_payment": {
             "anyOf": [
               {
@@ -2788,6 +2800,18 @@
               }
             ],
             "title": "Interest Rate"
+          },
+          "linked_account_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The account holding what the loan paid for (a flat, a car), if any",
+            "title": "Linked Account Id"
           },
           "monthly_payment": {
             "anyOf": [
@@ -2908,6 +2932,17 @@
             ],
             "title": "Interest Rate"
           },
+          "linked_account_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Linked Account Id"
+          },
           "monthly_payment": {
             "anyOf": [
               {
@@ -2977,9 +3012,26 @@
         "title": "LiabilityUpdate",
         "type": "object"
       },
+      "LinkOrigin": {
+        "enum": [
+          "rule",
+          "auto",
+          "user"
+        ],
+        "title": "LinkOrigin",
+        "type": "string"
+      },
       "LinkedTransactions": {
         "description": "Transactions linked to an account (contributions) or a loan (repayments), newest first,\nwith the total paid in.",
         "properties": {
+          "origins": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/LinkOrigin"
+            },
+            "description": "How each transaction (by id) was linked: by a rule, by Croesus, or by you",
+            "title": "Origins",
+            "type": "object"
+          },
           "total": {
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Total",

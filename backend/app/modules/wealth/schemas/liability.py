@@ -17,6 +17,9 @@ class LiabilityBase(BaseModel):
     interest_rate: Decimal | None = Field(default=None, ge=0)
     start_date: date | None = None
     end_date: date | None = None
+    linked_account_id: int | None = Field(
+        default=None, description="The account holding what the loan paid for (a flat, a car), if any"
+    )
 
 
 class LiabilityCreate(LiabilityBase):
@@ -33,6 +36,7 @@ class LiabilityUpdate(BaseModel):
     interest_rate: Decimal | None = Field(default=None, ge=0)
     start_date: date | None = None
     end_date: date | None = None
+    linked_account_id: int | None = None
 
 
 class LiabilityRead(LiabilityBase):

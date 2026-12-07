@@ -11,6 +11,7 @@ from app.core.current_user import get_current_user
 from app.core.database import get_db
 from app.core.ownership import get_owned_or_404
 from app.core.users import User
+from app.modules.wealth.models.account import Account
 from app.modules.wealth.models.liability import Liability
 from app.modules.wealth.models.liability_balance import (
     DERIVED_BALANCE_NOTE,
@@ -52,6 +53,12 @@ def _after_write(db: Session, item: Liability, action: str) -> None:
         publish(db, LIABILITY_BALANCE_RECORDED, user_id=item.user_id, liability_id=item.id)
 
 
+def _check_linked_account(db: Session, fields: dict, user: User) -> None:
+    """A loan can only be linked to one of the user's own accounts."""
+    if fields.get("linked_account_id") is not None:
+        get_owned_or_404(db, Account, fields["linked_account_id"], user, "Account")
+
+
 router = make_crud_router(
     prefix="/liabilities",
     tag="liabilities",
@@ -61,6 +68,7 @@ router = make_crud_router(
     read_schema=LiabilityRead,
     entity_name="Liability",
     order_by=Liability.name,
+    validate_write=_check_linked_account,
     after_write=_after_write,
 )
 

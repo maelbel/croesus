@@ -1,7 +1,7 @@
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.core.current_user import get_current_user
@@ -20,7 +20,7 @@ from app.modules.cashflow.services.allocations import (
     set_repayment,
 )
 from app.modules.cashflow.services.transfers import annotate
-from app.platform.links import Link
+from app.platform.links import Link, LinkOrigin
 
 router = APIRouter(prefix="/cashflow", tags=["cashflow"])
 
@@ -39,15 +39,19 @@ class LinkedTransactions(BaseModel):
 
     transactions: list[TransactionRead]
     total: Decimal
+    origins: dict[int, LinkOrigin] = Field(
+        default_factory=dict,
+        description="How each transaction (by id) was linked: by a rule, by Croesus, or by you",
+    )
 
 
 def _linked(db: Session, user: User, kind: str, target_type: str, target_id: int) -> LinkedTransactions:
-    ids = [
-        source_id
-        for (source_id,) in db.query(Link.source_id).filter(
+    origins = dict(
+        db.query(Link.source_id, Link.origin).filter(
             Link.user_id == user.id, Link.kind == kind, Link.target_type == target_type, Link.target_id == target_id
         )
-    ]
+    )
+    ids = list(origins)
     rows = (
         scoped(db, Transaction, user)
         .filter(Transaction.id.in_(ids))
@@ -55,7 +59,9 @@ def _linked(db: Session, user: User, kind: str, target_type: str, target_id: int
         .all()
     )
     return LinkedTransactions(
-        transactions=annotate(db, user.id, rows), total=sum((-t.amount for t in rows), Decimal(0)).quantize(Decimal("0.01"))
+        transactions=annotate(db, user.id, rows),
+        total=sum((-t.amount for t in rows), Decimal(0)).quantize(Decimal("0.01")),
+        origins={t.id: origins[t.id] for t in rows},
     )
 
 
