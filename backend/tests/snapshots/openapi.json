@@ -1846,6 +1846,28 @@
         "title": "EnvelopeCreate",
         "type": "object"
       },
+      "EnvelopeMonth": {
+        "properties": {
+          "month": {
+            "description": "The month's first day",
+            "format": "date",
+            "title": "Month",
+            "type": "string"
+          },
+          "spent": {
+            "description": "Net spending in the envelope's categories, as spent_this_month counts it",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Spent",
+            "type": "string"
+          }
+        },
+        "required": [
+          "month",
+          "spent"
+        ],
+        "title": "EnvelopeMonth",
+        "type": "object"
+      },
       "EnvelopeRead": {
         "description": "For a linked envelope (`linked`), `current_amount` is what's left of the target this month:\ntarget minus `spent_this_month` in its categories. It can be negative when overspent.",
         "properties": {
@@ -10196,6 +10218,67 @@
           }
         },
         "summary": "Update Envelope",
+        "tags": [
+          "envelopes"
+        ]
+      }
+    },
+    "/envelopes/{envelope_id}/history": {
+      "get": {
+        "description": "What the envelope spent each month, oldest first, this month last; zero for every month of\nan envelope kept by hand.",
+        "operationId": "envelope_history_envelopes__envelope_id__history_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "envelope_id",
+            "required": true,
+            "schema": {
+              "title": "Envelope Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "How many months, this one included",
+            "in": "query",
+            "name": "months",
+            "required": false,
+            "schema": {
+              "default": 3,
+              "description": "How many months, this one included",
+              "maximum": 24,
+              "minimum": 1,
+              "title": "Months",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/EnvelopeMonth"
+                  },
+                  "title": "Response Envelope History Envelopes  Envelope Id  History Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Envelope History",
         "tags": [
           "envelopes"
         ]

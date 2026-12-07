@@ -168,3 +168,53 @@ class TestManualEnvelopesUnchanged:
 )
 def test_month_bounds(today, expected):
     assert month_bounds(today) == expected
+
+
+class TestHistory:
+    """The envelope's last months, for the Envelopes page (#142)."""
+
+    def test_matches_what_the_envelope_spent_each_month(self, setup):
+        client, categories, account = setup
+        envelope = _envelope(client, target_amount="450.00", category_ids=[categories["food"]])
+        two_months_ago = LAST_MONTH.replace(day=1) - timedelta(days=1)
+        _spend(client, account, categories["food.groceries"], "-402.00", two_months_ago)
+        _spend(client, account, categories["food.groceries"], "-400.30", LAST_MONTH)
+        _spend(client, account, categories["food.groceries"], "-2.00", LAST_MONTH)
+        _spend(client, account, categories["food.groceries"], "-120.40")
+        _spend(client, account, categories["leisure"], "-99.00")  # not in the envelope
+
+        history = client.get(f"/envelopes/{envelope['id']}/history").json()
+
+        assert [line["month"] for line in history] == [
+            two_months_ago.replace(day=1).isoformat(),
+            LAST_MONTH.replace(day=1).isoformat(),
+            TODAY.replace(day=1).isoformat(),
+        ]
+        assert [line["spent"] for line in history] == ["402.00", "402.30", "120.40"]
+        assert history[-1]["spent"] == _get(client, envelope["id"])["spent_this_month"]
+
+    def test_counts_split_parts_and_leaves_out_transfers(self, setup):
+        client, categories, account = setup
+        envelope = _envelope(client, target_amount="450.00", category_ids=[categories["food.groceries"]])
+        split = _spend(client, account, None, "-120.00")
+        client.put(
+            f"/cashflow/transactions/{split['id']}/split",
+            json={"parts": [
+                {"category_id": categories["food.groceries"], "amount": "-90.00"},
+                {"category_id": categories["housing"], "amount": "-30.00"},
+            ]},
+        )
+        savings = client.post("/accounts", json={"name": "Livret A", "type": "regulated_savings"}).json()["id"]
+        out = _spend(client, account, categories["food.groceries"], "-50.00", label="VIR LIVRET")
+        into = _spend(client, savings, None, "50.00", label="VIR COMPTE")
+        client.post(f"/cashflow/transactions/{out['id']}/transfer", json={"with_transaction_id": into["id"]})
+
+        assert client.get(f"/envelopes/{envelope['id']}/history", params={"months": 1}).json()[0]["spent"] == "90.00"
+
+    def test_a_hand_kept_envelope_spends_nothing_and_another_owner_sees_nothing(self, api):
+        alice, bob = api.create_user("alice"), api.create_user("bob")
+        envelope = _envelope(api.act_as(alice), name="Vacances", target_amount="2000", current_amount="1240")
+
+        assert [line["spent"] for line in api.act_as(alice).get(f"/envelopes/{envelope['id']}/history").json()] == ["0.00"] * 3
+        assert api.act_as(bob).get(f"/envelopes/{envelope['id']}/history").status_code == 404
+        assert api.act_as(alice).get(f"/envelopes/{envelope['id']}/history", params={"months": 0}).status_code == 422
