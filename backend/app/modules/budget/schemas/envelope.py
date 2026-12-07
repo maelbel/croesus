@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 
 from pydantic import BaseModel, Field
@@ -44,3 +44,8 @@ class EnvelopeRead(BaseModel):
     spent_this_month: Decimal | None
     created_at: datetime
     updated_at: datetime
+
+
+class EnvelopeMonth(BaseModel):
+    month: date = Field(description="The month's first day")
+    spent: Decimal = Field(description="Net spending in the envelope's categories, as spent_this_month counts it")

@@ -103,12 +103,12 @@ export const routes: RouteRecordRaw[] = [
     meta: { kicker: 'router.envelopes.kicker', title: 'router.envelopes.title' },
   },
   {
+    // One envelope: the same page, with that envelope's details beside the list.
     path: '/envelopes/:id',
     name: 'envelope',
-    component: () => import('../pages/EnvelopePage.vue'),
+    component: () => import('../pages/EnvelopesPage.vue'),
     props: true,
-    // No meta kicker/title: this page's title is the envelope's own name,
-    // set dynamically via usePageTitle (see composables/usePageTitle.ts).
+    meta: { kicker: 'router.envelopes.kicker', title: 'router.envelopes.title' },
   },
   {
     path: '/assistant',

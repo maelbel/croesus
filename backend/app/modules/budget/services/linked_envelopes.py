@@ -12,7 +12,7 @@ typed by hand, exactly as before.
 """
 
 from dataclasses import dataclass
-from datetime import UTC, date, datetime
+from datetime import UTC, date, datetime, timedelta
 from decimal import Decimal
 
 from sqlalchemy import func
@@ -107,6 +107,19 @@ def transactions_this_month(
         .order_by(Transaction.date.desc(), Transaction.id.desc())
         .all()
     )
+
+
+def spending_by_month(
+    db: Session, user_id: int, category_ids: list[int], months: int, today: date | None = None
+) -> list[tuple[date, Decimal]]:
+    """What spent_this_month gives for each of the last `months` months (this one last), as
+    (first day of the month, spending): the same calculation, month by month."""
+    start, _ = month_bounds(today)
+    firsts = []
+    for _ in range(months):
+        firsts.append(start)
+        start = (start - timedelta(days=1)).replace(day=1)
+    return [(first, spent_this_month(db, user_id, category_ids, first)) for first in reversed(firsts)]
 
 
 @dataclass(frozen=True)

@@ -2,7 +2,7 @@
 the amount derived from linked categories (see services/linked_envelopes.py); the paths, the
 owner scoping and the link cleanup on delete are the same."""
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from app.core.current_user import get_current_user
@@ -12,6 +12,7 @@ from app.core.users import User
 from app.modules.budget.models.envelope import Envelope
 from app.modules.budget.schemas.envelope import (
     EnvelopeCreate,
+    EnvelopeMonth,
     EnvelopeRead,
     EnvelopeUpdate,
 )
@@ -20,6 +21,7 @@ from app.modules.budget.services.linked_envelopes import (
     envelope_views,
     linked_categories,
     set_linked_categories,
+    spending_by_month,
     transactions_this_month,
 )
 from app.modules.cashflow.schemas.transaction import TransactionRead
@@ -66,6 +68,20 @@ def envelope_transactions(envelope_id: int, db: Session = Depends(get_db), user:
     envelope = get_owned_or_404(db, Envelope, envelope_id, user, "Envelope")
     category_ids = linked_categories(db, user.id, [envelope.id]).get(envelope.id, [])
     return annotate(db, user.id, transactions_this_month(db, user.id, category_ids))
+
+
+@router.get("/{envelope_id}/history", response_model=list[EnvelopeMonth])
+def envelope_history(
+    envelope_id: int,
+    months: int = Query(3, ge=1, le=24, description="How many months, this one included"),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """What the envelope spent each month, oldest first, this month last; zero for every month of
+    an envelope kept by hand."""
+    envelope = get_owned_or_404(db, Envelope, envelope_id, user, "Envelope")
+    category_ids = linked_categories(db, user.id, [envelope.id]).get(envelope.id, [])
+    return [EnvelopeMonth(month=month, spent=spent) for month, spent in spending_by_month(db, user.id, category_ids, months)]
 
 
 @router.post("", response_model=EnvelopeRead, status_code=201)
