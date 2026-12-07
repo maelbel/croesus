@@ -1221,6 +1221,63 @@
         "title": "CategorySuggestionsRequest",
         "type": "object"
       },
+      "CategoryTotalRead": {
+        "properties": {
+          "category_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A category as it is, subcategories not rolled up; null: uncategorized",
+            "title": "Category Id"
+          },
+          "total": {
+            "description": "Net: money in minus money out",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Total",
+            "type": "string"
+          }
+        },
+        "required": [
+          "category_id",
+          "total"
+        ],
+        "title": "CategoryTotalRead",
+        "type": "object"
+      },
+      "CategoryTotals": {
+        "description": "Each category's net total over the month, on the same transactions as the monthly stats.",
+        "properties": {
+          "categories": {
+            "description": "Categories with transactions this month only",
+            "items": {
+              "$ref": "#/components/schemas/CategoryTotalRead"
+            },
+            "title": "Categories",
+            "type": "array"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "month": {
+            "format": "date",
+            "title": "Month",
+            "type": "string"
+          }
+        },
+        "required": [
+          "currency",
+          "month",
+          "categories"
+        ],
+        "title": "CategoryTotals",
+        "type": "object"
+      },
       "CategoryUpdate": {
         "properties": {
           "name": {
@@ -4232,6 +4289,25 @@
           "label_value"
         ],
         "title": "RuleCreate",
+        "type": "object"
+      },
+      "RuleMatches": {
+        "properties": {
+          "matched": {
+            "description": "Transactions this rule is the first match for, for something it sets",
+            "title": "Matched",
+            "type": "integer"
+          },
+          "rule_id": {
+            "title": "Rule Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "rule_id",
+          "matched"
+        ],
+        "title": "RuleMatches",
         "type": "object"
       },
       "RuleOrder": {
@@ -8247,6 +8323,32 @@
         ]
       }
     },
+    "/cashflow/rules/matches": {
+      "get": {
+        "description": "How many transactions each rule is the first match for, in the rules' order.",
+        "operationId": "list_rule_matches_cashflow_rules_matches_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/RuleMatches"
+                  },
+                  "title": "Response List Rule Matches Cashflow Rules Matches Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Rule Matches",
+        "tags": [
+          "cashflow"
+        ]
+      }
+    },
     "/cashflow/rules/order": {
       "put": {
         "operationId": "reorder_rules_cashflow_rules_order_put",
@@ -8571,6 +8673,59 @@
           }
         },
         "summary": "Get Spending By Category",
+        "tags": [
+          "cashflow"
+        ]
+      }
+    },
+    "/cashflow/stats/category-totals": {
+      "get": {
+        "description": "The month's net total per category, subcategories on their own.",
+        "operationId": "get_category_totals_cashflow_stats_category_totals_get",
+        "parameters": [
+          {
+            "description": "Any day of the month; the current month when left out",
+            "in": "query",
+            "name": "month",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "format": "date",
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Any day of the month; the current month when left out",
+              "title": "Month"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CategoryTotals"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Category Totals",
         "tags": [
           "cashflow"
         ]

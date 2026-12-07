@@ -239,6 +239,57 @@ class TestRules:
         assert user.get("/cashflow/rules").json() == []
 
 
+class TestRuleMatches:
+    """"N matched" on each rule: the transactions it's the first match for."""
+
+    def _matches(self, client) -> dict[int, int]:
+        return {line["rule_id"]: line["matched"] for line in client.get("/cashflow/rules/matches").json()}
+
+    def test_first_match_wins_and_every_rule_is_listed_in_order(self, user):
+        categories = _categories(user)
+        _import(user, _account(user))
+        bakery = _rule(user, "BOULANGERIE", categories["food.groceries"]["id"])
+        card = _rule(user, "CB", categories["shopping"]["id"])
+        unused = _rule(user, "NOTHING LIKE IT", categories["shopping"]["id"])
+
+        response = user.get("/cashflow/rules/matches").json()
+
+        assert [line["rule_id"] for line in response] == [bakery["id"], card["id"], unused["id"]]
+        # CB BOULANGERIE goes to the first rule; only CB CAFÉ is left for "CB".
+        assert self._matches(user) == {bakery["id"]: 1, card["id"]: 1, unused["id"]: 0}
+
+    def test_disabled_rules_and_categories_set_by_hand_count_nothing(self, user):
+        categories = _categories(user)
+        _import(user, _account(user))
+        card = _rule(user, "CB", categories["shopping"]["id"])
+        off = _rule(user, "SALAIRE", categories["income.salary"]["id"], enabled=False)
+        cafe = _by_label(user)["CB CAFÉ DU MARCHÉ FACTURE CARTE DU 28/02"]
+        user.patch(f"/cashflow/transactions/{cafe['id']}", json={"category_id": categories["food.restaurants"]["id"]})
+
+        assert self._matches(user) == {card["id"]: 1, off["id"]: 0}
+
+    def test_a_payee_rule_counts_the_transactions_it_names(self, user):
+        _import(user, _account(user))
+        payee_id = _by_label(user)["CB BOULANGERIE"]["payee_id"]
+        rule = user.post(
+            "/cashflow/rules", json={"label_operator": "contains", "label_value": "BOULANGERIE", "payee_id": payee_id}
+        ).json()
+
+        assert self._matches(user) == {rule["id"]: 1}
+
+    def test_counts_follow_a_reorder_and_apply(self, user):
+        categories = _categories(user)
+        _import(user, _account(user))
+        bakery = _rule(user, "BOULANGERIE", categories["food.groceries"]["id"])
+        card = _rule(user, "CB", categories["shopping"]["id"])
+
+        user.put("/cashflow/rules/order", json={"rule_ids": [card["id"], bakery["id"]]})
+        user.post("/cashflow/rules/apply")
+
+        assert self._matches(user) == {card["id"]: 2, bakery["id"]: 0}
+        assert _by_label(user)["CB BOULANGERIE"]["category_id"] == categories["shopping"]["id"]
+
+
 class TestRulePreview:
     """The count "Make it a rule?" shows: what Apply rules would change once the rule is added."""
 

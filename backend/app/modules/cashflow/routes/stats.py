@@ -12,6 +12,8 @@ from app.modules.cashflow.schemas.stats import (
     CashflowSettingsRead,
     CashflowSettingsUpdate,
     CategorySpendingRead,
+    CategoryTotalRead,
+    CategoryTotals,
     MonthlyStats,
     MonthStatsRead,
     SpendingByCategory,
@@ -25,6 +27,7 @@ from app.modules.cashflow.services.stats import (
     CENT,
     month_start,
     monthly_stats,
+    net_by_category,
     spending_by_category,
 )
 
@@ -65,6 +68,22 @@ def get_spending_by_category(
         month=first,
         total=sum((line.amount for line in lines), Decimal(0)),
         categories=[CategorySpendingRead(category_id=line.category_id, amount=line.amount) for line in lines],
+    )
+
+
+@router.get("/stats/category-totals", response_model=CategoryTotals)
+def get_category_totals(
+    month: date | None = Query(None, description="Any day of the month; the current month when left out"),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    """The month's net total per category, subcategories on their own."""
+    first = month_start(month or today())
+    totals = net_by_category(db, user.id, first)
+    return CategoryTotals(
+        currency=get_settings().reference_currency,
+        month=first,
+        categories=[CategoryTotalRead(category_id=category_id, total=total) for category_id, total in totals.items()],
     )
 
 

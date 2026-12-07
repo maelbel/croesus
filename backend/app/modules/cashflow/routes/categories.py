@@ -20,6 +20,7 @@ from app.modules.cashflow.schemas.category import (
     CategoryRead,
     CategoryUpdate,
     RuleCreate,
+    RuleMatches,
     RuleOrder,
     RulePreview,
     RulePreviewResult,
@@ -43,6 +44,7 @@ from app.modules.cashflow.services.rules import (
     apply_rules,
     compile_pattern,
     first_match,
+    match_counts,
     matchers,
     preview_rule,
 )
@@ -165,6 +167,14 @@ def _check_rule_targets(db: Session, user: User, fields: dict) -> None:
 def list_rules(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     """Rules in the order they're tried."""
     return scoped(db, Rule, user).order_by(Rule.position, Rule.id).all()
+
+
+@router.get("/rules/matches", response_model=list[RuleMatches])
+def list_rule_matches(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """How many transactions each rule is the first match for, in the rules' order."""
+    counts = match_counts(db, user.id)
+    rules = scoped(db, Rule, user).order_by(Rule.position, Rule.id).with_entities(Rule.id)
+    return [RuleMatches(rule_id=rule_id, matched=counts.get(rule_id, 0)) for (rule_id,) in rules]
 
 
 @router.post("/rules", response_model=RuleRead, status_code=201)
