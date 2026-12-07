@@ -5,19 +5,39 @@ import { useToast } from '@nuxt/ui/composables'
 import type { Category } from '../../api/types'
 import { useCategoriesStore } from '../../stores/categories'
 import { useCashflowStore } from '../../stores/cashflow'
+import { useEnvelopesStore } from '../../stores/envelopes'
 import { useDeleteAction } from '../../composables/useDeleteAction'
-import { categoryName, categoryTree } from '../../lib/categories'
+import { categoryName, categoryTotal, categoryTree, envelopeFor } from '../../lib/categories'
 import { errorMessage } from '../../lib/errors'
+import { formatCurrency } from '../../lib/format'
 import EllipsisMenu from '../EllipsisMenu.vue'
+
+// Categories & rules' left column, as the artboard draws it: each category with its total this
+// month (a parent's takes its subcategories'), and the envelope each subcategory fills. Adding,
+// renaming and deleting stay in each row's menu.
+const props = defineProps<{ totals: Map<number | null, number> }>()
 
 const { t, te } = useI18n()
 const toast = useToast()
 const categoriesStore = useCategoriesStore()
 const cashflowStore = useCashflowStore()
+const envelopesStore = useEnvelopesStore()
 const remove = useDeleteAction('category')
 
-const tree = computed(() => categoryTree(categoriesStore.categories))
 const name = (category: Category) => categoryName(category, t, te)
+// The design writes amounts without a sign: spending and income alike.
+const total = (category: Category) => formatCurrency(Math.abs(categoryTotal(category, categoriesStore.categories, props.totals)))
+const groups = computed(() =>
+  categoryTree(categoriesStore.categories).map(({ parent, children }) => ({
+    parent,
+    total: total(parent),
+    children: children.map((category) => ({
+      category,
+      total: total(category),
+      envelope: envelopeFor(category, envelopesStore.envelopes),
+    })),
+  })),
+)
 
 const editingId = ref<number | null>(null)
 const editingName = ref('')
@@ -76,38 +96,54 @@ function menu(category: Category) {
 </script>
 
 <template>
-  <section class="flex flex-col gap-3">
-    <div class="flex items-center justify-between gap-3">
-      <h2 class="text-lg font-bold">{{ t('categories.title') }}</h2>
-      <UButton size="sm" variant="outline" color="neutral" icon="i-lucide-plus" @click="startAdding(null)">
-        {{ t('categories.add') }}
-      </UButton>
+  <section aria-labelledby="categories-title" class="neu-surface min-w-0 flex-[1_1_380px] bg-default pt-2 pb-3">
+    <div class="flex items-baseline justify-between px-5 pt-4 pb-1.5">
+      <h2 id="categories-title" class="text-lg font-extrabold">{{ t('categories.title') }}</h2>
+      <UButton variant="link" size="sm" class="min-h-11 font-bold" @click="startAdding(null)">{{ t('common.add') }}</UButton>
     </div>
 
-    <form v-if="addingUnder === null" class="flex gap-2" @submit.prevent="saveNew">
-      <UInput v-model="newName" autofocus size="sm" class="flex-1" :placeholder="t('categories.newPlaceholder')" />
+    <form v-if="addingUnder === null" class="flex gap-2 px-5 py-2" @submit.prevent="saveNew">
+      <UInput v-model="newName" autofocus size="sm" class="flex-1" :placeholder="t('categories.newPlaceholder')" @keydown.esc="addingUnder = undefined" />
       <UButton type="submit" size="sm">{{ t('common.add') }}</UButton>
     </form>
 
-    <ul class="neu-surface flex flex-col divide-y divide-default bg-default">
-      <li v-for="{ parent, children } in tree" :key="parent.id" class="flex flex-col px-4 py-2.5">
-        <template v-for="category in [parent, ...children]" :key="category.id">
-          <div class="flex items-center gap-2 py-1" :class="category.parent_id === null ? '' : 'pl-5'">
-            <form v-if="editingId === category.id" class="flex flex-1 gap-2" @submit.prevent="saveRename">
-              <UInput v-model="editingName" autofocus size="xs" class="flex-1" @keydown.esc="editingId = null" />
-              <UButton type="submit" size="xs">{{ t('common.save') }}</UButton>
-            </form>
-            <span v-else class="flex-1 truncate" :class="category.parent_id === null ? 'text-[15px] font-semibold' : 'text-sm'">
-              {{ name(category) }}
-            </span>
-            <EllipsisMenu :items="menu(category)" size="xs" />
-          </div>
-        </template>
-        <form v-if="addingUnder === parent.id" class="flex gap-2 py-1 pl-5" @submit.prevent="saveNew">
-          <UInput v-model="newName" autofocus size="xs" class="flex-1" :placeholder="t('categories.newSubPlaceholder')" @keydown.esc="addingUnder = undefined" />
-          <UButton type="submit" size="xs">{{ t('common.add') }}</UButton>
+    <div v-for="{ parent, total: parentTotal, children } in groups" :key="parent.id" class="px-5 py-2">
+      <div class="flex items-center gap-3 py-1.5 text-[15px] font-extrabold">
+        <form v-if="editingId === parent.id" class="flex flex-1 gap-2" @submit.prevent="saveRename">
+          <UInput v-model="editingName" autofocus size="xs" class="flex-1" @keydown.esc="editingId = null" />
+          <UButton type="submit" size="xs">{{ t('common.save') }}</UButton>
         </form>
-      </li>
-    </ul>
+        <span v-else class="min-w-0 flex-1 truncate">{{ name(parent) }}</span>
+        <span class="flex-none">{{ parentTotal }}</span>
+        <EllipsisMenu :items="menu(parent)" size="xs" />
+      </div>
+
+      <div
+        v-for="child in children"
+        :key="child.category.id"
+        class="flex items-center gap-2.5 border-l border-accented py-1.5 pl-4 text-sm"
+      >
+        <form v-if="editingId === child.category.id" class="flex flex-1 gap-2" @submit.prevent="saveRename">
+          <UInput v-model="editingName" autofocus size="xs" class="flex-1" @keydown.esc="editingId = null" />
+          <UButton type="submit" size="xs">{{ t('common.save') }}</UButton>
+        </form>
+        <span v-else class="min-w-0 flex-1 truncate">{{ name(child.category) }}</span>
+        <RouterLink
+          v-if="child.envelope"
+          :to="{ name: 'envelope', params: { id: child.envelope.id } }"
+          :aria-label="t('categories.fillsEnvelope', { envelope: child.envelope.name })"
+          class="flex-none rounded-full bg-primary/12 px-2 py-0.5 text-xs font-bold text-primary no-underline"
+        >
+          {{ child.envelope.name }}
+        </RouterLink>
+        <span class="min-w-21 flex-none text-right text-toned">{{ child.total }}</span>
+        <EllipsisMenu :items="menu(child.category)" size="xs" />
+      </div>
+
+      <form v-if="addingUnder === parent.id" class="flex gap-2 border-l border-accented py-1.5 pl-4" @submit.prevent="saveNew">
+        <UInput v-model="newName" autofocus size="xs" class="flex-1" :placeholder="t('categories.newSubPlaceholder')" @keydown.esc="addingUnder = undefined" />
+        <UButton type="submit" size="xs">{{ t('common.add') }}</UButton>
+      </form>
+    </div>
   </section>
 </template>
