@@ -22,6 +22,8 @@ const props = defineProps<{
   accounts: Account[]
   /** Preselected account, e.g. when importing from an account's page. */
   accountId?: number
+  /** A file already chosen, e.g. dropped on the Imports tab. */
+  initialFile?: File | null
 }>()
 
 const emit = defineEmits<{ 'update:open': [value: boolean] }>()
@@ -53,7 +55,7 @@ watch(
   (open) => {
     if (!open) return
     selectedAccountId.value = props.accountId ?? props.accounts[0]?.id
-    file.value = null
+    file.value = props.initialFile ?? null
     preview.value = null
     previewError.value = null
     useFileBalance.value = true

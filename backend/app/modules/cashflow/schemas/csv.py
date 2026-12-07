@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Literal
 
 from pydantic import BaseModel, Field, model_validator
@@ -78,3 +79,11 @@ class FileInspection(BaseModel):
     detected: CsvLayoutDraft | None = None
     saved_layout: CsvLayout | None = None
     saved_layout_fits: bool = False
+
+
+class SavedCsvLayout(BaseModel):
+    """The layout an account's CSV files are read with, offered again for its next file."""
+
+    account_id: int
+    layout: CsvLayout
+    updated_at: datetime

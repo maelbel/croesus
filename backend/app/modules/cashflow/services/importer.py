@@ -153,13 +153,16 @@ def plan_import(
     return plan
 
 
-def save_csv_layout(db: Session, account: Account, layout: CsvLayoutSettings) -> None:
+def save_csv_layout(db: Session, account: Account, layout: CsvLayoutSettings) -> CsvLayout:
     """Remember the layout for the account's next CSV file."""
     saved = db.query(CsvLayout).filter(CsvLayout.account_id == account.id).one_or_none()
     if saved is None:
-        db.add(CsvLayout(user_id=account.user_id, account_id=account.id, settings=layout.model_dump()))
+        saved = CsvLayout(user_id=account.user_id, account_id=account.id, settings=layout.model_dump())
+        db.add(saved)
     else:
         saved.settings = layout.model_dump()
+    db.flush()
+    return saved
 
 
 def saved_csv_layout(db: Session, account: Account) -> CsvLayoutSettings | None:
@@ -170,6 +173,19 @@ def saved_csv_layout(db: Session, account: Account) -> CsvLayoutSettings | None:
         return CsvLayoutSettings.model_validate(saved.settings)
     except ValueError:
         return None  # saved by an older version with different rules: start over
+
+
+def saved_csv_layouts(db: Session, user_id: int) -> list[tuple[CsvLayout, CsvLayoutSettings]]:
+    """Every account's saved layout, oldest account first; one saved by an older version with
+    different rules is left out, as saved_csv_layout leaves it out."""
+    rows = db.query(CsvLayout).filter(CsvLayout.user_id == user_id).order_by(CsvLayout.account_id)
+    layouts = []
+    for row in rows:
+        try:
+            layouts.append((row, CsvLayoutSettings.model_validate(row.settings)))
+        except ValueError:
+            continue
+    return layouts
 
 
 def commit_import(
@@ -187,6 +203,8 @@ def commit_import(
         rejected_count=plan.rejected_count,
         balance=plan.statement.balance,
         balance_date=plan.statement.balance_date,
+        check_status=plan.reconciliation.status if plan.reconciliation else None,
+        check_difference=plan.reconciliation.difference if plan.reconciliation else None,
     )
     db.add(bank_import)
     db.flush()
@@ -222,19 +240,24 @@ def commit_import(
     return bank_import
 
 
+def _now() -> datetime:
+    return datetime.now(UTC).replace(tzinfo=None)
+
+
 def can_undo(bank_import: Import, now: datetime | None = None) -> bool:
-    now = now or datetime.now(UTC).replace(tzinfo=None)
-    return now - bank_import.imported_at <= UNDO_WINDOW
+    return bank_import.undone_at is None and (now or _now()) - bank_import.imported_at <= UNDO_WINDOW
 
 
 def undo_import(db: Session, bank_import: Import) -> None:
-    """Remove everything the import added: its transactions (edited or not) and their links."""
+    """Remove everything the import added: its transactions (edited or not) and their links. The
+    import itself stays in the history, marked undone with how many transactions went."""
     ids = [row_id for (row_id,) in db.query(Transaction.id).filter(Transaction.import_id == bank_import.id)]
     remove_links_of_many(db, bank_import.user_id, "transaction", ids)
     delete_parts_where(db, bank_import.user_id, Transaction.import_id == bank_import.id)
     db.query(Transaction).filter(Transaction.import_id == bank_import.id).delete(synchronize_session=False)
     account_id = bank_import.account_id
-    db.delete(bank_import)
+    bank_import.undone_at = _now()
+    bank_import.removed_count = len(ids)
     db.flush()
     sync_ledger_valuations(db, account_id)
     resync_all_liabilities(db, bank_import.user_id)  # some of them may have been repayments

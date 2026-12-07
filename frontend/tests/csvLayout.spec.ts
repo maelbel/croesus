@@ -119,11 +119,11 @@ describe('columnTitles', () => {
   const rows = [['Compte courant', 'FR76'], [], [], ['Date', 'Libellé', ' Débit ']]
 
   it("uses the file's header row, after the skipped lines", () => {
-    expect(columnTitles(rows, FR_LAYOUT, 4)).toEqual(['Date', 'Libellé', 'Débit', '#4'])
+    expect(columnTitles(rows, FR_LAYOUT, 4)).toEqual(['Date', 'Libellé', 'Débit', 'D'])
   })
 
   it('numbers columns when there is no header', () => {
-    expect(columnTitles(rows, { ...FR_LAYOUT, has_header: false }, 2)).toEqual(['#1', '#2'])
+    expect(columnTitles(rows, { ...FR_LAYOUT, has_header: false }, 2)).toEqual(['A', 'B'])
   })
 })
 

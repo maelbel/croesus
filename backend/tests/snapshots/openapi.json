@@ -2247,6 +2247,37 @@
             "title": "Can Undo",
             "type": "boolean"
           },
+          "check_difference": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "File balance minus ledger, for a mismatch",
+            "title": "Check Difference"
+          },
+          "check_status": {
+            "anyOf": [
+              {
+                "enum": [
+                  "matched",
+                  "mismatch",
+                  "no_anchor",
+                  "no_file_balance"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The balance check when the import was confirmed; null for imports made before it was kept",
+            "title": "Check Status"
+          },
           "duplicate_count": {
             "title": "Duplicate Count",
             "type": "integer"
@@ -2275,6 +2306,31 @@
           "rejected_count": {
             "title": "Rejected Count",
             "type": "integer"
+          },
+          "removed_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Transactions removed by undoing it",
+            "title": "Removed Count"
+          },
+          "undone_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "When the import was undone; null while it stands",
+            "title": "Undone At"
           }
         },
         "required": [
@@ -2288,7 +2344,11 @@
           "balance",
           "balance_date",
           "imported_at",
-          "can_undo"
+          "can_undo",
+          "check_status",
+          "check_difference",
+          "undone_at",
+          "removed_count"
         ],
         "title": "ImportRead",
         "type": "object"
@@ -4790,6 +4850,30 @@
           }
         },
         "title": "RuleUpdate",
+        "type": "object"
+      },
+      "SavedCsvLayout": {
+        "description": "The layout an account's CSV files are read with, offered again for its next file.",
+        "properties": {
+          "account_id": {
+            "title": "Account Id",
+            "type": "integer"
+          },
+          "layout": {
+            "$ref": "#/components/schemas/CsvLayout"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "account_id",
+          "layout",
+          "updated_at"
+        ],
+        "title": "SavedCsvLayout",
         "type": "object"
       },
       "SettingsRead": {
@@ -7359,9 +7443,88 @@
         ]
       }
     },
+    "/cashflow/csv-layouts": {
+      "get": {
+        "description": "The CSV layout saved for each account, the one its next CSV file is read with.",
+        "operationId": "list_csv_layouts_cashflow_csv_layouts_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SavedCsvLayout"
+                  },
+                  "title": "Response List Csv Layouts Cashflow Csv Layouts Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Csv Layouts",
+        "tags": [
+          "cashflow"
+        ]
+      }
+    },
+    "/cashflow/csv-layouts/{account_id}": {
+      "put": {
+        "description": "Save how this account's CSV files are read; its next CSV file starts from it.",
+        "operationId": "save_layout_cashflow_csv_layouts__account_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "title": "Account Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CsvLayout"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SavedCsvLayout"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Layout",
+        "tags": [
+          "cashflow"
+        ]
+      }
+    },
     "/cashflow/imports": {
       "get": {
-        "description": "Past imports, newest first.",
+        "description": "Past imports, newest first, undone ones included (marked with `undone_at`).",
         "operationId": "list_imports_cashflow_imports_get",
         "parameters": [
           {
@@ -7539,7 +7702,7 @@
     },
     "/cashflow/imports/{import_id}": {
       "delete": {
-        "description": "Undo an import: removes every transaction it added, even edited ones. Only within 30 days.",
+        "description": "Undo an import: removes every transaction it added, even edited ones. Only within 30 days.\nThe import stays in the history, marked undone.",
         "operationId": "delete_import_cashflow_imports__import_id__delete",
         "parameters": [
           {

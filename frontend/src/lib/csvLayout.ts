@@ -79,8 +79,15 @@ export function completeLayout(draft: CsvLayoutDraft): CsvLayout | null {
   return missingChoices(draft).length === 0 ? (draft as CsvLayout) : null
 }
 
-/** Column titles for the mapping grid: the file's own header when it has one. */
+/** A column's spreadsheet letter: A for the first, Z for the 26th, then AA, AB… */
+export function columnLetter(index: number): string {
+  let letters = ''
+  for (let n = index + 1; n > 0; n = Math.floor((n - 1) / 26)) letters = String.fromCharCode(65 + ((n - 1) % 26)) + letters
+  return letters
+}
+
+/** Column titles for the mapping grid: the file's own header when it has one, else its letter. */
 export function columnTitles(rows: string[][], draft: CsvLayoutDraft, columnCount: number): string[] {
   const header = draft.has_header ? rows[draft.skip_rows] : undefined
-  return Array.from({ length: columnCount }, (_, i) => header?.[i]?.trim() || `#${i + 1}`)
+  return Array.from({ length: columnCount }, (_, i) => header?.[i]?.trim() || columnLetter(i))
 }
