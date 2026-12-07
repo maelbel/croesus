@@ -33,16 +33,16 @@ function sub(payee: Payee): string {
   )
 }
 
-const ACTION = 'min-h-11 px-4 py-0 text-[13px] leading-normal'
+const ACTION = 'min-h-11 px-4 py-0 text-[13px]'
 </script>
 
 <template>
   <section
     :aria-label="t('payees.mergeTitle', { name: payee.name })"
-    class="flex min-w-0 flex-[999_1_560px] flex-col gap-4 rounded-2xl bg-elevated p-6 leading-normal"
+    class="flex min-w-0 flex-[999_1_560px] flex-col gap-4 rounded-2xl bg-elevated p-6"
   >
     <div>
-      <h3 class="text-[15px] leading-normal !font-extrabold">{{ t('payees.mergeTitle', { name: payee.name }) }}</h3>
+      <h3 class="text-[15px] font-extrabold">{{ t('payees.mergeTitle', { name: payee.name }) }}</h3>
       <i18n-t keypath="payees.mergeWhat" tag="p" class="mt-1 text-sm text-toned">
         <template #count>{{ t('payees.duplicateCount', { count: payee.transaction_count }, payee.transaction_count) }}</template>
         <template #label><span class="font-mono text-[13px] text-highlighted">{{ label }}</span></template>
@@ -67,7 +67,7 @@ const ACTION = 'min-h-11 px-4 py-0 text-[13px] leading-normal'
         :aria-selected="option.id === chosenId"
         color="neutral"
         variant="ghost"
-        class="flex min-h-15 w-full items-center gap-3 !rounded-none border-t border-l-[3px] border-t-default px-4 py-2.5 text-left leading-normal font-normal first-of-type:border-t-0"
+        class="flex min-h-15 w-full items-center gap-3 !rounded-none border-t border-l-[3px] border-t-default px-4 py-2.5 text-left font-normal first-of-type:border-t-0"
         :class="option.id === chosenId ? 'border-l-primary bg-accented hover:bg-accented' : 'border-l-transparent'"
         @click="chosenId = option.id"
       >

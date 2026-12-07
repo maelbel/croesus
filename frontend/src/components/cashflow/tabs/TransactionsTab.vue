@@ -217,7 +217,7 @@ function removeTransaction(transaction: Transaction) {
 
 <template>
   <!-- Line height 1.5, as in the design (the app's body uses 1.62). -->
-  <div class="flex flex-col gap-6 leading-normal">
+  <div class="flex flex-col gap-6">
     <TransactionFormModal ref="transactionForm" :accounts="accounts" />
     <TransferPairModal :transaction="pairing" :accounts="accounts" @close="pairing = null" />
     <AllocationModal :transaction="allocating?.transaction ?? null" :kind="allocating?.kind ?? 'contribution'" @close="allocating = null" />
