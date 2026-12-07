@@ -203,6 +203,20 @@ export interface LinkedTransactions {
   total: string
 }
 
+/** GET /cashflow/rules/matches: one line per rule, in the rules' order. */
+export interface RuleMatches {
+  rule_id: number
+  matched: number
+}
+
+/** GET /cashflow/stats/category-totals: each category's net total over a month (money in minus
+ * money out), subcategories on their own; categories without transactions are absent. */
+export interface CategoryTotals {
+  currency: Currency
+  month: string
+  categories: { category_id: number | null; total: string }[]
+}
+
 export interface RuleTestResult {
   rule_id: number | null
   category_id: number | null

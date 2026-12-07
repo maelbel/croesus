@@ -118,6 +118,11 @@ class RuleTestResult(BaseModel):
     payee_id: int | None = None
 
 
+class RuleMatches(BaseModel):
+    rule_id: int
+    matched: int = Field(description="Transactions this rule is the first match for, for something it sets")
+
+
 class TransferPair(BaseModel):
     with_transaction_id: int
 

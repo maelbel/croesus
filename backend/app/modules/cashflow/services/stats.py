@@ -136,6 +136,15 @@ def spending_by_category_between(db: Session, user_id: int, start: date, end: da
     )
 
 
+def net_by_category(db: Session, user_id: int, month: date) -> dict[int | None, Decimal]:
+    """The month's net total (money in minus money out) per category, each subcategory on its
+    own, not rolled up: what Categories & rules shows. Same scope as monthly_stats; a split
+    transaction counts as its parts. Categories without any transaction are absent."""
+    lines, conditions = _scoped_lines(db, user_id, month, add_months(month, 1))
+    rows = db.query(lines.c.category_id, func.sum(lines.c.amount)).filter(*conditions).group_by(lines.c.category_id)
+    return {category_id: Decimal(amount).quantize(CENT) for category_id, amount in rows}
+
+
 @dataclass(frozen=True)
 class MonthCategorySpending:
     month: date  # its first day

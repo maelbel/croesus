@@ -118,6 +118,28 @@ def preview_rule(db: Session, user_id: int, candidate: Rule, exclude_transaction
     return changed
 
 
+def match_counts(db: Session, user_id: int) -> dict[int, int]:
+    """How many transactions each rule wins: it's the first match for something it sets there,
+    as apply_rules decides it (a category set by hand isn't a rule's; contributions and
+    repayments are debits outside transfers). Every rule is listed, disabled ones at 0."""
+    counts = {rule_id: 0 for (rule_id,) in db.query(Rule.id).filter(Rule.user_id == user_id)}
+    active = matchers(db, user_id)
+    if not active:
+        return counts
+    rows = db.query(Transaction).filter(Transaction.user_id == user_id).all()
+    transfers = paired_ids(db, user_id, [t.id for t in rows])
+    for transaction in rows:
+        fields = ["payee_id"]
+        if transaction.category_source != CategorySource.MANUAL:
+            fields.append("category_id")
+        if transaction.amount < 0 and transaction.id not in transfers:
+            fields += ["contribution_account_id", "repayment_liability_id"]
+        args = (active, transaction.label_clean, transaction.amount, transaction.account_id)
+        for rule_id in {rule.id for field in fields if (rule := first_match(*args, field)) is not None}:
+            counts[rule_id] += 1
+    return counts
+
+
 def apply_rules(db: Session, user_id: int, transaction_ids: list[int] | None = None) -> int:
     """Apply the user's rules to their transactions (or only `transaction_ids`). Categories set
     by hand are skipped; a rule's payee replaces the one guessed from the label. Returns how many

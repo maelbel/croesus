@@ -1,6 +1,7 @@
 """Monthly income and spending, spending by category, and the cross-app panels' endpoints."""
 
 from datetime import UTC, date, datetime
+from decimal import Decimal
 
 import pytest
 
@@ -100,6 +101,64 @@ class TestByCategory:
 
     def test_defaults_to_the_current_month(self, client):
         assert client.get("/cashflow/stats/categories").json()["month"] == "2026-11-01"
+
+
+class TestCategoryTotals:
+    """Categories & rules: each category's net over the month, subcategories on their own."""
+
+    def _totals(self, client, month="2026-10-01") -> dict[int | None, str]:
+        body = client.get("/cashflow/stats/category-totals", params={"month": month}).json()
+        return {line["category_id"]: line["total"] for line in body["categories"]}
+
+    def test_net_per_category_not_rolled_up(self, client, categories):
+        account = _account(client)
+        _tx(client, account, "-400.00", date(2026, 10, 3), category_id=categories["food.groceries"])
+        _tx(client, account, "-2.30", date(2026, 10, 4), category_id=categories["food.groceries"])
+        _tx(client, account, "15.00", date(2026, 10, 8), category_id=categories["food.groceries"])  # a refund
+        _tx(client, account, "-146.00", date(2026, 10, 9), category_id=categories["food.restaurants"])
+        _tx(client, account, "2450.00", date(2026, 10, 28), category_id=categories["income.salary"])
+        _tx(client, account, "-12.00", date(2026, 10, 6))
+        _tx(client, account, "-99.00", date(2026, 11, 1), category_id=categories["food.groceries"])
+        _tx(client, account, "-50.00", date(2026, 9, 30), category_id=categories["food.groceries"])
+
+        assert self._totals(client) == {
+            categories["food.groceries"]: "-387.30",
+            categories["food.restaurants"]: "-146.00",
+            categories["income.salary"]: "2450.00",
+            None: "-12.00",
+        }
+
+    def test_splits_count_as_their_parts_and_own_moves_are_left_out(self, client, categories):
+        checking = _account(client)
+        savings = _account(client, "Livret A", "regulated_savings")
+        split = _tx(client, checking, "-120.00", date(2026, 10, 3))
+        assert client.put(
+            f"/cashflow/transactions/{split['id']}/split",
+            json={"parts": [
+                {"category_id": categories["food.groceries"], "amount": "-90.00"},
+                {"category_id": categories["housing"], "amount": "-30.00"},
+            ]},
+        ).status_code == 200
+        out = _tx(client, checking, "-500.00", date(2026, 10, 29), "VIR LIVRET")
+        into = _tx(client, savings, "500.00", date(2026, 10, 29), "VIR COMPTE")
+        client.post(f"/cashflow/transactions/{out['id']}/transfer", json={"with_transaction_id": into["id"]})
+        _tx(client, _account(client, "US checking", currency="USD"), "-99.00", date(2026, 10, 3), category_id=categories["housing"])
+
+        assert self._totals(client) == {categories["food.groceries"]: "-90.00", categories["housing"]: "-30.00"}
+
+    def test_matches_the_transaction_list_for_the_month(self, client, categories):
+        account = _account(client)
+        groceries = categories["food.groceries"]
+        for amount, day in (("-40.10", 1), ("-3.25", 15), ("7.00", 31)):
+            _tx(client, account, amount, date(2026, 10, day), category_id=groceries)
+        listed = client.get(
+            "/cashflow/transactions", params={"category_id": groceries, "date_from": "2026-10-01", "date_to": "2026-10-31"}
+        ).json()
+        assert self._totals(client)[groceries] == f"{sum(Decimal(t['amount']) for t in listed):.2f}"
+
+    def test_defaults_to_the_current_month(self, client):
+        body = client.get("/cashflow/stats/category-totals").json()
+        assert (body["month"], body["currency"], body["categories"]) == ("2026-11-01", "EUR", [])
 
 
 class TestPanels:

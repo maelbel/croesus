@@ -96,6 +96,7 @@ describe('stores', () => {
     const store = useCategoriesStore()
     store.rules = [{ id: 1 }, { id: 2 }, { id: 3 }] as Rule[]
     mockedApi.put.mockResolvedValue([{ id: 2 }, { id: 1 }, { id: 3 }])
+    mockedApi.get.mockResolvedValue([]) // the match counts, reloaded after the move
 
     await store.moveRule(2, -1)
     await store.moveRule(2, -1) // now first: nothing to move, no request

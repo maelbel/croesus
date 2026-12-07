@@ -35,6 +35,19 @@ class SpendingByCategory(BaseModel):
     categories: list[CategorySpendingRead] = Field(description="Largest first")
 
 
+class CategoryTotalRead(BaseModel):
+    category_id: int | None = Field(description="A category as it is, subcategories not rolled up; null: uncategorized")
+    total: Decimal = Field(description="Net: money in minus money out")
+
+
+class CategoryTotals(BaseModel):
+    """Each category's net total over the month, on the same transactions as the monthly stats."""
+
+    currency: str
+    month: DateValue
+    categories: list[CategoryTotalRead] = Field(description="Categories with transactions this month only")
+
+
 class CashflowSettingsRead(BaseModel):
     low_balance_buffer: Decimal
 
