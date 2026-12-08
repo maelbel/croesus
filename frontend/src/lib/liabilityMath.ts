@@ -9,29 +9,76 @@ export function paidRatio(liability: Pick<Liability, 'initial_amount' | 'remaini
 
 const MAX_MONTHS = 600
 
-/** What's left to pay on a loan from its own remaining balance, rate and monthly payment: the
- * standard amortization (balance += a month's interest, minus the payment), month by month. Null
- * when it can't be worked out: no payment, nothing left, or a payment that doesn't even cover the
+type PayoffLoan = Pick<Liability, 'remaining_amount' | 'monthly_payment' | 'interest_rate'>
+
+const cents = (value: number) => Math.round(value * 100) / 100
+
+/** What's left to pay on a loan from its own remaining balance, rate and monthly payment (plus
+ * `extra` a month): the standard amortization, as a lender's table does it — each month the
+ * interest on the balance, rounded to the cent, is added, then the payment taken off. Null when
+ * it can't be worked out: no payment, nothing left, or a payment that doesn't even cover the
  * interest (capped at 50 years). The last payment is only what's left of the balance. */
-export function payoffSchedule(
-  liability: Pick<Liability, 'remaining_amount' | 'monthly_payment' | 'interest_rate'>,
-): { months: number; interest: number } | null {
+export function payoffSchedule(liability: PayoffLoan, extra = 0): { months: number; interest: number } | null {
   const rate = Number(liability.interest_rate ?? 0) / 100 / 12
-  const payment = Number(liability.monthly_payment ?? 0)
+  const payment = Number(liability.monthly_payment ?? 0) + extra
   let balance = Number(liability.remaining_amount)
-  if (payment <= 0 || balance <= 0) return null
+  if (Number(liability.monthly_payment ?? 0) <= 0 || balance <= 0) return null
   let months = 0
   let interest = 0
-  while (balance > 0.005 && months < MAX_MONTHS) {
-    const monthInterest = balance * rate
+  while (balance > 0 && months < MAX_MONTHS) {
+    const monthInterest = cents(balance * rate)
     interest += monthInterest
-    balance = balance + monthInterest - Math.min(payment, balance + monthInterest)
+    balance = cents(balance + monthInterest - Math.min(payment, balance + monthInterest))
     months++
   }
-  return months < MAX_MONTHS ? { months, interest: Math.round(interest * 100) / 100 } : null
+  return months < MAX_MONTHS ? { months, interest: cents(interest) } : null
 }
 
-export function paymentsLeft(liability: Pick<Liability, 'remaining_amount' | 'monthly_payment' | 'interest_rate'>): number | null {
+export type PayoffScenario =
+  | { kind: 'unknown' } // no monthly payment or rate to work from
+  | { kind: 'never'; interest: number; needed: number } // the payment (with the extra) is below a month's interest
+  | {
+      kind: 'ends'
+      debtFree: string
+      monthsEarlier: number
+      interestSaved: number
+      interestLeft: number
+      monthly: number
+      neverBefore: boolean // today's payment alone never ends it
+    }
+
+/** "What if I paid `extra` more a month": the new debt-free month (from `month`, the current
+ * month's first day), how much earlier, the interest saved and left, and the new monthly total. */
+export function payoffScenario(
+  liability: PayoffLoan & Pick<Liability, 'end_date'>,
+  extra: number,
+  month: string,
+): PayoffScenario {
+  const payment = Number(liability.monthly_payment ?? 0)
+  if (payment <= 0 || liability.interest_rate === null || Number(liability.remaining_amount) <= 0) return { kind: 'unknown' }
+  const base = payoffSchedule(liability)
+  const more = payoffSchedule(liability, extra)
+  if (!more) {
+    const interest = cents((Number(liability.remaining_amount) * Number(liability.interest_rate)) / 100 / 12)
+    return { kind: 'never', interest, needed: cents(Math.max(0, interest - payment) + 0.01) }
+  }
+  return {
+    kind: 'ends',
+    debtFree: addMonths(month, more.months - 1),
+    monthsEarlier: base ? base.months - more.months : 0,
+    interestSaved: base ? cents(base.interest - more.interest) : 0,
+    interestLeft: more.interest,
+    monthly: cents(payment + extra),
+    neverBefore: base === null,
+  }
+}
+
+/** The shortcut amounts for "what if I paid more", scaled to the loan's monthly payment. */
+export function quickPicks(liability: Pick<Liability, 'monthly_payment'>): number[] {
+  return Number(liability.monthly_payment ?? 0) >= 800 ? [100, 200, 500, 1000] : [50, 100, 200, 500]
+}
+
+export function paymentsLeft(liability: PayoffLoan): number | null {
   return payoffSchedule(liability)?.months ?? null
 }
 
