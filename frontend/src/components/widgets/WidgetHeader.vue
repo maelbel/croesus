@@ -24,7 +24,7 @@ const subtitle = computed(() => entry.value.subtitle?.(props.widget) ?? '')
     <h2 class="text-[22px]">{{ title }}</h2>
   </template>
   <template v-else>
-    <span class="truncate text-xs tracking-wide text-muted uppercase">{{ title }}</span>
-    <span v-if="subtitle" class="truncate text-xs text-muted">{{ subtitle }}</span>
+    <span class="truncate text-xs font-bold tracking-[0.06em] text-muted uppercase">{{ title }}</span>
+    <span v-if="subtitle" class="truncate text-[13px] text-muted">{{ subtitle }}</span>
   </template>
 </template>

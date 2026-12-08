@@ -165,7 +165,16 @@ export function formatDesignDay(value: string, { short = false } = {}): string {
   const options: Intl.DateTimeFormatOptions = short
     ? { day: 'numeric', month: 'short', timeZone: 'UTC' }
     : { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }
-  return new Intl.DateTimeFormat(locale, options).format(new Date(`${value.slice(0, 10)}T00:00:00Z`))
+  const formatted = new Intl.DateTimeFormat(locale, options).format(new Date(`${value.slice(0, 10)}T00:00:00Z`))
+  // British English shortens September to "Sept"; the design keeps every month to three letters.
+  return short && locale === 'en-GB' ? formatted.replace('Sept', 'Sep') : formatted
+}
+
+/** A chart axis label, as the design writes them: "3 Nov" over a short span; over a longer one the
+ * month, with its year at either end of the axis ("Nov 2025", "Feb", …, "Nov 2026"). */
+export function formatAxisDate(value: string, { span, edge }: { span: 'days' | 'months'; edge: boolean }): string {
+  if (span === 'days') return formatDesignDay(value, { short: true })
+  return edge ? calendarFormat(value, 'shortMonthYear', { month: 'short', year: 'numeric' }) : formatShortMonth(value)
 }
 
 /** A calendar day's short weekday: "Wed", "mer.". */

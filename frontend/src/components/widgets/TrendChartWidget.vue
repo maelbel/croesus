@@ -4,16 +4,18 @@ import { useI18n } from 'vue-i18n'
 import { trendPoints, type TrendPoint } from '../../lib/widgetSources'
 import { useTrendPeriod, type Period } from '../../lib/trendPeriod'
 import { buildLineChart } from '../../lib/svgChart'
-import { formatCurrency, formatPercent, formatDate, deltaColorClass } from '../../lib/format'
+import { formatAxisDate, formatCurrency, formatPercent, formatDate, deltaColorClass } from '../../lib/format'
 import ChartTooltip from '../charts/ChartTooltip.vue'
 
 const props = defineProps<{ source?: string; widgetId: string }>()
 
 const { t } = useI18n()
 
+// As designed: a 160px chart under the figure.
 const W = 760
+const H = 160
 const TOP = 8
-const BASE = 130
+const BASE = 152
 // Keeps the line's first/last point, its rounded stroke cap, and the hover dot fully inside the
 // SVG's own bounds — an SVG clips to its viewBox by default, and a point sitting exactly on x=0 or
 // x=W would otherwise get its cap/dot cut off at the edge.
@@ -69,7 +71,13 @@ const chart = computed(() => {
   if (!built) return null
 
   const labelStep = Math.max(1, Math.ceil(n / MAX_X_LABELS))
-  const xLabels = built.points.map((pt, i) => ({ x: pt.x, label: formatDate(list[i].date) })).filter((_, i) => i % labelStep === 0 || i === n - 1)
+  const span = ['1D', '1W', '1M'].includes(period.value) ? 'days' : 'months'
+  const xLabels = built.points
+    .map((pt, i) => ({ x: pt.x, i }))
+    .filter(({ i }) => i % labelStep === 0 || i === n - 1)
+    .map(({ x, i }, k, all) => ({ x, label: formatAxisDate(list[i].date, { span, edge: k === 0 || k === all.length - 1 }) }))
+    // Valuations aren't evenly spaced, so two ticks can land in the same month: name it once.
+    .filter((label, k, all) => k === 0 || label.label !== all[k - 1].label)
 
   const latest = built.points[n - 1].value
   const first = built.points[0].value
@@ -127,14 +135,16 @@ const hoverTooltipAlign = computed<'left' | 'center' | 'right'>(() => {
 <template>
   <div class="flex flex-col gap-4">
     <div class="flex items-baseline gap-2.5">
-      <span class="font-heading text-[30px] leading-none font-extrabold tracking-tight">{{ formatCurrency(chart?.latest ?? 0) }}</span>
-      <span v-if="chart?.ratio != null" class="text-[13.5px] font-semibold" :class="deltaColorClass(chart.ratio)">{{ formatPercent(chart.ratio) }}</span>
+      <span class="font-heading text-[34px] leading-[1.1] font-extrabold tracking-tight">{{ formatCurrency(chart?.latest ?? 0) }}</span>
+      <span v-if="chart?.ratio != null" class="text-sm font-bold" :class="deltaColorClass(chart.ratio)">{{ formatPercent(chart.ratio) }} · {{ period }}</span>
     </div>
     <template v-if="chart">
       <div class="relative">
         <svg
-          viewBox="0 0 760 140"
+          :viewBox="`0 0 ${W} ${H}`"
           width="100%"
+          :height="H"
+          preserveAspectRatio="none"
           class="block"
           role="img"
           :aria-label="t('dashboardGrid.trendChartAriaLabel')"
@@ -148,25 +158,30 @@ const hoverTooltipAlign = computed<'left' | 'center' | 'right'>(() => {
               <stop offset="100%" stop-color="var(--ui-primary)" stop-opacity="0" />
             </linearGradient>
           </defs>
-          <rect x="0" y="0" :width="W" height="140" fill="transparent" />
+          <rect x="0" y="0" :width="W" :height="H" fill="transparent" />
           <polygon :points="chart.area" :fill="`url(#trend-grad-${widgetId})`" />
-          <polyline :points="chart.line" fill="none" stroke="var(--ui-primary)" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" />
+          <polyline :points="chart.line" fill="none" stroke="var(--ui-primary)" stroke-width="2.5" vector-effect="non-scaling-stroke" stroke-linejoin="round" stroke-linecap="round" />
           <g v-if="hoverPoint">
-            <line :x1="hoverPoint.x" :x2="hoverPoint.x" :y1="TOP" :y2="BASE" stroke="var(--ui-border)" stroke-width="1" stroke-dasharray="3 3" />
-            <circle :cx="hoverPoint.x" :cy="hoverPoint.y" r="3.5" fill="var(--ui-primary)" />
+            <line :x1="hoverPoint.x" :x2="hoverPoint.x" :y1="TOP" :y2="BASE" stroke="var(--ui-border)" stroke-width="1" stroke-dasharray="3 3" vector-effect="non-scaling-stroke" />
           </g>
         </svg>
+        <!-- The chart stretches to its card's width, so the hover dot is drawn outside it to stay round. -->
+        <span
+          v-if="hoverPoint"
+          class="pointer-events-none absolute -mt-[3.5px] -ml-[3.5px] size-[7px] rounded-full bg-primary"
+          :style="{ left: `${(hoverPoint.x / W) * 100}%`, top: `${hoverPoint.y}px` }"
+        />
         <ChartTooltip
           v-if="hoverPoint && hoverDate"
           :x="(hoverPoint.x / W) * 100"
-          :y="(hoverPoint.y / 140) * 100"
+          :y="(hoverPoint.y / H) * 100"
           :value="formatCurrency(hoverPoint.value)"
           :label="formatDate(hoverDate)"
           :align="hoverTooltipAlign"
         />
       </div>
-      <div class="flex justify-between gap-1">
-        <span v-for="(l, i) in chart.xLabels" :key="i" class="text-[10px] text-muted">{{ l.label }}</span>
+      <div class="-mt-2.5 flex justify-between gap-1">
+        <span v-for="(l, i) in chart.xLabels" :key="i" class="text-xs text-muted">{{ l.label }}</span>
       </div>
     </template>
   </div>

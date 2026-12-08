@@ -1,14 +1,12 @@
 <script setup lang="ts">
-import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useToast } from '@nuxt/ui/composables'
-import type { TableColumn } from '@nuxt/ui'
 import type { Currency, Recurring, Subscriptions } from '../../api/types'
 import { useRecurringStore } from '../../stores/recurring'
 import { useConfirm } from '../../composables/useConfirm'
 import { useScheduleLabel } from '../../composables/useScheduleLabel'
 import { errorMessage } from '../../lib/errors'
-import { formatCurrency, formatDate } from '../../lib/format'
+import { formatCurrency, formatDesignDay } from '../../lib/format'
 import EllipsisMenu from '../EllipsisMenu.vue'
 
 const props = defineProps<{ subscriptions: Subscriptions; currency?: Currency }>()
@@ -18,18 +16,13 @@ const confirm = useConfirm()
 const recurringStore = useRecurringStore()
 const scheduleLabel = useScheduleLabel()
 
-const columns = computed<TableColumn<Recurring>[]>(() => [
-  { id: 'name', header: t('recurring.columnName') },
-  { id: 'cost', header: t('recurring.columnCost'), meta: { class: { th: 'text-right', td: 'text-right whitespace-nowrap' } } },
-  { id: 'actions', header: '', meta: { class: { th: 'w-10', td: 'text-right w-10 px-1' } } },
-])
 
 function note(item: Recurring): string {
   const change = item.last_price_change
   if (change) {
     return t(change.went_up ? 'recurring.priceUp' : 'recurring.priceDown', {
       previous: formatCurrency(change.previous_amount, props.currency),
-      date: formatDate(change.date),
+      date: formatDesignDay(change.date, { short: true }),
     })
   }
   return scheduleLabel(item)
@@ -50,10 +43,11 @@ async function stopTracking(item: Recurring) {
 </script>
 
 <template>
-  <section :aria-labelledby="'subscriptions-title'" class="neu-surface flex flex-col bg-default">
-    <div class="flex flex-wrap items-baseline justify-between gap-3 px-5 pt-5 pb-2">
+  <!-- As designed: the totals beside the title, then Name / Month / Year. -->
+  <section aria-labelledby="subscriptions-title" class="neu-surface flex flex-col overflow-hidden bg-default">
+    <div class="flex flex-wrap items-baseline justify-between gap-3 px-6 pt-5 pb-3">
       <h2 id="subscriptions-title" class="text-lg font-extrabold">{{ t('recurring.subscriptionsTitle') }}</h2>
-      <span v-if="subscriptions.items.length" class="text-sm text-muted">
+      <span v-if="subscriptions.items.length" class="text-[13px] text-muted">
         {{
           t('recurring.subscriptionsTotal', {
             month: formatCurrency(subscriptions.monthly_total, currency),
@@ -62,31 +56,33 @@ async function stopTracking(item: Recurring) {
         }}
       </span>
     </div>
-    <UTable v-if="subscriptions.items.length" :data="subscriptions.items" :columns="columns">
-      <template #name-cell="{ row }">
-        <span class="block font-bold whitespace-normal">{{ row.original.payee_name }}</span>
-        <span class="block text-xs whitespace-normal" :class="row.original.last_price_change?.went_up ? 'text-rust' : 'text-muted'">
-          {{ note(row.original) }}
-        </span>
-      </template>
-      <template #cost-cell="{ row }">
-        <span class="block font-bold">{{ t('recurring.perMonth', { amount: formatCurrency(row.original.monthly_amount, currency) }) }}</span>
-        <span class="block text-xs text-muted">{{ t('recurring.perYear', { amount: formatCurrency(row.original.yearly_amount, currency) }) }}</span>
-      </template>
-      <template #actions-cell="{ row }">
-        <EllipsisMenu
-          :items="[{ label: t('recurring.stop'), icon: 'i-lucide-circle-off', color: 'rust', onSelect: () => stopTracking(row.original) }]"
-        >
-          <UButton
-            variant="ghost"
-            color="neutral"
-            icon="i-lucide-ellipsis-vertical"
-            size="sm"
-            :aria-label="t('recurring.actionsFor', { name: row.original.payee_name })"
-          />
-        </EllipsisMenu>
-      </template>
-    </UTable>
-    <p v-else class="px-5 pb-5 text-sm text-muted">{{ t('recurring.subscriptionsEmpty') }}</p>
+    <div v-if="subscriptions.items.length" class="overflow-x-auto">
+      <table class="w-full min-w-[380px] border-collapse text-sm">
+        <thead>
+          <tr class="text-left text-xs text-muted">
+            <th scope="col" class="py-2 pl-6 font-bold">{{ t('recurring.columnName') }}</th>
+            <th scope="col" class="px-3 py-2 text-right font-bold">{{ t('recurring.columnMonth') }}</th>
+            <th scope="col" class="py-2 pr-2 pl-3 text-right font-bold">{{ t('recurring.columnYear') }}</th>
+            <th scope="col" class="w-10 pr-4"><span class="sr-only">{{ t('recurring.columnActions') }}</span></th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="item in subscriptions.items" :key="item.id" class="border-t border-default">
+            <td class="py-3 pl-6">
+              <span class="block font-bold">{{ item.payee_name }}</span>
+              <span class="block text-xs" :class="item.last_price_change?.went_up ? 'text-rust' : 'text-muted'">{{ note(item) }}</span>
+            </td>
+            <td class="p-3 text-right font-bold whitespace-nowrap">{{ formatCurrency(item.monthly_amount, currency) }}</td>
+            <td class="py-3 pr-2 pl-3 text-right whitespace-nowrap text-toned">{{ formatCurrency(item.yearly_amount, currency) }}</td>
+            <td class="w-10 pr-4 text-right">
+              <EllipsisMenu :items="[{ label: t('recurring.stop'), icon: 'i-lucide-circle-off', color: 'rust', onSelect: () => stopTracking(item) }]">
+                <UButton variant="ghost" color="neutral" icon="i-lucide-ellipsis-vertical" size="sm" :aria-label="t('recurring.actionsFor', { name: item.payee_name })" />
+              </EllipsisMenu>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p v-else class="px-6 pb-5 text-sm text-muted">{{ t('recurring.subscriptionsEmpty') }}</p>
   </section>
 </template>

@@ -60,7 +60,9 @@ defineExpose({
 
 const GRID_COLS = 12
 const ROW_HEIGHT = 110
-const GAP = 16
+// As designed: 20px between cards. GridStack insets every cell by half of it, so the grid itself
+// is pulled out by the same half (see the template) to keep the cards flush with the page heading.
+const GAP = 20
 
 // Row-then-column order — irrelevant to the desktop grid (GridStack positions each item by its
 // own x/y regardless of source order) but exactly the order the mobile fallback stacks widgets in.
@@ -203,7 +205,7 @@ function addWidget({ type, source, w, h }: { type: WidgetType; source?: string; 
       <WidgetCard v-for="widget in orderedWidgets" :key="widget.id" :widget-id="widget.id" />
     </div>
 
-    <GridStack v-else ref="gridRef" :options="gridOptions" :components="gridComponents" @dragstop="onSettled" @resizestop="onSettled" />
+    <GridStack v-else ref="gridRef" class="-m-2.5" :options="gridOptions" :components="gridComponents" @dragstop="onSettled" @resizestop="onSettled" />
 
     <AddWidgetSlideover :open="slideoverOpen" :widgets="widgets" @update:open="slideoverOpen = $event" @add="addWidget" />
   </div>

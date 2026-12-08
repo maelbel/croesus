@@ -1,13 +1,12 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
-import { useI18n } from 'vue-i18n'
 import { useAccountsStore } from '../../stores/accounts'
 import { useLiabilitiesStore } from '../../stores/liabilities'
 import { useEnvelopesStore } from '../../stores/envelopes'
 import { useValuationsStore } from '../../stores/valuations'
 import { accountTypeLabel, liabilityTypeLabel, type Currency } from '../../api/types'
-import { formatCurrency, formatDate, formatPercent, deltaColorClass } from '../../lib/format'
+import { formatCurrency, formatDayHeading, formatPercent, formatSignedCurrency, deltaColorClass } from '../../lib/format'
 import { upcomingBills } from '../../lib/widgetSources'
 import { paidRatio } from '../../lib/liabilityMath'
 import { cashflowTab } from '../../lib/cashflowTabs'
@@ -15,7 +14,6 @@ import { cashflowTab } from '../../lib/cashflowTabs'
 const props = defineProps<{ source?: string }>()
 
 const router = useRouter()
-const { t } = useI18n()
 const accountsStore = useAccountsStore()
 const liabilitiesStore = useLiabilitiesStore()
 const envelopesStore = useEnvelopesStore()
@@ -31,8 +29,10 @@ type Row = {
   go: () => void
 }
 
-// Bills have no change over time to show.
-const showDelta = computed(() => props.source !== 'upcoming_bills')
+// Bills have no change over time to show; as designed, each one is a single line —
+// "Loyer · Wed 5 Nov", then the signed amount.
+const isBills = computed(() => props.source === 'upcoming_bills')
+const showDelta = computed(() => !isBills.value)
 
 const rows = computed<Row[]>(() => {
   if (props.source === 'accounts') {
@@ -75,7 +75,7 @@ const rows = computed<Row[]>(() => {
     return upcomingBills().map((r) => ({
       id: r.id,
       name: r.payee_name,
-      sub: `${formatDate(r.next_date)} · ${t(`recurring.kind.${r.kind}`)}`,
+      sub: formatDayHeading(r.next_date),
       amount: r.kind === 'income' ? Number(r.amount) : -Number(r.amount),
       currency: accountsStore.accounts.find((a) => a.id === r.account_id)?.currency,
       deltaRatio: null,
@@ -93,15 +93,21 @@ const rows = computed<Row[]>(() => {
       :key="row.id"
       role="button"
       tabindex="0"
-      class="flex cursor-pointer items-center gap-3 border-t border-default py-2.5 first:border-t-0"
+      class="flex cursor-pointer items-center gap-3 border-t border-default first:border-t-0"
+      :class="isBills ? 'py-3' : 'py-2.5'"
       @click="row.go"
       @keydown.enter="row.go"
     >
-      <span class="flex min-w-0 flex-1 flex-col gap-0.5">
+      <span v-if="isBills" class="min-w-0 flex-1 truncate text-sm">
+        <strong class="font-bold">{{ row.name }}</strong> <span class="text-muted">· {{ row.sub }}</span>
+      </span>
+      <span v-else class="flex min-w-0 flex-1 flex-col gap-0.5">
         <span class="truncate text-[14.5px] font-semibold">{{ row.name }}</span>
         <span class="text-xs text-muted">{{ row.sub }}</span>
       </span>
-      <span class="flex-none text-[14.5px] font-bold whitespace-nowrap">{{ formatCurrency(row.amount, row.currency) }}</span>
+      <span class="flex-none font-bold whitespace-nowrap" :class="isBills ? 'text-sm' : 'text-[14.5px]'">
+        {{ isBills ? formatSignedCurrency(row.amount, row.currency) : formatCurrency(row.amount, row.currency) }}
+      </span>
       <span
         v-if="showDelta"
         class="w-[62px] flex-none text-right text-[13px] font-bold whitespace-nowrap"

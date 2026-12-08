@@ -41,8 +41,8 @@ const rows = computed(() => {
 
 <template>
   <div class="flex flex-col gap-3">
-    <div v-for="row in rows" :key="row.key" class="grid grid-cols-[minmax(90px,160px)_minmax(0,1fr)_auto] items-center gap-3 text-sm">
-      <span class="truncate font-semibold">{{ row.name }}</span>
+    <div v-for="row in rows" :key="row.key" class="grid grid-cols-[minmax(110px,180px)_minmax(0,1fr)_96px] items-center gap-3.5 text-sm">
+      <span class="truncate font-bold">{{ row.name }}</span>
       <span class="stripe-track overflow-hidden">
         <span class="stripe-fill" :style="{ width: row.width, '--stripe-color': row.highlight ? undefined : 'var(--app-chart-muted)' }" />
       </span>

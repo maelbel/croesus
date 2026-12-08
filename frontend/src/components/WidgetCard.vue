@@ -43,7 +43,7 @@ function widgetProps(widget: Widget): Record<string, unknown> {
   <div
     v-if="widget"
     class="neu-surface relative flex h-full flex-col overflow-hidden bg-default"
-    :class="[variant === 'compact' ? '' : 'gap-4 p-5', ctx.editMode.value ? 'cursor-grab touch-none active:cursor-grabbing' : '']"
+    :class="[variant === 'compact' ? '' : 'gap-4 px-6 py-[22px]', ctx.editMode.value ? 'cursor-grab touch-none active:cursor-grabbing' : '']"
   >
     <div v-if="variant !== 'compact'" class="flex items-start justify-between gap-4">
       <div class="flex min-w-0 flex-col gap-1">
@@ -64,9 +64,9 @@ function widgetProps(widget: Widget): Record<string, unknown> {
     </div>
 
     <!-- A compact tile has no header row to put this in, so it floats over the content instead —
-         top-5/right-5 matches the p-5 every other widget's header sits inset by, and no background
+         top/right match the padding every other widget's header sits inset by, and no background
          chip, so it reads as the same bare icon rather than a different control. -->
-    <div v-if="ctx.editMode.value && variant === 'compact'" class="absolute top-5 right-5 z-[1]">
+    <div v-if="ctx.editMode.value && variant === 'compact'" class="absolute top-[22px] right-6 z-[1]">
       <UButton
         :aria-label="t('dashboardGrid.removeWidget')"
         icon="i-lucide-trash-2"
