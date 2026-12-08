@@ -100,3 +100,31 @@ export function sparklineDefinition(values: number[], color: string) {
     focus: false,
   })
 }
+
+export interface BenchmarkRow {
+  date: string
+  value: number
+  paidIn: number
+  benchmark: number | null
+}
+
+/** Performance vs index: your accounts (a line over a light area), the same money in the
+ * benchmark, and what was paid in (dashed), with the y axis in money. */
+export function benchmarkDefinition(rows: BenchmarkRow[], format: (value: number) => string) {
+  const theirs = rows.filter((row) => row.benchmark !== null)
+  return defineChart({
+    marks: [
+      decorative(areaY(rows, { x: 'date', y: 'value', fill: 'var(--ui-primary)', fillOpacity: 0.1 })),
+      lineY(rows, { x: 'date', y: 'paidIn', stroke: 'var(--app-chart-muted)', strokeWidth: 2, strokeDasharray: '4 4' }),
+      lineY(theirs, { x: 'date', y: 'benchmark', stroke: 'var(--app-chart-benchmark)', strokeWidth: 2.5 }),
+      lineY(rows, { x: 'date', y: 'value', stroke: 'var(--ui-primary)', strokeWidth: 3, lineJoin: 'round' }),
+      crosshair({ x: true, y: false }),
+    ],
+    scales: {
+      x: { scale: () => scalePoint().padding(0), axis: false },
+      y: { scale: scaleLinear, nice: true, grid: true, axis: { ticks: { format } } },
+    },
+    focus: 'group-x',
+    maxFocusDistance: Number.POSITIVE_INFINITY,
+  })
+}

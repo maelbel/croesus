@@ -825,6 +825,352 @@
         "title": "BalanceRead",
         "type": "object"
       },
+      "BenchmarkAccountRead": {
+        "properties": {
+          "account_id": {
+            "title": "Account Id",
+            "type": "integer"
+          },
+          "account_name": {
+            "title": "Account Name",
+            "type": "string"
+          },
+          "account_type": {
+            "$ref": "#/components/schemas/AccountType"
+          }
+        },
+        "required": [
+          "account_id",
+          "account_name",
+          "account_type"
+        ],
+        "title": "BenchmarkAccountRead",
+        "type": "object"
+      },
+      "BenchmarkChoice-Input": {
+        "properties": {
+          "index": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For an index: cac40, sp500 or msci_world",
+            "title": "Index"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/BenchmarkKind",
+            "description": "index (one of the offered indexes), symbol (any Yahoo Finance symbol) or rate"
+          },
+          "rate": {
+            "anyOf": [
+              {
+                "maximum": 0.5,
+                "minimum": -0.5,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For a rate: 0.05 is 5% a year",
+            "title": "Rate"
+          },
+          "symbol": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9.^=\\-]{1,30}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For a symbol",
+            "title": "Symbol"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "BenchmarkChoice",
+        "type": "object"
+      },
+      "BenchmarkChoice-Output": {
+        "properties": {
+          "index": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For an index: cac40, sp500 or msci_world",
+            "title": "Index"
+          },
+          "kind": {
+            "$ref": "#/components/schemas/BenchmarkKind",
+            "description": "index (one of the offered indexes), symbol (any Yahoo Finance symbol) or rate"
+          },
+          "rate": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For a rate: 0.05 is 5% a year",
+            "title": "Rate"
+          },
+          "symbol": {
+            "anyOf": [
+              {
+                "pattern": "^[A-Za-z0-9.^=\\-]{1,30}$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For a symbol",
+            "title": "Symbol"
+          }
+        },
+        "required": [
+          "kind"
+        ],
+        "title": "BenchmarkChoice",
+        "type": "object"
+      },
+      "BenchmarkKind": {
+        "enum": [
+          "index",
+          "symbol",
+          "rate"
+        ],
+        "title": "BenchmarkKind",
+        "type": "string"
+      },
+      "BenchmarkPointRead": {
+        "properties": {
+          "benchmark": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The same money on the same days in the benchmark; null when unavailable",
+            "title": "Benchmark"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "paid_in": {
+            "description": "Paid in so far",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Paid In",
+            "type": "string"
+          },
+          "value": {
+            "description": "Your accounts, in the reference currency",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "date",
+          "value",
+          "paid_in",
+          "benchmark"
+        ],
+        "title": "BenchmarkPointRead",
+        "type": "object"
+      },
+      "BenchmarkRead": {
+        "properties": {
+          "account_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The account compared alone; null for all of them",
+            "title": "Account Id"
+          },
+          "accounts": {
+            "description": "Investment accounts with contributions, for the filter",
+            "items": {
+              "$ref": "#/components/schemas/BenchmarkAccountRead"
+            },
+            "title": "Accounts",
+            "type": "array"
+          },
+          "available": {
+            "description": "False when the benchmark's prices couldn't be fetched",
+            "title": "Available",
+            "type": "boolean"
+          },
+          "benchmark_return": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Benchmark Return"
+          },
+          "benchmark_value": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Benchmark Value"
+          },
+          "choice": {
+            "$ref": "#/components/schemas/BenchmarkChoice-Output"
+          },
+          "currency": {
+            "description": "The reference currency of every amount",
+            "title": "Currency",
+            "type": "string"
+          },
+          "gap": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "yours less benchmark_return",
+            "title": "Gap"
+          },
+          "label": {
+            "description": "The benchmark's name: an index's, the symbol, or empty for a rate",
+            "title": "Label",
+            "type": "string"
+          },
+          "opening": {
+            "description": "In paid_in: what the accounts were worth before their first linked contribution",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Opening",
+            "type": "string"
+          },
+          "paid_in": {
+            "description": "Contributions, plus any opening value",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Paid In",
+            "type": "string"
+          },
+          "points": {
+            "items": {
+              "$ref": "#/components/schemas/BenchmarkPointRead"
+            },
+            "title": "Points",
+            "type": "array"
+          },
+          "since": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The first contribution; null when there is none",
+            "title": "Since"
+          },
+          "symbol": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The Yahoo Finance symbol compared with; null for a rate",
+            "title": "Symbol"
+          },
+          "value": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Value",
+            "type": "string"
+          },
+          "yearly": {
+            "description": "True: the returns are yearly rates (XIRR). False: under a year, total returns",
+            "title": "Yearly",
+            "type": "boolean"
+          },
+          "yours": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Yours"
+          }
+        },
+        "required": [
+          "choice",
+          "label",
+          "symbol",
+          "currency",
+          "account_id",
+          "accounts",
+          "since",
+          "yearly",
+          "yours",
+          "benchmark_return",
+          "gap",
+          "value",
+          "paid_in",
+          "opening",
+          "benchmark_value",
+          "available",
+          "points"
+        ],
+        "title": "BenchmarkRead",
+        "type": "object"
+      },
       "Body_create_import_cashflow_imports_post": {
         "properties": {
           "account_id": {
@@ -10699,6 +11045,96 @@
           }
         },
         "summary": "Get Insights",
+        "tags": [
+          "insights"
+        ]
+      }
+    },
+    "/insights/benchmark": {
+      "get": {
+        "description": "Your investments' return next to the same money, paid in on the same days, in the chosen\nbenchmark \u2014 overall, or for one account.",
+        "operationId": "get_benchmark_insights_benchmark_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "account_id",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Account Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BenchmarkRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Benchmark",
+        "tags": [
+          "insights"
+        ]
+      },
+      "put": {
+        "description": "Chooses what Insights compares your investments with.",
+        "operationId": "set_benchmark_insights_benchmark_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BenchmarkChoice-Input"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BenchmarkChoice-Output"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Benchmark",
         "tags": [
           "insights"
         ]

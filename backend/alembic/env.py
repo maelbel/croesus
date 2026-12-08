@@ -9,6 +9,7 @@ import app.modules.assistant.models
 import app.modules.budget.models
 import app.modules.cashflow.models
 import app.modules.dashboard.models
+import app.modules.insights.models
 import app.modules.wealth.models
 import app.platform.apps
 import app.platform.links  # noqa: F401

@@ -19,6 +19,7 @@ import { debtFreeMonth, paidRatio, paymentsLeft } from '../lib/liabilityMath'
 import { errorMessage } from '../lib/errors'
 import { formatAxisDate, formatCurrency, formatDesignDay, formatShare, formatShortMonth, formatSignedCurrency } from '../lib/format'
 import PageLoadingSkeleton from '../components/PageLoadingSkeleton.vue'
+import BenchmarkSection from '../components/insights/BenchmarkSection.vue'
 
 // Insights, as designed: contributions vs performance and the tax-wrapper ceilings come from
 // GET /insights; the savings rate, the emergency fund and the debt payoff reuse the figures the
@@ -215,6 +216,8 @@ const totalDebt = computed(() => netWorthStore.current?.total_liabilities ?? nul
           </div>
         </div>
       </section>
+
+      <BenchmarkSection />
 
       <section aria-labelledby="insights-ceilings" class="neu-surface min-w-0 flex-[2_1_640px] px-6 py-[22px]">
         <div class="flex flex-wrap items-baseline justify-between gap-3">
