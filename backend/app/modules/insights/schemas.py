@@ -69,10 +69,22 @@ class WrapperChoices(BaseModel):
     hidden: list[str] | None = Field(default=None, description="Every wrapper marked \"Not for me\", by key")
 
 
+class ProjectionChoices(BaseModel):
+    target: Decimal | None = Field(default=None, ge=0, description="The net worth to reach; null: none")
+    saving: Decimal | None = Field(default=None, ge=0, description="Saved each month; null: the Cash flow average")
+    rate: Decimal | None = Field(default=None, ge=Decimal("-0.1"), le=Decimal("0.2"),
+                                 description="Yearly return, 0.03 is 3%; null: the default (3%)")
+
+
+class ProjectionRead(ProjectionChoices):
+    default_rate: Decimal = Field(description="The yearly return used when rate is null")
+
+
 class InsightsRead(BaseModel):
     investments: InvestmentsRead
     ceilings: list[CeilingRead]
     wrappers: WrappersRead
+    projection: ProjectionRead
 
 
 class BenchmarkChoice(BaseModel):

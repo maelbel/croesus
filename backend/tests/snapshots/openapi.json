@@ -2930,6 +2930,9 @@
           "investments": {
             "$ref": "#/components/schemas/InvestmentsRead"
           },
+          "projection": {
+            "$ref": "#/components/schemas/ProjectionRead"
+          },
           "wrappers": {
             "$ref": "#/components/schemas/WrappersRead"
           }
@@ -2937,7 +2940,8 @@
         "required": [
           "investments",
           "ceilings",
-          "wrappers"
+          "wrappers",
+          "projection"
         ],
         "title": "InsightsRead",
         "type": "object"
@@ -4517,6 +4521,118 @@
           "balance"
         ],
         "title": "ProjectedDayRead",
+        "type": "object"
+      },
+      "ProjectionChoices": {
+        "properties": {
+          "rate": {
+            "anyOf": [
+              {
+                "maximum": 0.2,
+                "minimum": -0.1,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Yearly return, 0.03 is 3%; null: the default (3%)",
+            "title": "Rate"
+          },
+          "saving": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Saved each month; null: the Cash flow average",
+            "title": "Saving"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The net worth to reach; null: none",
+            "title": "Target"
+          }
+        },
+        "title": "ProjectionChoices",
+        "type": "object"
+      },
+      "ProjectionRead": {
+        "properties": {
+          "default_rate": {
+            "description": "The yearly return used when rate is null",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Default Rate",
+            "type": "string"
+          },
+          "rate": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Yearly return, 0.03 is 3%; null: the default (3%)",
+            "title": "Rate"
+          },
+          "saving": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Saved each month; null: the Cash flow average",
+            "title": "Saving"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The net worth to reach; null: none",
+            "title": "Target"
+          }
+        },
+        "required": [
+          "default_rate"
+        ],
+        "title": "ProjectionRead",
         "type": "object"
       },
       "ProposalKind": {
@@ -11284,6 +11400,48 @@
           }
         },
         "summary": "Set Benchmark",
+        "tags": [
+          "insights"
+        ]
+      }
+    },
+    "/insights/projection": {
+      "put": {
+        "description": "The net worth projection's target, monthly saving and yearly return. A field sent as null goes\nback to its default; a field not sent is kept.",
+        "operationId": "set_projection_choices_insights_projection_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProjectionChoices"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectionRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Projection Choices",
         "tags": [
           "insights"
         ]

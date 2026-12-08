@@ -21,6 +21,7 @@ import { formatAxisDate, formatCurrency, formatDesignDay, formatShare, formatSho
 import PageLoadingSkeleton from '../components/PageLoadingSkeleton.vue'
 import BenchmarkSection from '../components/insights/BenchmarkSection.vue'
 import WrappersSection from '../components/insights/WrappersSection.vue'
+import ProjectionSection from '../components/insights/ProjectionSection.vue'
 
 // Insights, as designed: contributions vs performance and the tax-wrapper ceilings come from
 // GET /insights; the savings rate, the emergency fund and the debt payoff reuse the figures the
@@ -219,6 +220,8 @@ const totalDebt = computed(() => netWorthStore.current?.total_liabilities ?? nul
       </section>
 
       <BenchmarkSection />
+
+      <ProjectionSection v-if="insightsStore.insights.projection" :projection="insightsStore.insights.projection" :show-cashflow="showCashflow" />
 
       <section aria-labelledby="insights-ceilings" class="neu-surface min-w-0 flex-[2_1_640px] px-6 py-[22px]">
         <div class="flex flex-wrap items-baseline justify-between gap-3">

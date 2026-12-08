@@ -20,6 +20,8 @@ from app.modules.insights.schemas import (
     InvestmentRead,
     InvestmentsRead,
     PerRules,
+    ProjectionChoices,
+    ProjectionRead,
     WrapperChoices,
     WrapperRead,
     WrappersRead,
@@ -77,7 +79,7 @@ def get_insights(db: Session = Depends(get_db), user: User = Depends(get_current
         )
         for c in service.ceilings(db, user.id)
     ]
-    return InsightsRead(investments=investments, ceilings=ceilings, wrappers=_wrappers(db, user))
+    return InsightsRead(investments=investments, ceilings=ceilings, wrappers=_wrappers(db, user), projection=_projection(db, user))
 
 
 def _wrappers(db: Session, user: User) -> WrappersRead:
@@ -180,3 +182,35 @@ def set_benchmark(choice: BenchmarkChoice, db: Session = Depends(get_db), user: 
     chosen = benchmark.benchmark_of(settings)
     return BenchmarkChoice(kind=chosen.kind, index=chosen.key,
                            symbol=chosen.symbol if chosen.kind == BenchmarkKind.SYMBOL else None, rate=chosen.rate)
+
+
+DEFAULT_RETURN = Decimal("0.03")
+
+
+def _projection(db: Session, user: User) -> ProjectionRead:
+    settings = _settings(db, user)
+    return ProjectionRead(
+        target=settings.projection_target if settings else None,
+        saving=settings.projection_saving if settings else None,
+        rate=settings.projection_return if settings else None,
+        default_rate=DEFAULT_RETURN,
+    )
+
+
+@router.put("/projection", response_model=ProjectionRead)
+def set_projection_choices(choices: ProjectionChoices, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """The net worth projection's target, monthly saving and yearly return. A field sent as null goes
+    back to its default; a field not sent is kept."""
+    settings = _settings(db, user)
+    if settings is None:
+        settings = InsightsSettings(user_id=user.id, benchmark_kind=BenchmarkKind.INDEX, hidden_wrappers=[])
+        db.add(settings)
+    sent = choices.model_fields_set
+    if "target" in sent:
+        settings.projection_target = choices.target
+    if "saving" in sent:
+        settings.projection_saving = choices.saving
+    if "rate" in sent:
+        settings.projection_return = choices.rate
+    db.commit()
+    return _projection(db, user)

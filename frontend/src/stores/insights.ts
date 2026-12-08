@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { api } from '../api/client'
-import type { BenchmarkChoice, BenchmarkComparison, Insights, WrapperKey, WrappersInsight } from '../api/types'
+import type { BenchmarkChoice, BenchmarkComparison, Insights, ProjectionChoices, ProjectionInsight, WrapperKey, WrappersInsight } from '../api/types'
 
 // Insights' own figures (GET /insights): contributions vs performance and the tax-wrapper
 // ceilings; and performance vs index (GET /insights/benchmark). The rest of the page reuses the stores of the apps that own the figures.
@@ -43,5 +43,12 @@ export const useInsightsStore = defineStore('insights', () => {
     if (insights.value) insights.value = { ...insights.value, wrappers }
   }
 
-  return { insights, loading, fetch, saveWrappers, benchmark, benchmarkLoading, fetchBenchmark, chooseBenchmark }
+  /** The projection's target, saving and return: a field left out is kept, one sent as null goes
+   * back to its default. */
+  async function saveProjection(choices: Partial<ProjectionChoices>) {
+    const projection = await api.put<ProjectionInsight>('/insights/projection', choices)
+    if (insights.value) insights.value = { ...insights.value, projection }
+  }
+
+  return { insights, loading, fetch, saveWrappers, saveProjection, benchmark, benchmarkLoading, fetchBenchmark, chooseBenchmark }
 })
