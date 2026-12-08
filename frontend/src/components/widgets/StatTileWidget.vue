@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { statTileData } from '../../lib/widgetSources'
-import { buildLineChart } from '../../lib/svgChart'
+import { sparklineDefinition } from '../../lib/chartDefinitions'
 import { formatCurrency, formatPercent, deltaColorClass } from '../../lib/format'
 
 const { t } = useI18n()
@@ -25,23 +25,12 @@ const colorValue = computed(() => {
   return data.value.downGood ? -data.value.deltaRatio : data.value.deltaRatio
 })
 
-// Only a coordinate system for buildLineChart's math, not the rendered pixel size — the svg itself
-// stretches to fill whatever box the flex layout below gives it (see sparkHeightClass and
-// preserveAspectRatio="none" on the element), so a wider tile just gets a wider chart for free.
-const SPARK_W = 100
-const SPARK_H = computed(() => (props.h > 1 ? 64 : 40))
-// Keeps the line's rounded stroke cap from getting clipped at the viewBox's own left/right edge —
-// same reasoning as TrendChartWidget's PAD_X, just a smaller value for a much smaller chart.
-const SPARK_PAD_X = 1.5
-const sparkHeightClass = computed(() => (props.h > 1 ? 'h-16' : 'h-10'))
-
+const sparkHeight = computed(() => (props.h > 1 ? 64 : 40))
+const sparkColor = computed(() => (colorValue.value === null ? 'var(--ui-text-muted)' : colorValue.value >= 0 ? 'var(--ui-primary)' : 'var(--ui-rust)'))
 const sparkline = computed(() => {
   const spark = data.value?.spark
-  if (!spark) return null
-  return buildLineChart(spark, { width: SPARK_W, top: 1, base: SPARK_H.value - 1, includeZeroBaseline: false, padX: SPARK_PAD_X })
+  return spark && spark.length >= 2 ? sparklineDefinition(spark, sparkColor.value) : null
 })
-
-const sparkColor = computed(() => (colorValue.value === null ? 'var(--ui-text-muted)' : colorValue.value >= 0 ? 'var(--ui-primary)' : 'var(--ui-rust)'))
 </script>
 
 <template>
@@ -58,23 +47,13 @@ const sparkColor = computed(() => (colorValue.value === null ? 'var(--ui-text-mu
       </span>
       <span v-else-if="data.note && showNote" class="mt-1 text-sm text-muted" :class="tall ? '' : 'truncate'">{{ data.note }}</span>
     </div>
-    <svg
+    <UChart
       v-if="sparkline"
-      :viewBox="`0 0 ${SPARK_W} ${SPARK_H}`"
-      preserveAspectRatio="none"
-      :class="['min-w-0', sparkHeightClass, tall ? 'mt-auto w-full flex-none' : 'flex-1']"
-      role="img"
+      :definition="sparkline"
+      :height="sparkHeight"
+      :tooltip="false"
       :aria-label="t('dashboardGrid.sparklineAriaLabel')"
-    >
-      <title>{{ t('dashboardGrid.sparklineAriaLabel') }}</title>
-      <defs>
-        <linearGradient :id="`spark-grad-${source}`" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" :stop-color="sparkColor" stop-opacity="0.3" />
-          <stop offset="100%" :stop-color="sparkColor" stop-opacity="0" />
-        </linearGradient>
-      </defs>
-      <polygon :points="sparkline.area" :fill="`url(#spark-grad-${source})`" />
-      <polyline :points="sparkline.line" fill="none" :stroke="sparkColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
-    </svg>
+      :class="['min-w-0', tall ? 'mt-auto w-full flex-none' : 'flex-1']"
+    />
   </div>
 </template>

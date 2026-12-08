@@ -188,10 +188,7 @@ const totalDebt = computed(() => netWorthStore.current?.total_liabilities ?? nul
               <span class="truncate font-bold">{{ bar.account.account_name }}</span>
               <span class="text-xs text-muted">{{ accountTypeLabel(bar.account.account_type) }}</span>
             </span>
-            <span class="flex h-2.5 overflow-hidden rounded-full bg-accented">
-              <span class="h-2.5 bg-chart-muted" :style="{ width: bar.paidWidth }" />
-              <span class="h-2.5" :class="bar.down ? 'bg-rust' : 'bg-primary'" :style="{ width: bar.marketWidth }" />
-            </span>
+            <UProgressGroup :items="bar.segments" :max="bar.max" :ui="{ base: 'h-2.5' }" aria-hidden="true" />
             <span class="flex flex-col items-end">
               <span class="font-bold">{{ bar.account.value === null ? '—' : formatCurrency(bar.account.value, bar.account.currency) }}</span>
               <span v-if="bar.market !== null" class="text-xs font-bold" :class="bar.down ? 'text-rust' : 'text-primary'">

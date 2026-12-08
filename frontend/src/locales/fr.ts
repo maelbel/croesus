@@ -936,6 +936,7 @@ export default {
   compositionChart: {
     liabilitiesLegend: 'Passifs',
     totalLabel: 'Total',
+    ariaLabel: 'Actifs par type de compte au fil du temps, avec les passifs',
     insufficientData: "Une seule valorisation enregistrée pour l'instant — il en faut au moins deux pour tracer une tendance.",
   },
   netWorthRings: {

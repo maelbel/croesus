@@ -1,16 +1,14 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import type { ChartPoint } from '@tanstack/charts/vue'
 import { assetsByClassBreakdown, type BreakdownSlice } from '../../lib/widgetSources'
-import { donutSegments } from '../../lib/svgChart'
 
 const MAX_SLICES = 6
 
 const props = defineProps<{ source?: string }>()
 
 const { t } = useI18n()
-
-const R = 42
 
 // Accent for the largest slice, a descending grayscale for the rest — matches the design's own
 // PALETTE (['ACCENT', 62%, 46%, 33%, 23%, 15%]) rather than the fully-neutral band scale the
@@ -43,41 +41,33 @@ const items = computed<BreakdownSlice[]>(() => {
   return [...top, other]
 })
 
-const slices = computed(() => {
-  const segments = donutSegments(
-    items.value.map((s) => s.pct),
-    R,
-  )
-  return items.value.map((slice, idx) => ({ ...slice, fill: PALETTE[idx], ...segments[idx] }))
-})
+const slices = computed(() => items.value.map((slice, idx) => ({ ...slice, fill: PALETTE[idx]!, share: Math.round(slice.pct * 1000) / 10 })))
 
 // Hovering a slice or its legend row highlights both — the legend already carries every label
 // visibly, so this is a bonus link between the two rather than the only way to read a value.
 const hoveredLabel = ref<string | null>(null)
+function onFocus(point: ChartPoint<BreakdownSlice> | null) {
+  hoveredLabel.value = point ? point.datum.label : null
+}
 </script>
 
 <template>
   <div class="flex items-center gap-5" role="img" :aria-label="t('dashboardGrid.breakdownDonutAriaLabel')">
-    <svg viewBox="0 0 100 100" width="118" height="118" class="flex-none -rotate-90">
-      <circle
-        v-for="slice in slices"
-        :key="slice.label"
-        cx="50"
-        cy="50"
-        :r="R"
-        fill="none"
-        :stroke="slice.fill"
-        stroke-width="12"
-        :stroke-dasharray="`${slice.dash} ${slice.gap}`"
-        :stroke-dashoffset="slice.offset"
-        :opacity="hoveredLabel && hoveredLabel !== slice.label ? 0.35 : 1"
-        class="cursor-default transition-opacity"
-        @pointerenter="hoveredLabel = slice.label"
-        @pointerleave="hoveredLabel = null"
-      >
-        <title>{{ slice.label }}: {{ Math.round(slice.pct * 100) }}%</title>
-      </circle>
-    </svg>
+    <UChart
+      type="donut"
+      :data="slices"
+      index="label"
+      :categories="['share']"
+      :colors="slices.map((slice) => slice.fill)"
+      :thickness="14"
+      :width="118"
+      :height="118"
+      :legend="false"
+      :format="(value: number) => `${Math.round(value)}%`"
+      :aria-label="t('dashboardGrid.breakdownDonutAriaLabel')"
+      class="w-[118px] flex-none"
+      @focus-change="onFocus"
+    />
     <div class="flex min-w-0 flex-1 flex-col gap-2.5">
       <span
         v-for="slice in slices"

@@ -5,7 +5,7 @@ import { useI18n } from 'vue-i18n'
 import { useToast } from '@nuxt/ui/composables'
 import { useAssistantStore } from '../stores/assistant'
 import { useConfirm } from '../composables/useConfirm'
-import { providerName } from '../lib/assistant'
+import { chatThread, providerName } from '../lib/assistant'
 import { errorMessage } from '../lib/errors'
 import AssistantSidebar from '../components/assistant/AssistantSidebar.vue'
 import AssistantAnswer from '../components/assistant/AssistantAnswer.vue'
@@ -39,7 +39,7 @@ onMounted(async () => {
   }
 })
 
-const messages = computed(() => store.current?.messages ?? [])
+const messages = computed(() => chatThread(store.current?.messages ?? [], pending.value))
 const heading = computed(() => store.current?.title ?? t('assistant.newConversation'))
 
 // Opened from Pulse (?recap=2026-10-01) or from Settings' activity log link (?activity=1).
@@ -133,27 +133,35 @@ async function removeCurrent() {
         </div>
 
         <div ref="thread" class="flex max-h-[calc(100vh-320px)] min-h-[320px] flex-col gap-[22px] overflow-y-auto p-6">
-          <p v-if="!messages.length && pending === null" class="text-sm text-muted">{{ t('assistant.empty') }}</p>
-          <template v-for="message in messages" :key="message.id">
-            <div
-              v-if="message.role === 'user'"
-              class="max-w-[75%] self-end rounded-[16px_16px_4px_16px] bg-accented px-4 py-3 text-[15px] whitespace-pre-wrap"
-            >
-              {{ message.content }}
-            </div>
-            <AssistantAnswer v-else :message="message" />
-          </template>
-          <template v-if="pending !== null">
-            <div class="max-w-[75%] self-end rounded-[16px_16px_4px_16px] bg-accented px-4 py-3 text-[15px] whitespace-pre-wrap">
-              {{ pending }}
-            </div>
-            <div role="status" class="flex items-center gap-3 text-sm text-muted">
-              <span aria-hidden="true" class="flex size-8 items-center justify-center rounded-[10px] bg-primary/12 text-primary">
-                <UIcon name="i-lucide-sparkles" class="size-4 animate-pulse" />
-              </span>
-              {{ t('assistant.thinking') }}
-            </div>
-          </template>
+          <p v-if="!messages.length" class="text-sm text-muted">{{ t('assistant.empty') }}</p>
+          <!-- As designed: your questions in a bubble on the right, answers under the sparkles on the left. -->
+          <UChatMessages
+            v-else
+            :messages="messages"
+            :status="pending !== null ? 'submitted' : 'ready'"
+            :auto-scroll="false"
+            :user="{ side: 'right', variant: 'naked', ui: { content: 'rounded-[16px_16px_4px_16px] bg-accented px-4 py-3 text-[15px]' } }"
+            :assistant="{
+              side: 'left',
+              variant: 'naked',
+              icon: 'i-lucide-sparkles',
+              ui: { leading: 'size-8 flex-none justify-center rounded-[10px] bg-primary/12 text-primary', leadingIcon: 'size-4', container: 'gap-3' },
+            }"
+            :ui="{ root: 'gap-[22px]' }"
+          >
+            <template #content="{ message }">
+              <AssistantAnswer v-if="message.role === 'assistant' && message.source" :message="message.source" />
+              <span v-else class="whitespace-pre-wrap">{{ message.parts[0]?.text }}</span>
+            </template>
+            <template #indicator>
+              <div role="status" class="flex items-center gap-3 text-sm">
+                <span aria-hidden="true" class="flex size-8 items-center justify-center rounded-[10px] bg-primary/12 text-primary">
+                  <UIcon name="i-lucide-sparkles" class="size-4" />
+                </span>
+                <UChatShimmer :text="t('assistant.thinking')" />
+              </div>
+            </template>
+          </UChatMessages>
         </div>
 
         <div class="mt-auto flex flex-col gap-3 border-t border-default px-6 pt-4 pb-6">
@@ -168,26 +176,32 @@ async function removeCurrent() {
               {{ t(idea) }}
             </button>
           </div>
-          <form class="flex gap-2.5" @submit.prevent="send">
-            <label for="assistant-ask" class="sr-only">{{ t('assistant.askLabel') }}</label>
-            <input
-              id="assistant-ask"
-              v-model="draft"
-              type="text"
-              maxlength="4000"
-              :placeholder="t('assistant.askPlaceholder')"
-              class="min-h-12 min-w-0 flex-1 rounded-[14px] border border-accented bg-default px-4 text-[15px] outline-none focus:border-primary"
-            >
-            <UButton
-              type="submit"
-              color="primary"
+          <UChatPrompt
+            v-model="draft"
+            :placeholder="t('assistant.askPlaceholder')"
+            :aria-label="t('assistant.askLabel')"
+            :rows="1"
+            :maxrows="6"
+            autoresize
+            variant="outline"
+            :status="pending !== null ? 'submitted' : 'ready'"
+            class="assistant-prompt"
+            :ui="{ root: 'rounded-[14px]', base: 'text-[15px]' }"
+            maxlength="4000"
+            @submit="send"
+          >
+            <UChatPromptSubmit
+              :status="pending !== null ? 'submitted' : 'ready'"
               icon="i-lucide-arrow-right"
+              submitted-icon="i-lucide-loader-circle"
+              submitted-color="primary"
+              submitted-variant="solid"
               :aria-label="t('assistant.send')"
-              :loading="pending !== null"
-              :disabled="!draft.trim()"
-              class="size-12 flex-none justify-center rounded-[14px]"
+              :disabled="!draft.trim() && pending === null"
+              class="size-10 justify-center rounded-[12px]"
+              :ui="{ leadingIcon: pending !== null ? 'animate-spin' : '' }"
             />
-          </form>
+          </UChatPrompt>
         </div>
       </main>
     </template>
@@ -196,3 +210,10 @@ async function removeCurrent() {
     <ActivitySlideover :open="activityOpen" @close="closeQuery('activity')" />
   </div>
 </template>
+
+<style scoped>
+/* As designed: the question box is outlined, not filled like the app's other inputs (style.css). */
+.assistant-prompt :deep(textarea[data-slot='base']) {
+  background: transparent;
+}
+</style>

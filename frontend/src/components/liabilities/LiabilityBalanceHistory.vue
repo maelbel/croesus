@@ -6,7 +6,6 @@ import type { Liability, LiabilityBalance } from '../../api/types'
 import { useDeleteAction } from '../../composables/useDeleteAction'
 import { errorMessage } from '../../lib/errors'
 import { formatCurrency, formatDate } from '../../lib/format'
-import { buildLineChart } from '../../lib/svgChart'
 import { useLiabilitiesStore } from '../../stores/liabilities'
 
 // A loan's balance over time, at the end of its details (closed by default): the payoff curve, the
@@ -32,15 +31,8 @@ async function load() {
 }
 watch(() => [props.liability.id, props.liability.remaining_amount, open.value], () => open.value && load(), { immediate: true })
 
-const CURVE_W = 600
-const CURVE_H = 120
 const chronological = computed(() => [...balances.value].sort((a, b) => a.date.localeCompare(b.date)))
-const curve = computed(() =>
-  buildLineChart(
-    chronological.value.map((b) => Number(b.amount)),
-    { width: CURVE_W, top: 6, base: CURVE_H - 2, padX: 2 },
-  ),
-)
+const curve = computed(() => chronological.value.map((b) => ({ date: b.date, amount: Number(b.amount) })))
 const curveLabel = computed(() => {
   const [first, last] = [chronological.value[0], chronological.value.at(-1)]
   return first && last
@@ -87,12 +79,25 @@ function deleteBalance(balance: LiabilityBalance) {
     </button>
 
     <div v-if="open" class="flex flex-col gap-3 pt-2">
-      <figure v-if="curve" class="flex flex-col gap-1.5">
-        <svg :viewBox="`0 0 ${CURVE_W} ${CURVE_H}`" preserveAspectRatio="none" class="h-28 w-full" role="img" :aria-label="curveLabel">
-          <title>{{ curveLabel }}</title>
-          <polygon :points="curve.area" fill="var(--ui-primary)" fill-opacity="0.12" />
-          <polyline :points="curve.line" fill="none" stroke="var(--ui-primary)" stroke-width="2" vector-effect="non-scaling-stroke" stroke-linejoin="round" />
-        </svg>
+      <figure v-if="curve.length >= 2" class="flex flex-col gap-1.5">
+        <UChart
+          type="area"
+          :data="curve"
+          index="date"
+          :categories="[{ key: 'amount', label: t('loan.balanceAmount'), color: 'primary' }]"
+          :height="112"
+          :x-axis="false"
+          :y-axis="false"
+          :grid="false"
+          :legend="false"
+          :format="(value: number) => money(value)"
+          :aria-label="curveLabel"
+        >
+          <template #tooltip="{ title, rows }">
+            <div class="font-semibold">{{ rows[0]?.value }}</div>
+            <div v-if="title" class="text-muted">{{ formatDate(title) }}</div>
+          </template>
+        </UChart>
         <figcaption class="flex justify-between text-xs text-muted">
           <span>{{ formatDate(chronological[0].date) }}</span>
           <span>{{ formatDate(chronological[chronological.length - 1].date) }}</span>
