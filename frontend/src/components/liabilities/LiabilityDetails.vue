@@ -11,10 +11,11 @@ import { useLiabilitiesStore } from '../../stores/liabilities'
 import EllipsisMenu from '../EllipsisMenu.vue'
 import LiabilityBalanceHistory from './LiabilityBalanceHistory.vue'
 import LiabilityRepayments from './LiabilityRepayments.vue'
+import PayoffScenario from './PayoffScenario.vue'
 
 // The selected loan's details, beside the list, as the artboard draws them: its kind and what it
 // paid for, what's left of what was borrowed, four figures, how much is paid off, the repayments
-// found in Cash flow, and the what-if note. Editing and deleting sit in the menu; the balance
+// found in Cash flow, and "what if I paid more". Editing and deleting sit in the menu; the balance
 // history at the end.
 const props = defineProps<{ liability: Liability }>()
 const emit = defineEmits<{ edit: [liability: Liability] }>()
@@ -101,9 +102,7 @@ const menu = computed(() => [
 
     <LiabilityRepayments :liability="liability" @account="repaymentAccountId = $event" />
 
-    <p class="flex flex-wrap items-center gap-3 rounded-[14px] border border-dashed border-accented px-4 py-3.5 text-sm text-toned">
-      {{ t('liabilities.whatIfNote') }}
-    </p>
+    <PayoffScenario :liability="liability" :month="month" @edit="emit('edit', liability)" />
 
     <LiabilityBalanceHistory :liability="liability" />
   </section>

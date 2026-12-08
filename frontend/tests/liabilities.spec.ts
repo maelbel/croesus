@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { accountTag } from '../src/lib/accounts'
-import { debtFreeMonth, nextRepayment, paidRatio, paymentsLeft, payoffSchedule, repaymentAccount } from '../src/lib/liabilityMath'
+import { debtFreeMonth, nextRepayment, paidRatio, paymentsLeft, payoffScenario, payoffSchedule, quickPicks, repaymentAccount } from '../src/lib/liabilityMath'
 import en from '../src/locales/en'
 import fr from '../src/locales/fr'
 import type { Transaction } from '../src/api/types'
@@ -44,6 +44,59 @@ describe('the payoff', () => {
   it('measures how much is paid off', () => {
     expect(paidRatio({ initial_amount: '9000', remaining_amount: '5787.80' })).toBeCloseTo(0.357)
     expect(paidRatio({ initial_amount: '0', remaining_amount: '0' })).toBe(0)
+  })
+})
+
+describe('what if I paid more', () => {
+  // A standard amortization table: 10,000 borrowed at 5% over 36 months is 299.71 a month; with
+  // each month's interest rounded to the cent, the 36th payment is 299.69 and the interest 789.54.
+  const standard = { remaining_amount: '10000', monthly_payment: '299.71', interest_rate: '5', end_date: null }
+
+  it('matches a standard amortization table to the cent', () => {
+    expect(payoffSchedule(standard)).toEqual({ months: 36, interest: 789.54 })
+    // 35 full payments and a last one of 299.69: everything borrowed plus the interest.
+    expect(35 * 299.71 + 299.69).toBeCloseTo(10000 + 789.54, 2)
+  })
+
+  it('pays it off earlier and saves interest with more each month', () => {
+    const scenario = payoffScenario(standard, 100, '2027-01-01')
+    // 399.71 a month: 27 payments and 582.70 of interest, 9 months and 206.84 less.
+    expect(scenario).toEqual({
+      kind: 'ends',
+      debtFree: '2029-03-01',
+      monthsEarlier: 9,
+      interestSaved: 206.84,
+      interestLeft: 582.7,
+      monthly: 399.71,
+      neverBefore: false,
+    })
+  })
+
+  it('changes nothing with nothing more', () => {
+    const scenario = payoffScenario(standard, 0, '2027-01-01')
+    expect(scenario).toMatchObject({ kind: 'ends', debtFree: '2029-12-01', monthsEarlier: 0, interestSaved: 0, interestLeft: 789.54 })
+  })
+
+  it('says when a payment never covers the interest, and from what extra it does', () => {
+    // 1% a month on 10,000 is 100 of interest; 80 a month never ends it.
+    const below = { remaining_amount: '10000', monthly_payment: '80', interest_rate: '12', end_date: null }
+    expect(payoffScenario(below, 0, '2027-01-01')).toEqual({ kind: 'never', interest: 100, needed: 20.01 })
+    expect(payoffScenario(below, 300, '2027-01-01')).toMatchObject({ kind: 'ends', neverBefore: true })
+  })
+
+  it('only moves the date forward on a 0% loan', () => {
+    const free = { remaining_amount: '1000', monthly_payment: '100', interest_rate: '0', end_date: null }
+    expect(payoffScenario(free, 100, '2027-01-01')).toMatchObject({ kind: 'ends', monthsEarlier: 5, interestSaved: 0, interestLeft: 0 })
+  })
+
+  it('needs a payment and a rate', () => {
+    expect(payoffScenario({ ...standard, monthly_payment: null }, 100, '2027-01-01')).toEqual({ kind: 'unknown' })
+    expect(payoffScenario({ ...standard, interest_rate: null }, 100, '2027-01-01')).toEqual({ kind: 'unknown' })
+  })
+
+  it('offers shortcuts scaled to the payment', () => {
+    expect(quickPicks({ monthly_payment: '214.30' })).toEqual([50, 100, 200, 500])
+    expect(quickPicks({ monthly_payment: '1177.80' })).toEqual([100, 200, 500, 1000])
   })
 })
 
