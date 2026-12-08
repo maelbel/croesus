@@ -4,6 +4,7 @@ from datetime import date
 
 from sqlalchemy.orm import Session
 
+from app.modules.insights import checks
 from app.modules.insights.models import InsightsSettings
 from app.modules.insights.service import NEAR_CEILING, ceilings
 from app.modules.insights.wrappers import wrapper_statuses
@@ -13,9 +14,17 @@ APP_ID = "insights"
 
 
 def insights_pulse(db: Session, user_id: int, on: date) -> list[PulseItem]:
-    """A tax wrapper whose deposits reached its ceiling, or are within 5% of it; and a wrapper you
-    said you're eligible for that you haven't opened, or left empty."""
+    """The practice checks, warnings first: one holding over a third of your assets, a tax wrapper
+    at or near its ceiling; an emergency fund over 12 months of spending, a mortgage costing more
+    than your investments return, and a wrapper you said you're eligible for left unused.
+    Percentages go as percents (36.40 for 36.4%), so they keep their precision as Pulse params."""
     items = []
+    for h in checks.concentrations(db, user_id):
+        items.append(PulseItem(
+            f"holding_concentration:{(h.symbol or h.name).upper()}", "holding_concentration", PulseLevel.WARNING,
+            {"name": h.name, "symbol": h.symbol, "account_id": h.account_id, "value": h.value, "total_assets": h.total_assets,
+             "share": h.share * 100},
+        ))
     for c in ceilings(db, user_id):
         if c.ratio < NEAR_CEILING:
             continue
@@ -24,6 +33,19 @@ def insights_pulse(db: Session, user_id: int, on: date) -> list[PulseItem]:
             f"{kind}:{c.account.id}", kind, PulseLevel.WARNING,
             {"account_id": c.account.id, "account_name": c.account.name, "account_type": c.account.type.value,
              "used": c.used, "ceiling": c.ceiling, "left": c.left, "currency": c.account.currency.value},
+        ))
+    fund = checks.emergency_fund_too_large(db, user_id, on)
+    if fund is not None:
+        items.append(PulseItem(
+            "emergency_fund_large", "emergency_fund_large", PulseLevel.HINT,
+            {"months": fund.months, "balance": fund.balance, "monthly_spending": fund.monthly_spending,
+             "accounts": ", ".join(fund.accounts)},
+        ))
+    for m in checks.mortgages_above_return(db, user_id, on):
+        items.append(PulseItem(
+            f"mortgage_above_return:{m.liability.id}", "mortgage_above_return", PulseLevel.HINT,
+            {"liability_id": m.liability.id, "liability_name": m.liability.name, "rate": m.rate * 100, "yours": m.yours * 100,
+             "since": m.since},
         ))
     # A wrapper you said you're eligible for (today, only the LEP asks), not opened or left empty.
     settings = db.query(InsightsSettings).filter(InsightsSettings.user_id == user_id).first()

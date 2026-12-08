@@ -1064,6 +1064,20 @@ export default {
       noneLeft: "Vous avez toutes les enveloppes qu'Insights connaît, ou avez masqué les autres.",
       saveFailed: "Impossible d'enregistrer",
     },
+    checks: {
+      title: 'Constats · {count}',
+      hint: "D'après des règles, sur vos données · des constats, pas des conseils",
+      allClear: 'Rien à signaler',
+      allClearDetail: "Aucune ligne au-dessus d'un tiers de vos actifs, une épargne de précaution sous 12 mois de dépenses, aucun prêt immobilier plus cher que ce que rapportent vos placements, aucune enveloppe près de son plafond.",
+      rule: {
+        holding_concentration: "plus d'un tiers",
+        ceiling_near: 'plus de 95 %',
+        ceiling_reached: 'au plafond',
+        emergency_fund_large: 'plus de 12 mois',
+        mortgage_above_return: 'taux au-dessus du rendement',
+        wrapper_unused: 'vous y êtes éligible',
+      },
+    },
     projection: {
       title: 'Où va votre patrimoine',
       horizon: 'Horizon',
@@ -1304,6 +1318,18 @@ export default {
       reached: '{account} a atteint son plafond de {ceiling}',
       detail: "{used} versés sur {ceiling}. Les intérêts peuvent encore le dépasser.",
     },
+    concentration: {
+      title: '{name} représente {share} de vos actifs',
+      detail: "{value} sur {total} : une seule ligne pèse plus d'un tiers de tout ce que vous possédez.",
+    },
+    emergencyFundLarge: {
+      title: 'Votre épargne de précaution couvre 1 mois de dépenses | Votre épargne de précaution couvre {count} mois de dépenses',
+      detail: "{balance} sur {accounts}, pour {spending} de dépenses par mois : l'usage est de 3 à 6.",
+    },
+    mortgageAboveReturn: {
+      title: '{loan} coûte {rate} par an, plus que ce que vos placements ont rapporté',
+      detail: 'Ils ont rapporté {yours} par an depuis {since}, pondéré par les montants.',
+    },
     wrapperUnused: {
       missing: "Vous êtes éligible au {wrapper} et n'en avez pas ouvert",
       empty: 'Vous êtes éligible au {wrapper} et le vôtre est vide',
@@ -1317,6 +1343,7 @@ export default {
       detail: "Elles comptent à leur prix de revient jusqu'à ce qu'un cours soit trouvé. Vérifiez leur symbole.",
     },
     action: {
+      openLoan: 'Ouvrir le prêt',
       seeInsights: 'Voir les analyses',
       seeUpcoming: 'Voir à venir',
       openAccount: 'Ouvrir le compte',

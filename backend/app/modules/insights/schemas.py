@@ -80,11 +80,19 @@ class ProjectionRead(ProjectionChoices):
     default_rate: Decimal = Field(description="The yearly return used when rate is null")
 
 
+class CheckRead(BaseModel):
+    id: str
+    kind: str = Field(description="As in Pulse: holding_concentration, ceiling_near, emergency_fund_large…")
+    level: str = Field(description="alert, warning or hint")
+    params: dict[str, str | int | None] = Field(description="As in Pulse: amounts as decimal strings, dates as YYYY-MM-DD")
+
+
 class InsightsRead(BaseModel):
     investments: InvestmentsRead
     ceilings: list[CeilingRead]
     wrappers: WrappersRead
     projection: ProjectionRead
+    checks: list[CheckRead] = Field(description="The practice checks that apply, warnings first: Insights' Pulse items")
 
 
 class BenchmarkChoice(BaseModel):

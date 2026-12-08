@@ -1,7 +1,8 @@
 import type { RouteLocationRaw } from 'vue-router'
 import type { Currency, PulseItem } from '../api/types'
 import { i18n } from '../i18n'
-import { formatCurrency, formatDate, formatMonth } from './format'
+import { formatCurrency, formatDate, formatMonth, formatMonthYear, formatRate, formatShare } from './format'
+import { formatReturn } from './benchmark'
 import { cashflowTab } from './cashflowTabs'
 
 /** A Pulse item as the feed shows it: worded in the user's language, with a link to the page
@@ -32,6 +33,7 @@ function date(params: Params, key: string): string {
 
 const account = (params: Params): RouteLocationRaw => ({ name: 'account', params: { id: String(params.account_id) } })
 const envelope = (params: Params): RouteLocationRaw => ({ name: 'envelope', params: { id: String(params.envelope_id) } })
+const liability = (params: Params): RouteLocationRaw => ({ name: 'liability', params: { id: String(params.liability_id) } })
 
 type Describe = (params: Params) => Omit<PulseEntry, 'id' | 'level' | 'app'>
 
@@ -113,6 +115,24 @@ const KINDS: Record<string, Describe> = {
     detail: t('pulse.ceiling.detail', { used: money(p, 'used'), ceiling: money(p, 'ceiling') }),
     action: t('pulse.action.seeInsights'),
     to: { name: 'insights' },
+  }),
+  holding_concentration: (p) => ({
+    title: t('pulse.concentration.title', { name: p.name, share: formatShare(Number(p.share) / 100) }),
+    detail: t('pulse.concentration.detail', { value: money(p, 'value'), total: money(p, 'total_assets') }),
+    action: t('pulse.action.openAccount'),
+    to: account(p),
+  }),
+  emergency_fund_large: (p) => ({
+    title: tc('pulse.emergencyFundLarge.title', Math.round(Number(p.months))),
+    detail: t('pulse.emergencyFundLarge.detail', { balance: money(p, 'balance'), accounts: p.accounts, spending: money(p, 'monthly_spending') }),
+    action: t('pulse.action.seeInsights'),
+    to: { name: 'insights' },
+  }),
+  mortgage_above_return: (p) => ({
+    title: t('pulse.mortgageAboveReturn.title', { loan: p.liability_name, rate: formatRate(Number(p.rate)) }),
+    detail: t('pulse.mortgageAboveReturn.detail', { yours: formatReturn(Number(p.yours) / 100), since: formatMonthYear(`${String(p.since).slice(0, 7)}-01`) }),
+    action: t('pulse.action.openLoan'),
+    to: liability(p),
   }),
   wrapper_unused: (p) => ({
     title: t(p.status === 'empty' ? 'pulse.wrapperUnused.empty' : 'pulse.wrapperUnused.missing', { wrapper: t(`insights.wrappers.name.${p.wrapper}`) }),

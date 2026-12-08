@@ -896,6 +896,8 @@ export interface Insights {
   ceilings: CeilingInsight[]
   wrappers: WrappersInsight
   projection: ProjectionInsight
+  /** The practice checks that apply, warnings first: the same items Insights adds to Pulse. */
+  checks: Omit<PulseItem, 'app'>[]
 }
 
 export type BenchmarkIndex = 'cac40' | 'sp500' | 'msci_world'

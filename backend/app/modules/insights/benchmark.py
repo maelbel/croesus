@@ -166,7 +166,9 @@ def _value_on(history: list[tuple[date, Decimal]], day: date) -> Decimal | None:
 
 
 def compare(db: Session, user_id: int, settings: InsightsSettings | None, account_id: int | None = None,
-            today: date | None = None) -> Comparison:
+            today: date | None = None, with_benchmark: bool = True) -> Comparison:
+    """Your accounts against the chosen benchmark; with_benchmark=False works out your side only,
+    without asking for any index prices."""
     today = today or datetime.now(UTC).date()
     currency = get_settings().reference_currency
     benchmark = benchmark_of(settings)
@@ -210,7 +212,7 @@ def compare(db: Session, user_id: int, settings: InsightsSettings | None, accoun
     result.opening = sum((opening.get(a, Decimal(0)) for a in chosen), Decimal(0)).quantize(CENT)
 
     closes: Closes | None = None
-    if benchmark.kind != BenchmarkKind.RATE and benchmark.symbol:
+    if with_benchmark and benchmark.kind != BenchmarkKind.RATE and benchmark.symbol:
         try:
             closes = closes_in(db, benchmark.symbol, since, currency, today)
         except (PriceHistoryUnavailableError, UnknownSymbolError):
@@ -227,6 +229,8 @@ def compare(db: Session, user_id: int, settings: InsightsSettings | None, accoun
         return sum((amount for paid_on, amount in flows_by_account[a] if paid_on <= day), Decimal(0))
 
     def benchmark_on(day: date) -> Decimal | None:
+        if not with_benchmark:
+            return None
         if benchmark.kind == BenchmarkKind.RATE:
             rate = float(benchmark.rate or 0)
             return sum(
