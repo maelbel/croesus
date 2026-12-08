@@ -17,6 +17,7 @@ import EllipsisMenu from '../EllipsisMenu.vue'
 import AccountCashSection from './AccountCashSection.vue'
 import AccountHoldings from './AccountHoldings.vue'
 import AccountInvestmentSection from './AccountInvestmentSection.vue'
+import AccountSavingsCeiling from './AccountSavingsCeiling.vue'
 import AccountValuations from './AccountValuations.vue'
 
 // The selected account's details, beside the list, as the artboard draws them: its kind, name,
@@ -105,6 +106,7 @@ const menu = computed(() => [
 
     <AccountCashSection v-if="isCash" :key="`cash-${account.id}`" :account="account" />
     <AccountInvestmentSection v-else-if="isInvestment" :key="`investment-${account.id}`" :account="account" />
+    <AccountSavingsCeiling v-if="account.type === 'regulated_savings' && account.savings_kind" :key="`ceiling-${account.id}`" :account="account" />
 
     <div v-if="account.notes || emergency || stale !== null || loans.length" class="flex flex-col gap-4">
       <p v-if="account.notes" class="text-[15px] whitespace-pre-line text-toned">{{ account.notes }}</p>

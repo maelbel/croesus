@@ -3,7 +3,7 @@ from decimal import Decimal
 
 from pydantic import BaseModel, ConfigDict
 
-from app.modules.wealth.models.account import AccountType
+from app.modules.wealth.models.account import AccountType, SavingsKind
 from app.modules.wealth.models.currency import Currency
 
 
@@ -13,6 +13,7 @@ class AccountBase(BaseModel):
     currency: Currency = Currency.EUR
     institution: str | None = None
     opened_at: date | None = None
+    savings_kind: SavingsKind | None = None
     is_emergency_fund: bool = False
     emergency_fund_target: Decimal | None = None
     notes: str | None = None
@@ -28,6 +29,7 @@ class AccountUpdate(BaseModel):
     currency: Currency | None = None
     institution: str | None = None
     opened_at: date | None = None
+    savings_kind: SavingsKind | None = None
     is_emergency_fund: bool | None = None
     emergency_fund_target: Decimal | None = None
     notes: str | None = None

@@ -1,4 +1,4 @@
-from app.modules.wealth.models.account import Account, AccountType
+from app.modules.wealth.models.account import Account, AccountType, SavingsKind
 from app.modules.wealth.models.asset import Asset, AssetClass
 from app.modules.wealth.models.currency import Currency
 from app.modules.wealth.models.fx_rate_cache import FxRateCache
@@ -18,5 +18,6 @@ __all__ = [
     "LiabilityBalance",
     "LiabilityType",
     "PriceCache",
+    "SavingsKind",
     "Valuation",
 ]

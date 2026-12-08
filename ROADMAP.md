@@ -129,23 +129,34 @@ Two target usage modes:
       preset
 - [x] Empty-dashboard state prompting the first widget to be added
 
-## Phase 5 — Advanced analytics
+## Phase 5 — Cash flow & connected apps
 
-All grouped under a new top-level **Insights** page.
+- [x] Transactions from bank statements (OFX and CSV imports, with saved
+      CSV layouts and a review step), payees, categories and rules
+- [x] Recurring payments, upcoming bills and a projected balance
+- [x] Envelopes filled by categories, loans repaid from the ledger,
+      contributions to investment accounts
+- [x] Pulse — one feed of what needs attention across the apps
+- [x] Assistant — an optional AI app that reads and proposes, never acts
+
+## Phase 6 — Insights
+
+All grouped under a new top-level **Insights** page (delivered: the page,
+fed from the ledger and valuations).
 
 - [ ] Performance against market — compare portfolio return (XIRR) against a
       benchmark index (CAC 40, S&P 500, MSCI World...) over the same period,
       with the ability to add a custom benchmark (symbol + expected annual
       return) alongside the built-in ones
-- [ ] Contribution vs. performance decomposition — split net worth growth
-      into money contributed vs. market/valuation effect
+- [x] Contribution vs. performance decomposition — split investments into
+      money contributed vs. market/valuation effect, per account and in total
 - [ ] Simple net worth projections — linear/compound projection from
       existing valuation history (e.g. "at this savings rate, when do I
       reach €X") — kept deliberately simple; see non-goals
-- [ ] Tax-wrapper limit tracking — flag accounts approaching or at their
-      contribution ceiling (PEA €150k, Livret A, LEP, PER deductible envelope,
-      etc.), *and* flag wrappers the user is eligible for but hasn't opened
-      (e.g. an unused LEP)
+- [x] Tax-wrapper limit tracking — flag accounts approaching or at their
+      deposit ceiling (PEA €150k, Livret A, LDDS, LEP), on Insights and in Pulse
+- [ ] Wrappers left unused — flag wrappers the user is eligible for but
+      hasn't opened (e.g. an unused LEP), and the PER deductible envelope
 - [ ] Debt payoff projections — debt-free date, remaining interest at the
       current rate, and "what if I paid €X more/month" scenarios on a
       liability's detail view
@@ -157,7 +168,7 @@ All grouped under a new top-level **Insights** page.
       guidance. Stays within the "no automated financial advice" non-goal —
       these are data-derived observations, not recommendations to act on
 
-## Phase 6 — Household sharing (optional)
+## Phase 7 — Household sharing (optional)
 
 - [ ] Shared/household net worth — multiple users on one instance, with
       some accounts shared and others kept private (supersedes the earlier
@@ -165,7 +176,7 @@ All grouped under a new top-level **Insights** page.
       flow to add a household member, and a "mine" vs "household" net worth
       scope switch usable throughout the app (dashboard, accounts, insights)
 
-## Phase 7 — Data portability & reliability
+## Phase 8 — Data portability & reliability
 
 - [ ] Import from spreadsheet/CSV or XLSX (bootstrapping from an existing
       manual tracker) — column mapping step (date, value, currency columns)
@@ -187,7 +198,7 @@ All grouped under a new top-level **Insights** page.
       recovery codes) and visibility/revocation of active sessions,
       alongside the existing password/OIDC login
 
-## Phase 8 — Bank aggregation
+## Phase 9 — Bank aggregation
 
 - [ ] Powens (formerly Budget Insight) or Bridge API integration for
       automatic sync of French bank accounts
@@ -197,7 +208,7 @@ All grouped under a new top-level **Insights** page.
 
 ## Non-goals (for now)
 
-- Automated financial advice (projections stay simple — see Phase 5)
+- Automated financial advice (projections stay simple — see Phase 6)
 - Automated cross-platform builds (will come via CI/CD — GitHub Actions —
   rather than locally from the Pi, which can't natively compile Windows/macOS
   binaries)

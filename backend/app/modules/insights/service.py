@@ -1,0 +1,143 @@
+"""What Insights computes on the server: contributions vs performance across investment accounts,
+and how far each tax wrapper is from its legal deposit ceiling.
+
+The rest of the page (savings rate, emergency fund, debt payoff) reuses figures other apps already
+serve, so it isn't repeated here.
+"""
+
+from dataclasses import dataclass
+from datetime import date
+from decimal import Decimal
+
+from sqlalchemy import func
+from sqlalchemy.orm import Session
+
+from app.core.config import get_settings
+from app.modules.cashflow.models import Transaction
+from app.modules.cashflow.services.allocations import CONTRIBUTION
+from app.modules.cashflow.services.transfers import transfer_ids_select
+from app.modules.wealth.models import Account, AccountType, SavingsKind
+from app.modules.wealth.services import fx
+from app.modules.wealth.services.networth import latest_valuations
+from app.platform.links import Link
+
+INVESTMENT_TYPES = (AccountType.PEA, AccountType.LIFE_INSURANCE, AccountType.BROKERAGE, AccountType.CRYPTO, AccountType.SCPI)
+
+# Legal deposit ceilings, in euros. Interest credited can take a balance past them; deposits can't.
+PEA_CEILING = Decimal(150_000)
+SAVINGS_CEILINGS = {
+    SavingsKind.LIVRET_A: Decimal(22_950),
+    SavingsKind.LDDS: Decimal(12_000),
+    SavingsKind.LEP: Decimal(10_000),
+}
+NEAR_CEILING = Decimal("0.95")
+CENT = Decimal("0.01")
+
+
+@dataclass
+class Investment:
+    account: Account
+    value: Decimal | None  # latest valuation, in the account's currency
+    paid_in: Decimal | None  # contributions linked to it; None when none are linked yet
+
+
+@dataclass
+class Ceiling:
+    account: Account
+    ceiling: Decimal
+    used: Decimal  # deposits counted against the ceiling
+    basis: str  # "contributions" (PEA) or "balance_less_interest" (regulated savings)
+    balance: Decimal | None
+
+    @property
+    def left(self) -> Decimal:
+        return max(Decimal(0), self.ceiling - self.used)
+
+    @property
+    def ratio(self) -> Decimal:
+        return self.used / self.ceiling
+
+
+def _contributions(db: Session, user_id: int) -> dict[int, Decimal]:
+    """Money paid into each account through linked contributions (debits, so negated)."""
+    rows = (
+        db.query(Link.target_id, func.sum(Transaction.amount))
+        .join(Transaction, Transaction.id == Link.source_id)
+        .filter(Link.user_id == user_id, Link.kind == CONTRIBUTION, Link.source_type == "transaction",
+                Link.target_type == "account")
+        .group_by(Link.target_id)
+        .all()
+    )
+    return {account_id: (-total).quantize(CENT) for account_id, total in rows}
+
+
+def _interest(db: Session, user_id: int, account_ids: list[int]) -> dict[int, Decimal]:
+    """Credits on each account that aren't a transfer from another of your accounts: interest."""
+    if not account_ids:
+        return {}
+    rows = (
+        db.query(Transaction.account_id, func.sum(Transaction.amount))
+        .filter(Transaction.user_id == user_id, Transaction.account_id.in_(account_ids), Transaction.amount > 0,
+                Transaction.id.not_in(transfer_ids_select(user_id)))
+        .group_by(Transaction.account_id)
+        .all()
+    )
+    return {account_id: total for account_id, total in rows}
+
+
+def investments(db: Session, user_id: int) -> list[Investment]:
+    accounts = (
+        db.query(Account).filter(Account.user_id == user_id, Account.type.in_(INVESTMENT_TYPES)).order_by(Account.name).all()
+    )
+    values = latest_valuations(db, user_id)
+    paid = _contributions(db, user_id)
+    return [
+        Investment(a, values[a.id].value if a.id in values else None, paid.get(a.id))
+        for a in accounts
+    ]
+
+
+def investment_totals(db: Session, investments: list[Investment]) -> tuple[Decimal, Decimal, list[int]]:
+    """Value and paid in over the accounts with contributions, in the reference currency, and the
+    accounts left out because their currency couldn't be converted."""
+    reference = get_settings().reference_currency
+    value = paid_in = Decimal(0)
+    unconverted = []
+    for item in investments:
+        if item.paid_in is None or item.value is None:
+            continue
+        try:
+            value += fx.convert(db, item.value, item.account.currency, reference)
+            paid_in += fx.convert(db, item.paid_in, item.account.currency, reference)
+        except fx.FxRateUnavailableError:
+            unconverted.append(item.account.id)
+    return value.quantize(CENT), paid_in.quantize(CENT), unconverted
+
+
+def ceilings(db: Session, user_id: int) -> list[Ceiling]:
+    """Each PEA (from its contributions) and each Livret A, LDDS or LEP (its balance less the
+    interest seen in the ledger), against its ceiling, closest to it first."""
+    accounts = db.query(Account).filter(Account.user_id == user_id).order_by(Account.name).all()
+    values = latest_valuations(db, user_id)
+    paid = _contributions(db, user_id)
+    savings = [a for a in accounts if a.type == AccountType.REGULATED_SAVINGS and a.savings_kind in SAVINGS_CEILINGS]
+    interest = _interest(db, user_id, [a.id for a in savings])
+    result = []
+    for account in accounts:
+        balance = values[account.id].value if account.id in values else None
+        if account.type == AccountType.PEA:
+            result.append(Ceiling(account, PEA_CEILING, paid.get(account.id, Decimal(0)), "contributions", balance))
+        elif account in savings and balance is not None:
+            used = max(Decimal(0), balance - interest.get(account.id, Decimal(0))).quantize(CENT)
+            result.append(Ceiling(account, SAVINGS_CEILINGS[account.savings_kind], used, "balance_less_interest", balance))
+    return sorted(result, key=lambda c: c.ratio, reverse=True)
+
+
+def five_years_after(opened: date | None) -> date | None:
+    """A PEA's 5th anniversary: from then, withdrawals keep its tax advantage."""
+    if opened is None:
+        return None
+    try:
+        return opened.replace(year=opened.year + 5)
+    except ValueError:  # 29 February
+        return opened.replace(year=opened.year + 5, day=28)
