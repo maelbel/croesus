@@ -125,5 +125,6 @@ declare module 'vue' {
     WidgetCard: typeof import('./src/components/WidgetCard.vue')['default']
     WidgetGrid: typeof import('./src/components/WidgetGrid.vue')['default']
     WidgetHeader: typeof import('./src/components/widgets/WidgetHeader.vue')['default']
+    WidgetHeaderLink: typeof import('./src/components/widgets/WidgetHeaderLink.vue')['default']
   }
 }

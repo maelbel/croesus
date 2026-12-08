@@ -9,6 +9,7 @@ import RecentValuationsWidget from '../components/widgets/RecentValuationsWidget
 import StatTileWidget from '../components/widgets/StatTileWidget.vue'
 import TrendChartWidget from '../components/widgets/TrendChartWidget.vue'
 import TrendChartPeriodTabs from '../components/widgets/TrendChartPeriodTabs.vue'
+import WidgetHeaderLink from '../components/widgets/WidgetHeaderLink.vue'
 import BreakdownDonutWidget from '../components/widgets/BreakdownDonutWidget.vue'
 import ListWidget from '../components/widgets/ListWidget.vue'
 import PayoffStatusWidget from '../components/widgets/PayoffStatusWidget.vue'
@@ -165,7 +166,9 @@ export const WIDGET_CATALOG: Record<WidgetType, WidgetCatalogEntry> = {
     subtitle: (widget) => listSubtitle(widget.source),
     icon: 'i-lucide-list',
     descKey: 'dashboardGrid.descList',
-    minW: 6,
+    headerExtra: WidgetHeaderLink,
+    // As designed: upcoming bills fit a third of the row.
+    minW: 4,
     maxW: 12,
     minH: 3,
     maxH: 3,
@@ -204,6 +207,7 @@ export const WIDGET_CATALOG: Record<WidgetType, WidgetCatalogEntry> = {
     subtitle: () => spendingByCategorySubtitle(),
     icon: 'i-lucide-chart-bar',
     descKey: 'dashboardGrid.descSpendingByCategory',
+    headerExtra: WidgetHeaderLink,
     minW: 4,
     maxW: 8,
     minH: 3,
