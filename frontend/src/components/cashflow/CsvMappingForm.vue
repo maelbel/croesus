@@ -72,23 +72,26 @@ function setRole(column: number, role: ColumnRole) {
 <template>
   <div class="flex flex-col gap-6">
     <section :aria-label="t('csv.fileFormat')" class="neu-surface grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-4 bg-default px-6 py-5">
-      <div v-for="group in groups" :key="group.key" role="radiogroup" :aria-label="group.label">
-        <p class="mb-2 text-[13px] font-bold text-toned">{{ group.label }}</p>
-        <div class="flex flex-wrap gap-1.5">
-          <button
-            v-for="option in group.options"
-            :key="option.value"
-            type="button"
-            role="radio"
-            :aria-checked="modelValue[group.key] === option.value"
-            :title="option.title"
-            class="min-h-11 cursor-pointer rounded-full border px-3.5 font-mono text-[13px] font-medium"
-            :class="modelValue[group.key] === option.value ? 'border-primary bg-primary/10 text-primary' : 'border-accented text-toned'"
-            @click="update({ [group.key]: option.value })"
-          >
-            {{ option.text }}
-          </button>
-        </div>
+      <div v-for="group in groups" :key="group.key">
+        <p :id="`csv-${group.key}`" class="mb-2 text-[13px] font-bold text-toned">{{ group.label }}</p>
+        <UToggleGroup
+          :aria-labelledby="`csv-${group.key}`"
+          :items="
+            group.options.map((option) => ({
+              label: option.text,
+              value: option.value,
+              title: option.title,
+              class: 'min-h-11 cursor-pointer rounded-full px-3.5 font-mono text-[13px] font-medium',
+            }))
+          "
+          :model-value="modelValue[group.key]"
+          color="neutral"
+          variant="outline"
+          active-color="primary"
+          active-variant="subtle"
+          :ui="{ root: 'flex flex-wrap gap-1.5' }"
+          @update:model-value="(value: unknown) => value != null && value !== '' && update({ [group.key]: value })"
+        />
       </div>
       <div class="col-span-full flex flex-col gap-3 text-[13px] text-muted">
         <slot name="note" />

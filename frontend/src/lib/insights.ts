@@ -12,12 +12,18 @@ export function investmentBars(accounts: InvestmentInsight[]) {
     const value = Number(account.value ?? 0)
     const paid = account.paid_in === null ? null : Number(account.paid_in)
     const market = paid === null ? null : value - paid
+    const down = market !== null && market < 0
     return {
       account,
       market,
-      paidWidth: `${((paid === null ? value : Math.min(paid, value)) / top) * 100}%`,
-      marketWidth: `${(market === null ? 0 : Math.abs(market) / top) * 100}%`,
-      down: market !== null && market < 0,
+      down,
+      // One track per account, all on the same scale (the largest account fills it): the grey part
+      // is what was paid in (up to the value), the coloured part what the market added or took.
+      max: top,
+      segments: [
+        { value: paid === null ? value : Math.min(paid, value), color: 'var(--app-chart-muted)' },
+        { value: market === null ? 0 : Math.abs(market), color: down ? 'rust' : 'primary' },
+      ],
     }
   })
 }

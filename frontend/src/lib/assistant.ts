@@ -1,5 +1,6 @@
 import type {
   AssistantConversation,
+  AssistantMessage,
   AssistantProposal,
   AssistantProvider,
   AssistantSettings,
@@ -104,4 +105,25 @@ export function proposalText(proposal: AssistantProposal, category: string = pro
     month: formatMonth(proposal.month),
     total: formatCurrency(proposal.month_spent_after, proposal.currency),
   })
+}
+
+/** A message in the shape Nuxt UI's chat components expect (the AI SDK's), with the stored one
+ * kept alongside so an answer can still show its sources and proposals. */
+export interface ChatThreadMessage {
+  id: string
+  role: 'user' | 'assistant'
+  parts: { type: 'text'; text: string }[]
+  source: AssistantMessage | null
+}
+
+/** The conversation for the chat components, the question still waiting for its answer last. */
+export function chatThread(messages: AssistantMessage[], pending: string | null = null): ChatThreadMessage[] {
+  const thread: ChatThreadMessage[] = messages.map((message) => ({
+    id: String(message.id),
+    role: message.role,
+    parts: [{ type: 'text', text: message.content }],
+    source: message,
+  }))
+  if (pending !== null) thread.push({ id: 'pending', role: 'user', parts: [{ type: 'text', text: pending }], source: null })
+  return thread
 }

@@ -30,11 +30,14 @@ const investment = (name: string, value: string | null, paid_in: string | null):
 describe('contributions vs performance bars', () => {
   it('splits each bar into paid in and market, against the biggest account', () => {
     const [pea, brokerage] = investmentBars([investment('PEA', '28540.20', '21500'), investment('CTO', '8389.23', '9000')])
-    expect(pea.paidWidth).toBe(`${(21500 / 28540.2) * 100}%`)
-    expect(parseFloat(pea.marketWidth)).toBeCloseTo((7040.2 / 28540.2) * 100, 6)
+    expect(pea.max).toBe(28540.2)
+    expect(pea.segments[0]!.value).toBe(21500)
+    expect(pea.segments[1]!.value).toBeCloseTo(7040.2, 6)
+    expect(pea.segments[1]!.color).toBe('primary')
     expect(pea.down).toBe(false)
     // Down: the grey part stops at the value, the red part is the loss.
-    expect(brokerage.paidWidth).toBe(`${(8389.23 / 28540.2) * 100}%`)
+    expect(brokerage.segments[0]!.value).toBe(8389.23)
+    expect(brokerage.segments[1]!.color).toBe('rust')
     expect(brokerage.down).toBe(true)
     expect(brokerage.market).toBeCloseTo(-610.77)
   })
@@ -42,8 +45,9 @@ describe('contributions vs performance bars', () => {
   it('shows an account without contributions as its value alone', () => {
     const [bar] = investmentBars([investment('Crypto', '5000', null)])
     expect(bar.market).toBeNull()
-    expect(bar.paidWidth).toBe('100%')
-    expect(bar.marketWidth).toBe('0%')
+    expect(bar.segments[0]!.value).toBe(5000)
+    expect(bar.max).toBe(5000)
+    expect(bar.segments[1]!.value).toBe(0)
   })
 })
 

@@ -935,6 +935,7 @@ export default {
   compositionChart: {
     liabilitiesLegend: 'Liabilities',
     totalLabel: 'Total',
+    ariaLabel: 'Assets by account type over time, with liabilities',
     insufficientData: 'One valuation on record so far — this chart needs at least two to draw a trend.',
   },
   netWorthRings: {

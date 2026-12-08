@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useCashflowStatsStore } from '../../stores/cashflowStats'
 import { formatCurrency, formatCurrencyRounded, formatMonth } from '../../lib/format'
@@ -17,22 +17,33 @@ const months = computed(() => {
   return first === -1 ? [] : complete.slice(first)
 })
 const currency = computed(() => statsStore.monthly?.currency)
-const top = computed(() => Math.max(1, ...months.value.flatMap((m) => [Number(m.income), Number(m.spending)])))
-
-const bars = computed(() =>
-  months.value.map((m) => ({
-    key: m.month,
-    label: formatMonth(m.month).slice(0, 3),
-    income: `${(Number(m.income) / top.value) * 100}%`,
-    spending: `${(Number(m.spending) / top.value) * 100}%`,
-    title: t('dashboardGrid.incomeVsSpendingBar', {
-      month: formatMonth(m.month),
-      income: formatCurrency(m.income, currency.value),
-      spending: formatCurrency(m.spending, currency.value),
-    }),
-  })),
+const rows = computed(() =>
+  months.value.map((m) => ({ month: formatMonth(m.month).slice(0, 3), income: Number(m.income), spending: Number(m.spending) })),
 )
-const ariaLabel = computed(() => bars.value.map((bar) => bar.title).join(' '))
+const ariaLabel = computed(() =>
+  months.value
+    .map((m) =>
+      t('dashboardGrid.incomeVsSpendingBar', {
+        month: formatMonth(m.month),
+        income: formatCurrency(m.income, currency.value),
+        spending: formatCurrency(m.spending, currency.value),
+      }),
+    )
+    .join(' '),
+)
+
+// The bars fill whatever height the widget's cell leaves under the legend.
+const box = useTemplateRef<HTMLElement>('box')
+const height = ref(0)
+let observer: ResizeObserver | undefined
+// The box only exists once the months have loaded.
+watch(box, (element) => {
+  observer?.disconnect()
+  if (!element || typeof ResizeObserver === 'undefined') return
+  observer = new ResizeObserver(([entry]) => (height.value = Math.floor(entry!.contentRect.height)))
+  observer.observe(element)
+})
+onBeforeUnmount(() => observer?.disconnect())
 </script>
 
 <template>
@@ -44,14 +55,23 @@ const ariaLabel = computed(() => bars.value.map((bar) => bar.title).join(' '))
         {{ t('dashboardGrid.averageSpending', { amount: formatCurrencyRounded(statsStore.monthly.average_spending, currency) }) }}
       </span>
     </div>
-    <div v-if="bars.length" role="img" :aria-label="ariaLabel" class="flex min-h-0 flex-1 items-end gap-4">
-      <div v-for="bar in bars" :key="bar.key" class="flex h-full min-w-0 flex-1 flex-col items-center gap-2" :title="bar.title">
-        <div class="flex min-h-0 w-full flex-1 items-end justify-center gap-1">
-          <div class="w-2/5 max-w-7 rounded-[6px_6px_2px_2px] bg-primary" :style="{ height: bar.income }" />
-          <div class="w-2/5 max-w-7 rounded-[6px_6px_2px_2px] bg-chart-muted" :style="{ height: bar.spending }" />
-        </div>
-        <span class="text-xs text-muted">{{ bar.label }}</span>
-      </div>
+    <div v-if="rows.length" ref="box" class="min-h-0 flex-1">
+      <UChart
+        v-if="height > 0"
+        type="bar"
+        :data="rows"
+        index="month"
+        :categories="[
+          { key: 'income', label: t('dashboardGrid.income'), color: 'primary' },
+          { key: 'spending', label: t('dashboardGrid.spending'), color: 'var(--app-chart-muted)' },
+        ]"
+        :height="height"
+        :y-axis="false"
+        :grid="false"
+        :legend="false"
+        :format="(value: number) => formatCurrency(value, currency)"
+        :aria-label="ariaLabel"
+      />
     </div>
   </div>
 </template>

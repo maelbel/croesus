@@ -285,21 +285,23 @@ function removeTransaction(transaction: Transaction) {
               class="min-w-0 flex-[1_1_220px]"
               :ui="{ base: 'min-h-11' }"
             />
-            <div role="group" :aria-label="t('cashflow.filterLabel')" class="flex flex-wrap gap-1.5">
-              <UButton
-                v-for="option in TRANSACTION_FILTERS"
-                :key="option"
-                :color="filter === option ? 'primary' : 'neutral'"
-                :variant="filter === option ? 'solid' : 'outline'"
-                size="lg"
-                class="min-h-11 rounded-full py-0 text-[13px] font-bold"
-                :aria-pressed="filter === option"
-                @click="filter = option"
-              >
-                {{ t(`cashflow.filter_${option}`) }}
-                <span class="opacity-70">{{ counts[option] }}</span>
-              </UButton>
-            </div>
+            <UToggleGroup
+              :aria-label="t('cashflow.filterLabel')"
+              :items="TRANSACTION_FILTERS.map((option) => ({ value: option, class: 'min-h-11 rounded-full py-0 text-[13px] font-bold' }))"
+              :model-value="filter"
+              color="neutral"
+              variant="outline"
+              active-color="primary"
+              active-variant="solid"
+              size="lg"
+              :ui="{ root: 'flex flex-wrap gap-1.5' }"
+              @update:model-value="(value: unknown) => value && (filter = value as (typeof TRANSACTION_FILTERS)[number])"
+            >
+              <template #default="{ item }">
+                {{ t(`cashflow.filter_${item.value}`) }}
+                <span class="opacity-70">{{ counts[item.value as (typeof TRANSACTION_FILTERS)[number]] }}</span>
+              </template>
+            </UToggleGroup>
             <UButton
               v-if="filter === 'uncategorized' && assistant.suggestsCategories && rows.length"
               icon="i-lucide-sparkles"

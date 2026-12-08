@@ -3,6 +3,7 @@ import { createPinia, setActivePinia } from 'pinia'
 import { api } from '../src/api/client'
 import { i18n } from '../src/i18n'
 import {
+  chatThread,
   groupConversations,
   parseServerTime,
   proposalText,
@@ -17,6 +18,7 @@ import type {
   AppInfo,
   AssistantConversation,
   AssistantConversationDetail,
+  AssistantMessage,
   AssistantProposal,
   AssistantSettings,
   AssistantToolUse,
@@ -274,5 +276,34 @@ describe('assistant store', () => {
     expect(mockedApi.post).toHaveBeenCalledWith('/assistant/proposals/confirmed', { kind: 'rule', count: 1 })
     expect(store.confirmedThisMonth).toBe(3)
     await expect(store.confirmed('category')).resolves.toBeUndefined()
+  })
+})
+
+describe('chat thread', () => {
+  const message = (id: number, role: 'user' | 'assistant', content: string): AssistantMessage => ({
+    id,
+    role,
+    content,
+    tools: [],
+    proposals: [],
+    created_at: '2026-12-08T10:00:00',
+  })
+
+  it('maps stored messages to the shape the chat components expect, keeping the original', () => {
+    const answer = message(2, 'assistant', 'You spent **€410**.')
+    const [question, reply] = chatThread([message(1, 'user', 'How much on transport?'), answer])
+    expect(question).toEqual({ id: '1', role: 'user', parts: [{ type: 'text', text: 'How much on transport?' }], source: expect.any(Object) })
+    expect(reply!.parts[0]!.text).toBe('You spent **€410**.')
+    expect(reply!.source).toBe(answer)
+  })
+
+  it('adds the question still waiting for its answer last', () => {
+    const thread = chatThread([message(1, 'user', 'Hi'), message(2, 'assistant', 'Hello')], 'And groceries?')
+    expect(thread).toHaveLength(3)
+    expect(thread.at(-1)).toEqual({ id: 'pending', role: 'user', parts: [{ type: 'text', text: 'And groceries?' }], source: null })
+  })
+
+  it('is empty without messages or a pending question', () => {
+    expect(chatThread([])).toEqual([])
   })
 })

@@ -31,33 +31,28 @@ const chips = computed(() => [...new Set(props.message.tools.map(chip))])
 </script>
 
 <template>
-  <div class="flex max-w-[760px] gap-3">
-    <span aria-hidden="true" class="flex size-8 flex-none items-center justify-center rounded-[10px] bg-primary/12 text-primary">
-      <UIcon name="i-lucide-sparkles" class="size-4" />
-    </span>
-    <div class="flex min-w-0 flex-1 flex-col gap-3">
-      <!-- eslint-disable-next-line vue/no-v-html -- markdown-it with html, links and images off: see lib/markdown.ts -->
-      <div class="assistant-answer text-[15px]" v-html="html" />
-      <p v-if="chips.length" class="flex flex-wrap items-center gap-1.5 text-xs text-muted">
-        <span>{{ t('assistant.figuresFrom') }}</span>
-        <span v-for="label in chips" :key="label" class="rounded-md bg-accented px-2 py-0.5 font-mono text-toned">{{ label }}</span>
+  <div class="flex max-w-[760px] min-w-0 flex-col gap-3">
+    <!-- eslint-disable-next-line vue/no-v-html -- markdown-it with html, links and images off: see lib/markdown.ts -->
+    <div class="assistant-answer text-[15px]" v-html="html" />
+    <div v-if="chips.length" class="flex flex-col gap-1 text-xs text-muted">
+      <span>{{ t('assistant.figuresFrom') }}</span>
+      <UChatTool v-for="label in chips" :key="label" :text="label" icon="i-lucide-database" :ui="{ label: 'font-mono text-xs text-toned' }" />
+    </div>
+    <div
+      v-for="proposal in message.proposals"
+      :key="proposal.transaction_id"
+      class="flex flex-wrap items-center gap-3 rounded-[14px] border border-dashed border-primary/45 bg-primary/6 px-4 py-3.5"
+    >
+      <p class="m-0 min-w-0 flex-[1_1_280px] text-sm">
+        <strong class="text-primary">{{ t('assistant.proposal.label') }}</strong> · {{ proposalText(proposal, categoryLabel(proposal.category_id) ?? proposal.category) }}
       </p>
-      <div
-        v-for="proposal in message.proposals"
-        :key="proposal.transaction_id"
-        class="flex flex-wrap items-center gap-3 rounded-[14px] border border-dashed border-primary/45 bg-primary/6 px-4 py-3.5"
+      <UButton
+        :to="cashflowTab('transactions', { transaction: String(proposal.transaction_id), category: String(proposal.category_id) })"
+        color="primary"
+        class="min-h-11 rounded-full px-4 text-[13px] font-extrabold"
       >
-        <p class="m-0 min-w-0 flex-[1_1_280px] text-sm">
-          <strong class="text-primary">{{ t('assistant.proposal.label') }}</strong> · {{ proposalText(proposal, categoryLabel(proposal.category_id) ?? proposal.category) }}
-        </p>
-        <UButton
-          :to="cashflowTab('transactions', { transaction: String(proposal.transaction_id), category: String(proposal.category_id) })"
-          color="primary"
-          class="min-h-11 rounded-full px-4 text-[13px] font-extrabold"
-        >
-          {{ t('assistant.proposal.review') }}
-        </UButton>
-      </div>
+        {{ t('assistant.proposal.review') }}
+      </UButton>
     </div>
   </div>
 </template>
