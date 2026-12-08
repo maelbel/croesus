@@ -862,3 +862,45 @@ export interface Insights {
   investments: InvestmentsInsight
   ceilings: CeilingInsight[]
 }
+
+export type BenchmarkIndex = 'cac40' | 'sp500' | 'msci_world'
+
+/** What Insights compares investments with (GET/PUT /insights/benchmark). */
+export interface BenchmarkChoice {
+  kind: 'index' | 'symbol' | 'rate'
+  index: BenchmarkIndex | null
+  symbol: string | null
+  /** For a rate: "0.05" is 5% a year. */
+  rate: string | null
+}
+
+export interface BenchmarkPoint {
+  date: string
+  value: string
+  paid_in: string
+  /** The same money on the same days in the benchmark; null when its prices are unavailable. */
+  benchmark: string | null
+}
+
+export interface BenchmarkComparison {
+  choice: BenchmarkChoice
+  label: string
+  symbol: string | null
+  currency: Currency
+  account_id: number | null
+  accounts: { account_id: number; account_name: string; account_type: AccountType }[]
+  since: string | null
+  /** True: yearly rates (XIRR). False: under a year of history, total returns. */
+  yearly: boolean
+  yours: string | null
+  benchmark_return: string | null
+  gap: string | null
+  value: string
+  /** Contributions, plus any opening value. */
+  paid_in: string
+  /** In paid_in: what the accounts were worth before their first linked contribution. */
+  opening: string
+  benchmark_value: string | null
+  available: boolean
+  points: BenchmarkPoint[]
+}

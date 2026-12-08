@@ -29,11 +29,12 @@
 }
 
 /* Colours the design uses that Nuxt UI has no token for, switched by the theme below:
-   text-subtle (hint icons, initials), bg-chart-muted (the grey bars next to the accent), and
-   hover:text-link-hover (text links). */
+   text-subtle (hint icons, initials), bg-chart-muted (the grey bars next to the accent),
+   bg-chart-benchmark (the index next to your accounts) and hover:text-link-hover (text links). */
 @theme inline {
   --color-subtle: var(--app-text-subtle);
   --color-chart-muted: var(--app-chart-muted);
+  --color-chart-benchmark: var(--app-chart-benchmark);
   --color-link-hover: var(--app-link-hover);
 }
 
@@ -134,6 +135,7 @@
   --ui-text-toned: #c9c9cf;
   --app-text-subtle: #a9a9b2;
   --app-chart-muted: #6b6b75;
+  --app-chart-benchmark: #7aa2f7;
   --app-link-hover: #7fe0bf;
   --ui-text-highlighted: #fafafa;
   --ui-border: rgba(255, 255, 255, 0.07);
@@ -158,6 +160,7 @@
   --ui-text-toned: #3f3f46;
   --app-text-subtle: #52525a;
   --app-chart-muted: #b8b8c0;
+  --app-chart-benchmark: #3f6fd1;
   --app-link-hover: color-mix(in srgb, #0b6b50 78%, black);
   --ui-text-highlighted: #0c0c0e;
   --ui-border: rgba(0, 0, 0, 0.09);

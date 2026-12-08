@@ -1,18 +1,31 @@
-from fastapi import APIRouter, Depends
+from datetime import UTC, datetime
+from decimal import Decimal
+
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.current_user import get_current_user
 from app.core.database import get_db
 from app.core.users import User
-from app.modules.insights import service
+from app.modules.insights import benchmark, service
+from app.modules.insights.models import BenchmarkKind, InsightsSettings
 from app.modules.insights.schemas import (
+    BenchmarkAccountRead,
+    BenchmarkChoice,
+    BenchmarkPointRead,
+    BenchmarkRead,
     CeilingRead,
     InsightsRead,
     InvestmentRead,
     InvestmentsRead,
 )
 from app.modules.wealth.models import AccountType
+from app.modules.wealth.services.price_history import (
+    PriceHistoryUnavailableError,
+    UnknownSymbolError,
+    daily_closes,
+)
 
 router = APIRouter(prefix="/insights", tags=["insights"])
 
@@ -61,3 +74,77 @@ def get_insights(db: Session = Depends(get_db), user: User = Depends(get_current
         for c in service.ceilings(db, user.id)
     ]
     return InsightsRead(investments=investments, ceilings=ceilings)
+
+
+def _settings(db: Session, user: User) -> InsightsSettings | None:
+    return db.query(InsightsSettings).filter(InsightsSettings.user_id == user.id).first()
+
+
+def _rate(value: float | None) -> Decimal | None:
+    return Decimal(str(round(value, 4))) if value is not None else None
+
+
+@router.get("/benchmark", response_model=BenchmarkRead)
+def get_benchmark(account_id: int | None = None, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Your investments' return next to the same money, paid in on the same days, in the chosen
+    benchmark — overall, or for one account."""
+    settings = _settings(db, user)
+    result = benchmark.compare(db, user.id, settings, account_id)
+    chosen = result.benchmark
+    yours, theirs = _rate(result.yours), _rate(result.theirs)
+    return BenchmarkRead(
+        choice=BenchmarkChoice(kind=chosen.kind, index=chosen.key, symbol=chosen.symbol if chosen.kind == BenchmarkKind.SYMBOL else None,
+                               rate=chosen.rate),
+        label=chosen.label,
+        symbol=chosen.symbol,
+        currency=result.currency,
+        account_id=account_id if any(a.id == account_id for a in result.accounts) else None,
+        accounts=[BenchmarkAccountRead(account_id=a.id, account_name=a.name, account_type=a.type) for a in result.accounts],
+        since=result.since,
+        yearly=result.yearly,
+        yours=yours,
+        benchmark_return=theirs,
+        gap=yours - theirs if yours is not None and theirs is not None else None,
+        value=result.value,
+        paid_in=result.paid_in,
+        opening=result.opening,
+        benchmark_value=result.benchmark_value,
+        available=result.available,
+        points=[BenchmarkPointRead(date=p.day, value=p.value, paid_in=p.paid_in, benchmark=p.benchmark) for p in result.points],
+    )
+
+
+@router.put("/benchmark", response_model=BenchmarkChoice)
+def set_benchmark(choice: BenchmarkChoice, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Chooses what Insights compares your investments with."""
+    if choice.kind == BenchmarkKind.INDEX:
+        if choice.index not in benchmark.INDEXES:
+            raise HTTPException(422, f"Unknown index {choice.index!r}")
+        stored_symbol, stored_rate = choice.index, None
+    elif choice.kind == BenchmarkKind.SYMBOL:
+        if not choice.symbol:
+            raise HTTPException(422, "A symbol is needed")
+        symbol = choice.symbol.upper()
+        try:
+            daily_closes(db, symbol, datetime.now(UTC).date())
+        except UnknownSymbolError:
+            raise HTTPException(422, f"Yahoo Finance doesn't know the symbol {symbol!r}") from None
+        except PriceHistoryUnavailableError:
+            pass  # Can't check now; it's shown as unavailable until Yahoo answers.
+        stored_symbol, stored_rate = symbol, None
+    else:
+        if choice.rate is None:
+            raise HTTPException(422, "A rate is needed")
+        stored_symbol, stored_rate = None, choice.rate
+
+    settings = _settings(db, user)
+    if settings is None:
+        settings = InsightsSettings(user_id=user.id, benchmark_kind=choice.kind)
+        db.add(settings)
+    settings.benchmark_kind = choice.kind
+    settings.benchmark_symbol = stored_symbol
+    settings.benchmark_rate = stored_rate
+    db.commit()
+    chosen = benchmark.benchmark_of(settings)
+    return BenchmarkChoice(kind=chosen.kind, index=chosen.key,
+                           symbol=chosen.symbol if chosen.kind == BenchmarkKind.SYMBOL else None, rate=chosen.rate)

@@ -27,6 +27,7 @@ declare module 'vue' {
     AssistantAnswer: typeof import('./src/components/assistant/AssistantAnswer.vue')['default']
     AssistantSettingsSection: typeof import('./src/components/assistant/AssistantSettingsSection.vue')['default']
     AssistantSidebar: typeof import('./src/components/assistant/AssistantSidebar.vue')['default']
+    BenchmarkSection: typeof import('./src/components/insights/BenchmarkSection.vue')['default']
     BreakdownDonutWidget: typeof import('./src/components/widgets/BreakdownDonutWidget.vue')['default']
     CashflowTabs: typeof import('./src/components/cashflow/CashflowTabs.vue')['default']
     CategoriesManager: typeof import('./src/components/cashflow/CategoriesManager.vue')['default']
