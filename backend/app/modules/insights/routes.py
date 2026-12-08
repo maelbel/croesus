@@ -8,7 +8,7 @@ from app.core.config import get_settings
 from app.core.current_user import get_current_user
 from app.core.database import get_db
 from app.core.users import User
-from app.modules.insights import benchmark, service
+from app.modules.insights import benchmark, service, wrappers
 from app.modules.insights.models import BenchmarkKind, InsightsSettings
 from app.modules.insights.schemas import (
     BenchmarkAccountRead,
@@ -19,6 +19,10 @@ from app.modules.insights.schemas import (
     InsightsRead,
     InvestmentRead,
     InvestmentsRead,
+    PerRules,
+    WrapperChoices,
+    WrapperRead,
+    WrappersRead,
 )
 from app.modules.wealth.models import AccountType
 from app.modules.wealth.services.price_history import (
@@ -73,7 +77,35 @@ def get_insights(db: Session = Depends(get_db), user: User = Depends(get_current
         )
         for c in service.ceilings(db, user.id)
     ]
-    return InsightsRead(investments=investments, ceilings=ceilings)
+    return InsightsRead(investments=investments, ceilings=ceilings, wrappers=_wrappers(db, user))
+
+
+def _wrappers(db: Session, user: User) -> WrappersRead:
+    return WrappersRead(
+        items=[
+            WrapperRead(key=w.wrapper.key, status=w.status, ceiling=w.wrapper.ceiling, income_tested=w.wrapper.income_tested,
+                        eligible=w.eligible, hidden=w.hidden)
+            for w in wrappers.wrapper_statuses(db, user.id, _settings(db, user))
+        ],
+        per=PerRules(income_share=wrappers.PER_INCOME_SHARE, floor=wrappers.PER_FLOOR, cap=wrappers.PER_CAP, year=2026),
+    )
+
+
+@router.put("/wrappers", response_model=WrappersRead)
+def set_wrapper_choices(choices: WrapperChoices, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Whether you're eligible for a LEP, and which wrappers are \"Not for me\"."""
+    if choices.hidden is not None and not set(choices.hidden) <= wrappers.KEYS:
+        raise HTTPException(422, f"Unknown wrappers: {sorted(set(choices.hidden) - wrappers.KEYS)}")
+    settings = _settings(db, user)
+    if settings is None:
+        settings = InsightsSettings(user_id=user.id, benchmark_kind=BenchmarkKind.INDEX, hidden_wrappers=[])
+        db.add(settings)
+    if choices.lep_eligible is not None:
+        settings.lep_eligible = choices.lep_eligible
+    if choices.hidden is not None:
+        settings.hidden_wrappers = sorted(set(choices.hidden))
+    db.commit()
+    return _wrappers(db, user)
 
 
 def _settings(db: Session, user: User) -> InsightsSettings | None:

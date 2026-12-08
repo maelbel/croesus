@@ -20,6 +20,7 @@ import { errorMessage } from '../lib/errors'
 import { formatAxisDate, formatCurrency, formatDesignDay, formatShare, formatShortMonth, formatSignedCurrency } from '../lib/format'
 import PageLoadingSkeleton from '../components/PageLoadingSkeleton.vue'
 import BenchmarkSection from '../components/insights/BenchmarkSection.vue'
+import WrappersSection from '../components/insights/WrappersSection.vue'
 
 // Insights, as designed: contributions vs performance and the tax-wrapper ceilings come from
 // GET /insights; the savings rate, the emergency fund and the debt payoff reuse the figures the
@@ -258,6 +259,8 @@ const totalDebt = computed(() => netWorthStore.current?.total_liabilities ?? nul
         </template>
         <p v-else class="mt-1.5 text-sm text-muted">{{ t('insights.noEmergencyFund') }}</p>
       </section>
+
+      <WrappersSection v-if="insightsStore.insights.wrappers" :wrappers="insightsStore.insights.wrappers" />
 
       <section v-if="showLiabilities" aria-labelledby="insights-debt" class="neu-surface min-w-0 flex-[1_1_100%] py-2">
         <div class="flex flex-wrap items-baseline justify-between gap-3 px-6 pt-3.5 pb-2">

@@ -43,9 +43,36 @@ class CeilingRead(BaseModel):
     five_years: date | None = Field(description="A PEA's 5th anniversary; null for other wrappers")
 
 
+class WrapperRead(BaseModel):
+    key: str = Field(description="livret_a, ldds, lep, pea, life_insurance or per")
+    status: str = Field(description="opened (an account of its kind has money on it), empty, or missing")
+    ceiling: Decimal | None = Field(description="Deposit ceiling; null for assurance-vie (none) and the PER (income-based)")
+    income_tested: bool = Field(description="Only open under an income limit: eligibility is the user's to say")
+    eligible: bool | None = Field(description="For an income-tested wrapper, what the user said; null otherwise")
+    hidden: bool = Field(description="Marked \"Not for me\"")
+
+
+class PerRules(BaseModel):
+    income_share: Decimal = Field(description="Share of last year's work income that can be deducted")
+    floor: Decimal
+    cap: Decimal
+    year: int = Field(description="The year of payments these figures apply to")
+
+
+class WrappersRead(BaseModel):
+    items: list[WrapperRead]
+    per: PerRules
+
+
+class WrapperChoices(BaseModel):
+    lep_eligible: bool | None = None
+    hidden: list[str] | None = Field(default=None, description="Every wrapper marked \"Not for me\", by key")
+
+
 class InsightsRead(BaseModel):
     investments: InvestmentsRead
     ceilings: list[CeilingRead]
+    wrappers: WrappersRead
 
 
 class BenchmarkChoice(BaseModel):

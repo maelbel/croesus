@@ -191,6 +191,7 @@
           "regulated_savings",
           "pea",
           "life_insurance",
+          "per",
           "brokerage",
           "crypto",
           "real_estate",
@@ -2928,11 +2929,15 @@
           },
           "investments": {
             "$ref": "#/components/schemas/InvestmentsRead"
+          },
+          "wrappers": {
+            "$ref": "#/components/schemas/WrappersRead"
           }
         },
         "required": [
           "investments",
-          "ceilings"
+          "ceilings",
+          "wrappers"
         ],
         "title": "InsightsRead",
         "type": "object"
@@ -4237,6 +4242,39 @@
           "name"
         ],
         "title": "PayeeSuggestionRead",
+        "type": "object"
+      },
+      "PerRules": {
+        "properties": {
+          "cap": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Cap",
+            "type": "string"
+          },
+          "floor": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Floor",
+            "type": "string"
+          },
+          "income_share": {
+            "description": "Share of last year's work income that can be deducted",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Income Share",
+            "type": "string"
+          },
+          "year": {
+            "description": "The year of payments these figures apply to",
+            "title": "Year",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "income_share",
+          "floor",
+          "cap",
+          "year"
+        ],
+        "title": "PerRules",
         "type": "object"
       },
       "PreviewRow": {
@@ -6707,6 +6745,117 @@
           "h"
         ],
         "title": "Widget",
+        "type": "object"
+      },
+      "WrapperChoices": {
+        "properties": {
+          "hidden": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Every wrapper marked \"Not for me\", by key",
+            "title": "Hidden"
+          },
+          "lep_eligible": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Lep Eligible"
+          }
+        },
+        "title": "WrapperChoices",
+        "type": "object"
+      },
+      "WrapperRead": {
+        "properties": {
+          "ceiling": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Deposit ceiling; null for assurance-vie (none) and the PER (income-based)",
+            "title": "Ceiling"
+          },
+          "eligible": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "For an income-tested wrapper, what the user said; null otherwise",
+            "title": "Eligible"
+          },
+          "hidden": {
+            "description": "Marked \"Not for me\"",
+            "title": "Hidden",
+            "type": "boolean"
+          },
+          "income_tested": {
+            "description": "Only open under an income limit: eligibility is the user's to say",
+            "title": "Income Tested",
+            "type": "boolean"
+          },
+          "key": {
+            "description": "livret_a, ldds, lep, pea, life_insurance or per",
+            "title": "Key",
+            "type": "string"
+          },
+          "status": {
+            "description": "opened (an account of its kind has money on it), empty, or missing",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "status",
+          "ceiling",
+          "income_tested",
+          "eligible",
+          "hidden"
+        ],
+        "title": "WrapperRead",
+        "type": "object"
+      },
+      "WrappersRead": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/WrapperRead"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "per": {
+            "$ref": "#/components/schemas/PerRules"
+          }
+        },
+        "required": [
+          "items",
+          "per"
+        ],
+        "title": "WrappersRead",
         "type": "object"
       }
     }
@@ -11135,6 +11284,48 @@
           }
         },
         "summary": "Set Benchmark",
+        "tags": [
+          "insights"
+        ]
+      }
+    },
+    "/insights/wrappers": {
+      "put": {
+        "description": "Whether you're eligible for a LEP, and which wrappers are \"Not for me\".",
+        "operationId": "set_wrapper_choices_insights_wrappers_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WrapperChoices"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WrappersRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Set Wrapper Choices",
         "tags": [
           "insights"
         ]

@@ -8,6 +8,7 @@ export const ACCOUNT_TYPES = [
   'regulated_savings',
   'pea',
   'life_insurance',
+  'per',
   'brokerage',
   'crypto',
   'real_estate',
@@ -858,9 +859,29 @@ export interface CeilingInsight {
   five_years: string | null
 }
 
+export type WrapperKey = 'livret_a' | 'ldds' | 'lep' | 'pea' | 'life_insurance' | 'per'
+
+export interface WrapperInsight {
+  key: WrapperKey
+  /** opened: an account of its kind has money on it; empty: you have one at zero; missing: none. */
+  status: 'opened' | 'empty' | 'missing'
+  /** Deposit ceiling; null for assurance-vie (none) and the PER (income-based). */
+  ceiling: string | null
+  income_tested: boolean
+  /** For an income-tested wrapper, what you said; null otherwise. */
+  eligible: boolean | null
+  hidden: boolean
+}
+
+export interface WrappersInsight {
+  items: WrapperInsight[]
+  per: { income_share: string; floor: string; cap: string; year: number }
+}
+
 export interface Insights {
   investments: InvestmentsInsight
   ceilings: CeilingInsight[]
+  wrappers: WrappersInsight
 }
 
 export type BenchmarkIndex = 'cac40' | 'sp500' | 'msci_world'

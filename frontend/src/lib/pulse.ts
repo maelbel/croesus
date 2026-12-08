@@ -114,6 +114,12 @@ const KINDS: Record<string, Describe> = {
     action: t('pulse.action.seeInsights'),
     to: { name: 'insights' },
   }),
+  wrapper_unused: (p) => ({
+    title: t(p.status === 'empty' ? 'pulse.wrapperUnused.empty' : 'pulse.wrapperUnused.missing', { wrapper: t(`insights.wrappers.name.${p.wrapper}`) }),
+    detail: t(`pulse.wrapperUnused.detail.${p.wrapper === 'lep' ? 'lep' : 'other'}`, { ceiling: money(p, 'ceiling') }),
+    action: t('pulse.action.seeInsights'),
+    to: { name: 'insights' },
+  }),
   unpriced_holdings: (p) => ({
     title: tc('pulse.unpricedHoldings.title', Number(p.count), { account: p.account_name }),
     detail: t('pulse.unpricedHoldings.detail'),
