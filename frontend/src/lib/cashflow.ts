@@ -10,6 +10,12 @@ export function cashAccounts(accounts: Account[]): Account[] {
   return accounts.filter((account) => isCashAccount(account.type)).sort((a, b) => a.name.localeCompare(b.name))
 }
 
+/** Cash accounts with checking ones first: that's where bills and salaries usually land, so the
+ * first one is the account Upcoming and Pulse project by default. */
+export function checkingFirst(accounts: Account[]): Account[] {
+  return [...accounts].sort((a, b) => Number(b.type === 'checking') - Number(a.type === 'checking'))
+}
+
 /** The query string for GET /cashflow/transactions, leaving out empty filters. */
 export function transactionQueryString(query: TransactionQuery): string {
   const params = new URLSearchParams()

@@ -12,10 +12,10 @@ import { usePageActionStore } from '../stores/pageActions'
  * `router/index.ts`'s `beforeEach`), which doesn't race the next page's own
  * `usePageAction` call.
  */
-export function usePageAction(label: string | (() => string), action: () => void) {
+export function usePageAction(label: string | (() => string), action: () => void, icon?: string) {
   const pageActionStore = usePageActionStore()
   const resolveLabel = typeof label === 'function' ? label : () => label
-  watchEffect(() => pageActionStore.setPrimaryAction(resolveLabel(), action))
+  watchEffect(() => pageActionStore.setPrimaryAction(resolveLabel(), action, icon ?? null))
 }
 
 /** A secondary button rendered just before the primary one (see `usePageAction`) — e.g. the

@@ -8,9 +8,14 @@ import { usePageTitleStore } from '../stores/pageTitle'
  * unmount-time clear races the next page's own call during a route change.
  * The router clears it up front instead (see router/index.ts's `beforeEach`).
  */
-export function usePageTitle(kicker: string | (() => string), title: string | (() => string)) {
+export function usePageTitle(
+  kicker: string | (() => string),
+  title: string | (() => string),
+  subtitle?: string | (() => string | null),
+) {
   const pageTitleStore = usePageTitleStore()
   const resolveKicker = typeof kicker === 'function' ? kicker : () => kicker
   const resolveTitle = typeof title === 'function' ? title : () => title
-  watchEffect(() => pageTitleStore.setTitle(resolveKicker(), resolveTitle()))
+  const resolveSubtitle = typeof subtitle === 'function' ? subtitle : () => subtitle ?? null
+  watchEffect(() => pageTitleStore.setTitle(resolveKicker(), resolveTitle(), resolveSubtitle()))
 }
