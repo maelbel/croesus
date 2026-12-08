@@ -10,6 +10,7 @@ import {
   initialDraft,
   missingChoices,
   withColumnRole,
+  firstRejection,
 } from '../src/lib/csvLayout'
 import type { CsvLayout, FileInspection } from '../src/api/types'
 
@@ -152,5 +153,17 @@ describe('useCashflowStore CSV calls', () => {
     const ofxForm = mockedApi.postForm.mock.calls[1][1] as FormData
     expect(JSON.parse(csvForm.get('csv_layout') as string)).toEqual(FR_LAYOUT)
     expect(ofxForm.has('csv_layout')).toBe(false)
+  })
+})
+
+describe('step 2 rejections', () => {
+  it("names the first row the settings can't read", () => {
+    const rows = [
+      { status: 'new', reason: null },
+      { status: 'rejected', reason: "Line 2: '10.000000' isn't an amount with ',' as decimal mark" },
+      { status: 'rejected', reason: 'Line 3: empty amount' },
+    ]
+    expect(firstRejection(rows)).toBe("Line 2: '10.000000' isn't an amount with ',' as decimal mark")
+    expect(firstRejection([{ status: 'new', reason: null }])).toBeNull()
   })
 })

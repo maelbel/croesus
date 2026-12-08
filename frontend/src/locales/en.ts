@@ -529,6 +529,7 @@ export default {
     rowsRead: "{count} row read | {count} rows read",
     balanceChecked: "closing balance {amount} checked against the ledger",
     rowsRejected: "{count} row rejected | {count} rows rejected",
+    rejectedBecause: "{count} row can't be read with these settings: {reason} | {count} rows can't be read with these settings, for example: {reason}",
     reading: "Reading the file…",
     columnDate: "Date",
     columnLabel: "Label",

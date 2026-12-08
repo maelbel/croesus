@@ -8,6 +8,7 @@ and account numbers are made up. Each one reproduces formatting seen in bank CSV
 | `bank_e_fr_debit_credit.csv` | `;`, `dd/mm/yyyy`, `,` decimals | Windows-1252 accents, CRLF, account info lines before the header, newest first, separate debit and credit columns (debits written positive), `1 234,56` with a non-breaking space, balance column |
 | `bank_f_fr_signed.csv` | `;`, `dd/mm/yyyy`, `,` decimals | UTF-8 with BOM, one signed amount column with `€`, `-1 234,56` with a narrow no-break space, quoted labels containing `;`, two identical purchases on the same day |
 | `bank_g_en_comma.csv` | `,`, `yyyy-mm-dd`, `.` decimals | `1,234.56` thousands, quoted fields containing `,`, balance column, oldest first |
+| `bank_h_broker_decimals.csv` | `,`, `yyyy-mm-dd`, `.` decimals | A broker's export: every field quoted, amounts with 6 decimals (`10.000000`), an ISO timestamp column before the date, CRLF |
 
 ## Adding real exports
 
