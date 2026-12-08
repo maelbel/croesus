@@ -12,6 +12,7 @@ const TYPE_GROUP: Record<AccountType, AccountGroup> = {
   regulated_savings: 'savings',
   pea: 'investments',
   life_insurance: 'investments',
+  per: 'investments',
   brokerage: 'investments',
   crypto: 'investments',
   real_estate: 'property',

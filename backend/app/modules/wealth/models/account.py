@@ -20,6 +20,7 @@ class AccountType(str, enum.Enum):
     REGULATED_SAVINGS = "regulated_savings"  # French regulated savings accounts (Livret A, LDDS, LEP...)
     PEA = "pea"  # French equity savings plan
     LIFE_INSURANCE = "life_insurance"  # French "assurance-vie" wrapper
+    PER = "per"  # French retirement savings plan ("plan d'épargne retraite")
     BROKERAGE = "brokerage"  # Standard brokerage account
     CRYPTO = "crypto"
     REAL_ESTATE = "real_estate"

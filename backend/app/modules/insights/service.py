@@ -21,7 +21,9 @@ from app.modules.wealth.services import fx
 from app.modules.wealth.services.networth import latest_valuations
 from app.platform.links import Link
 
-INVESTMENT_TYPES = (AccountType.PEA, AccountType.LIFE_INSURANCE, AccountType.BROKERAGE, AccountType.CRYPTO, AccountType.SCPI)
+INVESTMENT_TYPES = (
+    AccountType.PEA, AccountType.LIFE_INSURANCE, AccountType.PER, AccountType.BROKERAGE, AccountType.CRYPTO, AccountType.SCPI,
+)
 
 # Legal deposit ceilings, in euros. Interest credited can take a balance past them; deposits can't.
 PEA_CEILING = Decimal(150_000)

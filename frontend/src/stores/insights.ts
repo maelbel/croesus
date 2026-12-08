@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { api } from '../api/client'
-import type { BenchmarkChoice, BenchmarkComparison, Insights } from '../api/types'
+import type { BenchmarkChoice, BenchmarkComparison, Insights, WrapperKey, WrappersInsight } from '../api/types'
 
 // Insights' own figures (GET /insights): contributions vs performance and the tax-wrapper
 // ceilings; and performance vs index (GET /insights/benchmark). The rest of the page reuses the stores of the apps that own the figures.
@@ -37,5 +37,11 @@ export const useInsightsStore = defineStore('insights', () => {
     await fetchBenchmark(benchmark.value?.account_id ?? null)
   }
 
-  return { insights, loading, fetch, benchmark, benchmarkLoading, fetchBenchmark, chooseBenchmark }
+  /** Whether you're eligible for a LEP, and the wrappers marked "Not for me" (each sent only when given). */
+  async function saveWrappers(choices: { lep_eligible?: boolean; hidden?: WrapperKey[] }) {
+    const wrappers = await api.put<WrappersInsight>('/insights/wrappers', choices)
+    if (insights.value) insights.value = { ...insights.value, wrappers }
+  }
+
+  return { insights, loading, fetch, saveWrappers, benchmark, benchmarkLoading, fetchBenchmark, chooseBenchmark }
 })
