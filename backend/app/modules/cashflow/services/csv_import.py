@@ -4,16 +4,18 @@ The output is the same Statement the OFX parser returns, so duplicate detection,
 reconciliation and undo work unchanged.
 
 Strict by design: a value that doesn't fit the chosen layout is rejected with a reason rather than
-guessed at. In particular a decimal mark can't be mistaken for a thousands separator (thousands
-groups must have exactly 3 digits, decimals at most 2), so "12,50" read with a "." decimal mark is
-refused instead of becoming 1250.
+guessed at. In particular a decimal mark can't be mistaken for a thousands separator: thousands
+groups must have exactly 3 digits, so "12,50" read with a "." decimal mark is refused instead of
+becoming 1250, and a value that would also read as thousands with the other mark ("1.234" with
+".") is refused as ambiguous. Any other number of decimals is accepted ("10.000000", as some
+brokers write amounts) and rounded to the cent, half up.
 """
 
 import csv
 import io
 import re
 from datetime import UTC, date, datetime
-from decimal import Decimal, InvalidOperation
+from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
 
 from app.modules.cashflow.schemas.csv import CsvLayout, CsvLayoutDraft, DateFormat
 from app.modules.cashflow.services.errors import ImportFileError
@@ -91,18 +93,22 @@ def parse_amount(raw: str, decimal_mark: str) -> Decimal:
     mark = re.escape(decimal_mark)
     for separator in (thousands, *_SPACES):
         sep = re.escape(separator)
-        if re.fullmatch(rf"\d{{1,3}}(?:{sep}\d{{3}})+(?:{mark}\d{{1,2}})?", value):
+        if re.fullmatch(rf"\d{{1,3}}(?:{sep}\d{{3}})+(?:{mark}\d+)?", value):
             value = value.replace(separator, "")
             break
-    if not re.fullmatch(rf"\d+(?:{mark}\d{{1,2}})?", value):
+    if not re.fullmatch(rf"\d+(?:{mark}\d+)?", value):
         raise ValueError(f"{raw.strip()!r} isn't an amount with {decimal_mark!r} as decimal mark")
+    # "1.234" read with "." could be 1,234 written with "." as the thousands separator: refused
+    # rather than guessed. Neither "10.000000" nor "0.125" can be thousands, so they're read.
+    if re.fullmatch(rf"[1-9]\d{{0,2}}(?:{mark}\d{{3}})+", value):
+        raise ValueError(f"{raw.strip()!r} is ambiguous with {decimal_mark!r} as decimal mark (it could be thousands)")
     try:
         amount = Decimal(value.replace(decimal_mark, "."))
     except InvalidOperation:
         raise ValueError(f"{raw.strip()!r} isn't an amount") from None
     if amount >= Decimal("1e12"):
         raise ValueError(f"{raw.strip()!r} is out of range")
-    return (-amount if negative else amount).quantize(Decimal("0.01"))
+    return (-amount if negative else amount).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
 
 def parse_date(raw: str, date_format: DateFormat, today: date | None = None) -> date:

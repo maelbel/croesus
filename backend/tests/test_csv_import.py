@@ -96,6 +96,20 @@ def test_detection_guesses_the_whole_layout(name, expected):
     assert CsvLayout(**draft.model_dump()) == expected
 
 
+def test_a_broker_export_with_six_decimal_amounts_is_detected_and_read():
+    data = (FIXTURES / "bank_h_broker_decimals.csv").read_bytes()
+    draft = detect_layout(decode_csv(data), today=TODAY)
+    assert (draft.delimiter, draft.decimal_mark, draft.date_format) == (",", ".", "yyyy-mm-dd")
+    assert draft.amount_column == 4
+
+    statement = read_csv(data, CsvLayout(**draft.model_dump()), today=TODAY)
+    assert statement.rejected == []
+    assert [t.amount for t in statement.transactions] == [
+        Decimal("300.00"), Decimal("-4.35"), Decimal("-150.00"), Decimal("0.13"),
+    ]
+    assert statement.transactions[2].label == "Achat, ordre programmé"
+
+
 @pytest.mark.parametrize("path", REAL_EXPORTS, ids=lambda p: p.name)
 def test_real_exports_read_every_row(path):
     layout = CsvLayout.model_validate(json.loads(path.with_suffix(".json").read_text(encoding="utf-8")))
@@ -119,6 +133,15 @@ class TestAmounts:
             ("EUR 7", ",", "7.00"),
             ("1,234.56", ".", "1234.56"),
             ("1234", ".", "1234.00"),
+            # More decimals than cents, as some brokers write amounts: rounded to the cent, half up.
+            ("10.000000", ".", "10.00"),
+            ("-150.004999", ".", "-150.00"),
+            ("0.125", ".", "0.13"),
+            ("-4.3555", ".", "-4.36"),
+            ("1234.567", ".", "1234.57"),
+            ("1,234.567", ".", "1234.57"),
+            ("12,345678", ",", "12.35"),
+            ("1 234,5678", ",", "1234.57"),
         ],
     )
     def test_accepted_formats(self, raw, mark, expected):
@@ -132,6 +155,9 @@ class TestAmounts:
             ("1,234", ","),  # 3 decimals: a thousands group read with the wrong mark
             ("12,345", ","),
             ("1.234", "."),  # same, the other way round
+            ("1.000", "."),
+            ("12.345.678", "."),
+            ("10.000000", ","),  # extra decimals don't make a wrong mark readable
             ("12.3.4", "."),
             ("abc", ","),
             ("", ","),

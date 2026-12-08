@@ -529,6 +529,7 @@ export default {
     rowsRead: "{count} ligne lue | {count} lignes lues",
     balanceChecked: "solde final {amount} comparé au registre",
     rowsRejected: "{count} ligne rejetée | {count} lignes rejetées",
+    rejectedBecause: "{count} ligne illisible avec ces réglages : {reason} | {count} lignes illisibles avec ces réglages, par exemple : {reason}",
     reading: "Lecture du fichier…",
     columnDate: "Date",
     columnLabel: "Libellé",

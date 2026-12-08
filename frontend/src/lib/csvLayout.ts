@@ -91,3 +91,9 @@ export function columnTitles(rows: string[][], draft: CsvLayoutDraft, columnCoun
   const header = draft.has_header ? rows[draft.skip_rows] : undefined
   return Array.from({ length: columnCount }, (_, i) => header?.[i]?.trim() || columnLetter(i))
 }
+
+/** Why the chosen settings reject rows: the first rejected row's reason ("Line 2: '10.000000'
+ * isn't an amount with ',' as decimal mark"), so the setting at fault is named, not guessed. */
+export function firstRejection(rows: { status: string; reason?: string | null }[]): string | null {
+  return rows.find((row) => row.status === 'rejected' && row.reason)?.reason ?? null
+}

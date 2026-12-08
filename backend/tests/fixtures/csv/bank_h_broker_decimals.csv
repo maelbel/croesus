@@ -1,0 +1,5 @@
+"datetime","date","type","name","amount","currency","description"
+"2026-03-02T09:40:42.532879Z","2026-03-02","TRANSFER_IN","Compte courant","300.000000","EUR","Virement entrant"
+"2026-03-05T14:02:10.060789Z","2026-03-05","CARD_PAYMENT","Boulangerie","-4.350000","EUR","Paiement carte"
+"2026-03-09T08:15:00.000000Z","2026-03-09","BUY","ETF World","-150.004999","EUR","Achat, ordre programmé"
+"2026-03-31T23:59:59.000000Z","2026-03-31","INTEREST","Intérêts","0.125000","EUR","Intérêts mars"

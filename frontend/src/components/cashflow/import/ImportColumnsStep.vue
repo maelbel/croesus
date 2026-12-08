@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { CsvLayoutDraft, Currency } from '../../../api/types'
 import { useImportFlowStore } from '../../../stores/importFlow'
-import { missingChoices } from '../../../lib/csvLayout'
+import { firstRejection, missingChoices } from '../../../lib/csvLayout'
 import { formatCurrency, formatDate } from '../../../lib/format'
 import CsvMappingForm from '../CsvMappingForm.vue'
 
@@ -67,6 +67,13 @@ const problem = computed(() => {
   if (missing.value.length) return `${t('csv.stillNeeded')} ${missing.value.join(', ')}`
   return flow.error
 })
+// Rows the settings reject, and the first reason why: tells which setting to change.
+const rejection = computed(() => {
+  const check = flow.check
+  if (!check || !check.rejected_count || missing.value.length) return null
+  const reason = firstRejection(check.rows)
+  return reason ? t('importFlow.rejectedBecause', { count: check.rejected_count, reason }, check.rejected_count) : null
+})
 const canContinue = computed(() => flow.check !== null && !missing.value.length && !flow.busy)
 </script>
 
@@ -90,7 +97,8 @@ const canContinue = computed(() => flow.check !== null && !missing.value.length 
         <span class="text-[13px] font-bold" :class="status.ok ? 'text-primary' : 'text-warning'">{{ status.text }}</span>
       </div>
       <p v-if="problem" role="status" class="px-6 pt-1 pb-5 text-sm text-warning">{{ problem }}</p>
-      <div v-else-if="readRows.length" class="overflow-x-auto">
+      <p v-else-if="rejection" role="status" class="px-6 pt-1 pb-3 text-sm text-warning">{{ rejection }}</p>
+      <div v-if="!problem && readRows.length" class="overflow-x-auto">
         <table class="w-full min-w-140 border-collapse text-sm">
           <thead>
             <tr class="text-left text-xs text-muted">
@@ -110,7 +118,7 @@ const canContinue = computed(() => flow.check !== null && !missing.value.length 
           </tbody>
         </table>
       </div>
-      <p v-else class="px-6 pt-1 pb-5 text-sm text-muted">{{ t('importFlow.reading') }}</p>
+      <p v-else-if="!problem && !rejection" class="px-6 pt-1 pb-5 text-sm text-muted">{{ t('importFlow.reading') }}</p>
     </section>
 
     <div class="flex flex-wrap items-center justify-between gap-3">
