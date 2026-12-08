@@ -1,5 +1,72 @@
 # Changelog
 
+## [2.0.0](https://github.com/maelbel/croesus/compare/v1.4.0...v2.0.0) (2026-12-08)
+
+
+### ⚠ BREAKING CHANGES
+
+* data now belongs to a user — every table has an owner and the API only returns the signed-in user's data; an existing install's data goes to its user during the upgrade ([#97](https://github.com/maelbel/croesus/issues/97)). The database gains 19 migrations, run on start: back up before upgrading, 1.x can't open a 2.0 database. Cash flow tabs have their own addresses and the Inbox is gone (its old links redirect) (#135, #137).
+
+### Features
+
+* app manifests, cross-app links and an event dispatcher ([#98](https://github.com/maelbel/croesus/issues/98)) ([1fd1d80](https://github.com/maelbel/croesus/commit/1fd1d80f459cd979210dacdc92fbf53e0b0f047c)), closes [#87](https://github.com/maelbel/croesus/issues/87)
+* **backend:** Assistant app, off by default ([#94](https://github.com/maelbel/croesus/issues/94)) ([#131](https://github.com/maelbel/croesus/issues/131)) ([1b68b3c](https://github.com/maelbel/croesus/commit/1b68b3c18d0692076c4c60da3f6b4a9825ce90bf))
+* **backend:** categories, rules and envelopes filled by categories ([#102](https://github.com/maelbel/croesus/issues/102)) ([44816ab](https://github.com/maelbel/croesus/commit/44816abd806e1074d4750231da3bef0691a24934))
+* **backend:** payee overview, duplicate suggestions and kept-separate pairs ([#118](https://github.com/maelbel/croesus/issues/118)) ([#145](https://github.com/maelbel/croesus/issues/145)) ([3039ff2](https://github.com/maelbel/croesus/commit/3039ff2ac0e0f022b5a60cdc0103a22dbcfdee60))
+* **backend:** per-user ownership on every table ([#97](https://github.com/maelbel/croesus/issues/97)) ([42f53a9](https://github.com/maelbel/croesus/commit/42f53a993d4873084aecd363d5ee7f3ba4fc2a20)), closes [#86](https://github.com/maelbel/croesus/issues/86)
+* **backend:** Pulse feed, cash flow stats and cross-app links ([#93](https://github.com/maelbel/croesus/issues/93)) ([#127](https://github.com/maelbel/croesus/issues/127)) ([45d087c](https://github.com/maelbel/croesus/commit/45d087cfc583f665cd8c95c4f209de1e32523b7b))
+* **backend:** recurring payments, upcoming bills and left to spend ([#92](https://github.com/maelbel/croesus/issues/92)) ([#122](https://github.com/maelbel/croesus/issues/122)) ([022771c](https://github.com/maelbel/croesus/commit/022771c5b34856f4bf8dcb8045d25d4e4834884f))
+* **backend:** transactions ledger with OFX/QFX import ([#99](https://github.com/maelbel/croesus/issues/99)) ([ca0ef45](https://github.com/maelbel/croesus/commit/ca0ef45fdc45c75441efd4f2248156cf35e1ff4c))
+* Categories & rules — totals, envelope links, match counts and a live tester ([#119](https://github.com/maelbel/croesus/issues/119)) ([#148](https://github.com/maelbel/croesus/issues/148)) ([42b8826](https://github.com/maelbel/croesus/commit/42b88261f2163064a0b0decd0769ca79c6a6375f))
+* contributions, loan balance history and repayments ([#108](https://github.com/maelbel/croesus/issues/108)) ([56419ae](https://github.com/maelbel/croesus/commit/56419ae847745490ffaf57d708434f46352cc76a)), closes [#91](https://github.com/maelbel/croesus/issues/91)
+* CSV bank import with column mapping ([#101](https://github.com/maelbel/croesus/issues/101)) ([dd5fc4b](https://github.com/maelbel/croesus/commit/dd5fc4b68ecff4c63895d7250f4c481f76cb7000)), closes [#89](https://github.com/maelbel/croesus/issues/89)
+* Envelopes — list and details side by side, as designed ([#142](https://github.com/maelbel/croesus/issues/142)) ([#154](https://github.com/maelbel/croesus/issues/154)) ([3212a9e](https://github.com/maelbel/croesus/commit/3212a9e5011b05e6039b4009aeda613f379e4f9e))
+* **frontend:** Accounts list and details side by side, as designed ([#140](https://github.com/maelbel/croesus/issues/140)) ([#152](https://github.com/maelbel/croesus/issues/152)) ([69f8a43](https://github.com/maelbel/croesus/commit/69f8a43ce40bcfb8a77c237b8bb141c0b91ae44a))
+* **frontend:** Assistant page, settings and suggestions ([#94](https://github.com/maelbel/croesus/issues/94)) ([#132](https://github.com/maelbel/croesus/issues/132)) ([11db239](https://github.com/maelbel/croesus/commit/11db239ea4dcd9eddffd390ce7a6e4abbc16d036))
+* **frontend:** cash flow page, account transactions and bank file import ([#100](https://github.com/maelbel/croesus/issues/100)) ([fef84f1](https://github.com/maelbel/croesus/commit/fef84f1a9fecd91ea52d65494b137be9c04f8d2b)), closes [#88](https://github.com/maelbel/croesus/issues/88)
+* **frontend:** Cash flow tabs match the design and have their own URL ([#115](https://github.com/maelbel/croesus/issues/115)) ([#135](https://github.com/maelbel/croesus/issues/135)) ([be2a4d4](https://github.com/maelbel/croesus/commit/be2a4d4a2f2e6ff5f6979765c2b8f00c0115839b))
+* **frontend:** categories, rules, inbox and envelopes filled by categories ([#103](https://github.com/maelbel/croesus/issues/103)) ([a8acac2](https://github.com/maelbel/croesus/commit/a8acac2420a1313ad2ee69a5a8fd5ac651f8b6e9)), closes [#90](https://github.com/maelbel/croesus/issues/90)
+* **frontend:** Payees side by side with their details, duplicate suggestions, merge and delete ([#118](https://github.com/maelbel/croesus/issues/118)) ([#146](https://github.com/maelbel/croesus/issues/146)) ([1c25576](https://github.com/maelbel/croesus/commit/1c2557640350dd09308cced87f8a490ce9360224))
+* **frontend:** Pulse home, cash flow widgets and cross-app panels ([#128](https://github.com/maelbel/croesus/issues/128)) ([65615d3](https://github.com/maelbel/croesus/commit/65615d38738a340bfc6cf50fbda8e21936a28dbe))
+* **frontend:** Pulse matches its artboard ([#143](https://github.com/maelbel/croesus/issues/143)) ([#155](https://github.com/maelbel/croesus/issues/155)) ([8255454](https://github.com/maelbel/croesus/commit/8255454564e163588f1d335eee26e62e6bed68f2))
+* **frontend:** recurring payments, upcoming bills and left to spend ([#123](https://github.com/maelbel/croesus/issues/123)) ([e0a34f6](https://github.com/maelbel/croesus/commit/e0a34f652f0d1905f9d00c47fe3d310f2d82a83c))
+* **frontend:** transactions by day, with filter chips and month totals ([#116](https://github.com/maelbel/croesus/issues/116)) ([#136](https://github.com/maelbel/croesus/issues/136)) ([fe6deef](https://github.com/maelbel/croesus/commit/fe6deeff18d984fd68e9c3abff1d764fd5e07641))
+* import flow as steps — CSV mapping and review before saving ([#121](https://github.com/maelbel/croesus/issues/121)) ([#150](https://github.com/maelbel/croesus/issues/150)) ([2e7c921](https://github.com/maelbel/croesus/commit/2e7c921b8252eb29ca7546354bd0a85ed73b7d1e))
+* Imports tab — balance check in the history, drop zone, saved CSV layouts ([#120](https://github.com/maelbel/croesus/issues/120)) ([#149](https://github.com/maelbel/croesus/issues/149)) ([49738f0](https://github.com/maelbel/croesus/commit/49738f010cbbb1cfcb1182b14c02c6f577b3dca4))
+* Insights — contributions vs performance, tax-wrapper ceilings, savings rate, emergency fund and debt payoff ([#95](https://github.com/maelbel/croesus/issues/95)) ([#157](https://github.com/maelbel/croesus/issues/157)) ([e1235cc](https://github.com/maelbel/croesus/commit/e1235cc5a2739868fce4d7af6c5a702db9dbca55))
+* Insights — net worth projection ([#162](https://github.com/maelbel/croesus/issues/162)) ([#170](https://github.com/maelbel/croesus/issues/170)) ([51f68c4](https://github.com/maelbel/croesus/commit/51f68c4626b9b314e433c3737f289286cca3cea4))
+* Insights — performance vs index ([#159](https://github.com/maelbel/croesus/issues/159)) ([#167](https://github.com/maelbel/croesus/issues/167)) ([c57dd34](https://github.com/maelbel/croesus/commit/c57dd3475b071096ac28aaf8bafe0a7af6577b90))
+* Insights — practice checks ([#163](https://github.com/maelbel/croesus/issues/163)) ([#171](https://github.com/maelbel/croesus/issues/171)) ([d9c7ba4](https://github.com/maelbel/croesus/commit/d9c7ba4a380d4d199168521323dc8f870fc7f109))
+* Insights — wrappers left unused ([#160](https://github.com/maelbel/croesus/issues/160)) ([#168](https://github.com/maelbel/croesus/issues/168)) ([ceae56b](https://github.com/maelbel/croesus/commit/ceae56bc2864840f815af858fd0f75c672ed45cc))
+* Liabilities — list and details side by side, as designed ([#141](https://github.com/maelbel/croesus/issues/141)) ([#153](https://github.com/maelbel/croesus/issues/153)) ([1ee8d09](https://github.com/maelbel/croesus/commit/1ee8d0984b58b15d46e6e2b46c2dcf609b239815))
+* **liabilities:** debt payoff scenarios — what if I paid more ([#161](https://github.com/maelbel/croesus/issues/161)) ([#169](https://github.com/maelbel/croesus/issues/169)) ([564c737](https://github.com/maelbel/croesus/commit/564c737fc03a317e9b7e907439f99425f6905cde))
+* payees and transfer pairing ([#106](https://github.com/maelbel/croesus/issues/106)) ([fc73c53](https://github.com/maelbel/croesus/commit/fc73c535138ca58c481ae35e136e9cb59fd9523d))
+* split a transaction across categories ([#117](https://github.com/maelbel/croesus/issues/117)) ([#139](https://github.com/maelbel/croesus/issues/139)) ([6484c3e](https://github.com/maelbel/croesus/commit/6484c3e3aec152725b539c243c04a3a3225b5864))
+* transaction detail panel, replacing the row menu and the Inbox ([#117](https://github.com/maelbel/croesus/issues/117)) ([#137](https://github.com/maelbel/croesus/issues/137)) ([de740b7](https://github.com/maelbel/croesus/commit/de740b748421def24ebd67fe5c21ef4d230e96b5))
+
+
+### Bug Fixes
+
+* **backend:** flag account valuations that blend cost basis into a priced total ([#83](https://github.com/maelbel/croesus/issues/83)) ([cd71c5f](https://github.com/maelbel/croesus/commit/cd71c5fbf568b5b11629343023236c694d4c7354)), closes [#81](https://github.com/maelbel/croesus/issues/81)
+* **backend:** rate-limit /auth/login and /auth/oidc/callback ([#77](https://github.com/maelbel/croesus/issues/77)) ([effcd46](https://github.com/maelbel/croesus/commit/effcd460a7b8bb2a3cf61828d8ccafdf876e05fe)), closes [#70](https://github.com/maelbel/croesus/issues/70)
+* **backend:** stop silently fabricating a 1:1 FX rate on total provider failure ([#75](https://github.com/maelbel/croesus/issues/75)) ([fe0593b](https://github.com/maelbel/croesus/commit/fe0593b49b65c1783eeff70dfeeebc3a59554128)), closes [#69](https://github.com/maelbel/croesus/issues/69)
+* **backend:** store FX rates in one upsert so a cold cache can't fail net worth ([#126](https://github.com/maelbel/croesus/issues/126)) ([#129](https://github.com/maelbel/croesus/issues/129)) ([ad2ef7a](https://github.com/maelbel/croesus/commit/ad2ef7a5525634a3db2a9a5408ce3c78cd3f9931))
+* **cashflow:** CSV import reads amounts with more than two decimals ([#158](https://github.com/maelbel/croesus/issues/158)) ([#164](https://github.com/maelbel/croesus/issues/164)) ([8f6b350](https://github.com/maelbel/croesus/commit/8f6b350c7a9f93328ecb930bdc04543efabece65))
+* **frontend:** layout fixes for Upcoming and Left to spend ([#124](https://github.com/maelbel/croesus/issues/124)) ([#125](https://github.com/maelbel/croesus/issues/125)) ([72687a6](https://github.com/maelbel/croesus/commit/72687a6ab02ad0182731d46d1d913c05c0c43565))
+* **scripts:** always allow the web frontend's origin in CORS_ORIGINS ([#111](https://github.com/maelbel/croesus/issues/111)) ([457e297](https://github.com/maelbel/croesus/commit/457e29733a2c3f9b472d69a6a3a0341bdba4d54a)), closes [#105](https://github.com/maelbel/croesus/issues/105)
+
+
+### Documentation
+
+* add SECURITY.md with a vulnerability disclosure process ([#79](https://github.com/maelbel/croesus/issues/79)) ([6b63cf2](https://github.com/maelbel/croesus/commit/6b63cf2bcf11619b5bf07ae3f79eab8ce7086a0f)), closes [#72](https://github.com/maelbel/croesus/issues/72)
+* document Frankfurter as the FX rate source for multi-currency ([#78](https://github.com/maelbel/croesus/issues/78)) ([3755583](https://github.com/maelbel/croesus/commit/3755583277be85805ef4cc5d7bf056c1353cf2ca)), closes [#71](https://github.com/maelbel/croesus/issues/71)
+* **scripts:** seed-dev.mjs names the stack it actually wipes ([#113](https://github.com/maelbel/croesus/issues/113)) ([b3d6662](https://github.com/maelbel/croesus/commit/b3d6662ee26acdd6145a716a0c223e58c1ef9793)), closes [#110](https://github.com/maelbel/croesus/issues/110)
+
+
+### Miscellaneous
+
+* release 2.0.0 ([#180](https://github.com/maelbel/croesus/issues/180)) ([#181](https://github.com/maelbel/croesus/issues/181)) ([87fd9e3](https://github.com/maelbel/croesus/commit/87fd9e3a8e0ed2353afa271f6309672a2ccb052d))
+
 ## [1.4.0](https://github.com/maelbel/croesus/compare/v1.3.0...v1.4.0) (2026-09-19)
 
 
