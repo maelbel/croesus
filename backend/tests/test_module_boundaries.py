@@ -23,6 +23,8 @@ ALLOWED_DEPENDENCIES: dict[str, set[str]] = {
     "budget": {"cashflow"},
     # The Assistant's read-only tools wrap the other apps' services, so its figures are theirs.
     "assistant": {"cashflow", "budget", "wealth"},
+    # Insights sets contributions (cash flow) against values and ceilings (wealth).
+    "insights": {"cashflow", "wealth"},
 }
 
 MODULE_NAMES = sorted(

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { ACCOUNT_TYPES, accountTypeLabel, CURRENCIES, type Account, type AccountCreate } from '../../api/types'
+import { ACCOUNT_TYPES, accountTypeLabel, CURRENCIES, SAVINGS_KINDS, type Account, type AccountCreate } from '../../api/types'
 import { useCrudForm } from '../../composables/useCrudForm'
 import { useAccountsStore } from '../../stores/accounts'
 import { useCurrencyStore } from '../../stores/currency'
@@ -16,6 +16,13 @@ const currencyStore = useCurrencyStore()
 
 const accountTypeOptions = computed(() => ACCOUNT_TYPES.map((value) => ({ label: accountTypeLabel(value), value })))
 const currencyOptions = computed(() => CURRENCIES.map((value) => ({ label: value, value })))
+// Which regulated savings account it is: each has its own deposit ceiling (see Insights).
+const savingsKindOptions = computed(() => SAVINGS_KINDS.map((value) => ({ label: t(`accounts.savingsKinds.${value}`), value })))
+
+// The kind only means something for regulated savings: dropped when the type changes.
+function normalized<T extends Partial<AccountCreate>>(payload: T): T {
+  return payload.type === 'regulated_savings' ? payload : { ...payload, savings_kind: null }
+}
 
 const form = useCrudForm<Account, AccountCreate>({
   entityKey: 'account',
@@ -25,6 +32,7 @@ const form = useCrudForm<Account, AccountCreate>({
     currency: currencyStore.referenceCurrency,
     institution: null,
     opened_at: null,
+    savings_kind: null,
     is_emergency_fund: false,
     emergency_fund_target: null,
     notes: null,
@@ -35,16 +43,17 @@ const form = useCrudForm<Account, AccountCreate>({
     currency: account.currency,
     institution: account.institution,
     opened_at: account.opened_at,
+    savings_kind: account.savings_kind,
     is_emergency_fund: account.is_emergency_fund,
     emergency_fund_target: account.emergency_fund_target,
     notes: account.notes,
   }),
   create: async (payload) => {
-    const created = await accountsStore.create(payload)
+    const created = await accountsStore.create(normalized(payload))
     emit('created', created)
     return created
   },
-  update: (id, payload) => accountsStore.update(id, payload),
+  update: (id, payload) => accountsStore.update(id, normalized(payload)),
 })
 
 defineExpose({ openCreate: form.openCreate, openEdit: form.openEdit })
@@ -63,6 +72,9 @@ defineExpose({ openCreate: form.openCreate, openEdit: form.openEdit })
     </UFormField>
     <UFormField :label="t('accounts.fieldType')">
       <USelect v-model="form.state.form.type" :items="accountTypeOptions" class="w-full" />
+    </UFormField>
+    <UFormField v-if="form.state.form.type === 'regulated_savings'" :label="t('accounts.fieldSavingsKind')">
+      <USelect v-model="form.state.form.savings_kind" :items="savingsKindOptions" :placeholder="t('accounts.fieldSavingsKindPlaceholder')" class="w-full" />
     </UFormField>
     <UFormField :label="t('accounts.fieldCurrency')">
       <USelect v-model="form.state.form.currency" :items="currencyOptions" class="w-full" />

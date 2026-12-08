@@ -65,6 +65,16 @@
             ],
             "title": "Opened At"
           },
+          "savings_kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SavingsKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "type": {
             "$ref": "#/components/schemas/AccountType"
           }
@@ -145,6 +155,16 @@
               }
             ],
             "title": "Opened At"
+          },
+          "savings_kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SavingsKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "type": {
             "$ref": "#/components/schemas/AccountType"
@@ -262,6 +282,16 @@
               }
             ],
             "title": "Opened At"
+          },
+          "savings_kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SavingsKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
           },
           "type": {
             "anyOf": [
@@ -1330,6 +1360,110 @@
           }
         },
         "title": "CategoryUpdate",
+        "type": "object"
+      },
+      "CeilingRead": {
+        "properties": {
+          "account_id": {
+            "title": "Account Id",
+            "type": "integer"
+          },
+          "account_name": {
+            "title": "Account Name",
+            "type": "string"
+          },
+          "account_type": {
+            "$ref": "#/components/schemas/AccountType"
+          },
+          "balance": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Balance"
+          },
+          "basis": {
+            "description": "contributions (PEA) or balance_less_interest (regulated savings)",
+            "title": "Basis",
+            "type": "string"
+          },
+          "ceiling": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Ceiling",
+            "type": "string"
+          },
+          "five_years": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A PEA's 5th anniversary; null for other wrappers",
+            "title": "Five Years"
+          },
+          "left": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Left",
+            "type": "string"
+          },
+          "opened_at": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Opened At"
+          },
+          "ratio": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Ratio",
+            "type": "string"
+          },
+          "savings_kind": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SavingsKind"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "used": {
+            "description": "Deposits counted against the ceiling",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Used",
+            "type": "string"
+          }
+        },
+        "required": [
+          "account_id",
+          "account_name",
+          "account_type",
+          "savings_kind",
+          "ceiling",
+          "used",
+          "left",
+          "ratio",
+          "basis",
+          "balance",
+          "opened_at",
+          "five_years"
+        ],
+        "title": "CeilingRead",
         "type": "object"
       },
       "ConfirmationCreate": {
@@ -2435,6 +2569,149 @@
           "removed_count"
         ],
         "title": "ImportRead",
+        "type": "object"
+      },
+      "InsightsRead": {
+        "properties": {
+          "ceilings": {
+            "items": {
+              "$ref": "#/components/schemas/CeilingRead"
+            },
+            "title": "Ceilings",
+            "type": "array"
+          },
+          "investments": {
+            "$ref": "#/components/schemas/InvestmentsRead"
+          }
+        },
+        "required": [
+          "investments",
+          "ceilings"
+        ],
+        "title": "InsightsRead",
+        "type": "object"
+      },
+      "InvestmentRead": {
+        "properties": {
+          "account_id": {
+            "title": "Account Id",
+            "type": "integer"
+          },
+          "account_name": {
+            "title": "Account Name",
+            "type": "string"
+          },
+          "account_type": {
+            "$ref": "#/components/schemas/AccountType"
+          },
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "market": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "What the market added: value less paid in",
+            "title": "Market"
+          },
+          "paid_in": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Contributions linked to the account; null when none are linked yet",
+            "title": "Paid In"
+          },
+          "value": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Latest valuation, in the account's currency",
+            "title": "Value"
+          }
+        },
+        "required": [
+          "account_id",
+          "account_name",
+          "account_type",
+          "currency",
+          "value",
+          "paid_in",
+          "market"
+        ],
+        "title": "InvestmentRead",
+        "type": "object"
+      },
+      "InvestmentsRead": {
+        "properties": {
+          "accounts": {
+            "items": {
+              "$ref": "#/components/schemas/InvestmentRead"
+            },
+            "title": "Accounts",
+            "type": "array"
+          },
+          "counted": {
+            "description": "Investment accounts with contributions, counted in the totals",
+            "title": "Counted",
+            "type": "integer"
+          },
+          "currency": {
+            "description": "The reference currency of the totals",
+            "title": "Currency",
+            "type": "string"
+          },
+          "market": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Market",
+            "type": "string"
+          },
+          "paid_in": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Paid In",
+            "type": "string"
+          },
+          "unconverted": {
+            "description": "Accounts left out of the totals: no exchange rate for their currency",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Unconverted",
+            "type": "array"
+          },
+          "value": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "currency",
+          "value",
+          "paid_in",
+          "market",
+          "counted",
+          "unconverted",
+          "accounts"
+        ],
+        "title": "InvestmentsRead",
         "type": "object"
       },
       "KeepSeparate": {
@@ -5071,6 +5348,17 @@
         ],
         "title": "SavedCsvLayout",
         "type": "object"
+      },
+      "SavingsKind": {
+        "description": "Which regulated savings account this is: each has its own legal deposit ceiling.",
+        "enum": [
+          "livret_a",
+          "ldds",
+          "lep",
+          "other"
+        ],
+        "title": "SavingsKind",
+        "type": "string"
       },
       "SettingsRead": {
         "properties": {
@@ -10392,6 +10680,28 @@
           }
         },
         "summary": "Health"
+      }
+    },
+    "/insights": {
+      "get": {
+        "description": "Contributions vs performance across investment accounts, and each tax wrapper against its\ndeposit ceiling.",
+        "operationId": "get_insights_insights_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InsightsRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Insights",
+        "tags": [
+          "insights"
+        ]
       }
     },
     "/liabilities": {

@@ -41,7 +41,7 @@ from app.modules.cashflow.models import (
     Transaction,
 )
 from app.modules.dashboard.models.dashboard_layout import DashboardLayout
-from app.modules.wealth.models.account import Account, AccountType
+from app.modules.wealth.models.account import Account, AccountType, SavingsKind
 from app.modules.wealth.models.asset import Asset, AssetClass
 from app.modules.wealth.models.currency import Currency
 from app.modules.wealth.models.liability import Liability, LiabilityType
@@ -176,6 +176,7 @@ def seed() -> None:
                 user_id=owner.id,
                 name="Livret A",
                 type=AccountType.REGULATED_SAVINGS,
+                savings_kind=SavingsKind.LIVRET_A,
                 institution="Caisse d'Épargne",
                 opened_at=date(2018, 3, 1),
                 is_emergency_fund=True,
@@ -185,6 +186,7 @@ def seed() -> None:
                 user_id=owner.id,
                 name="LDDS",
                 type=AccountType.REGULATED_SAVINGS,
+                savings_kind=SavingsKind.LDDS,
                 institution="Caisse d'Épargne",
                 opened_at=date(2019, 5, 1),
             ),

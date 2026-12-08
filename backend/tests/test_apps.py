@@ -19,11 +19,11 @@ def test_lists_every_app_in_navigation_order_all_on_by_default_but_the_assistant
     apps = api.act_as(alice).get("/apps").json()
 
     assert [app["id"] for app in apps] == [
-        "pulse", "dashboard", "accounts", "cashflow", "liabilities", "envelopes", "assistant",
+        "pulse", "dashboard", "accounts", "cashflow", "liabilities", "envelopes", "insights", "assistant",
     ]
     assert {app["id"] for app in apps if not app["enabled"]} == {"assistant"}  # opt-in
     assert [app["route"] for app in apps] == [
-        "/", "/dashboard", "/accounts", "/cashflow", "/liabilities", "/envelopes", "/assistant",
+        "/", "/dashboard", "/accounts", "/cashflow", "/liabilities", "/envelopes", "/insights", "/assistant",
     ]
     assert {app["id"]: app["can_hide"] for app in apps} == {
         "pulse": False,
@@ -32,6 +32,7 @@ def test_lists_every_app_in_navigation_order_all_on_by_default_but_the_assistant
         "cashflow": True,
         "liabilities": True,
         "envelopes": True,
+        "insights": True,
         "assistant": True,
     }
 

@@ -27,6 +27,15 @@ class AccountType(str, enum.Enum):
     OTHER = "other"
 
 
+class SavingsKind(str, enum.Enum):
+    """Which regulated savings account this is: each has its own legal deposit ceiling."""
+
+    LIVRET_A = "livret_a"
+    LDDS = "ldds"
+    LEP = "lep"
+    OTHER = "other"
+
+
 class Account(Owned, Base):
     __tablename__ = "accounts"
 
@@ -36,6 +45,8 @@ class Account(Owned, Base):
     currency: Mapped[Currency] = mapped_column(Enum(Currency), default=Currency.EUR)
     institution: Mapped[str | None] = mapped_column(String(255), default=None)
     opened_at: Mapped[date | None] = mapped_column(Date, default=None)
+    # Only meaningful for a regulated savings account (see SavingsKind).
+    savings_kind: Mapped[SavingsKind | None] = mapped_column(Enum(SavingsKind), default=None)
     is_emergency_fund: Mapped[bool] = mapped_column(Boolean, default=False)
     emergency_fund_target: Mapped[Decimal | None] = mapped_column(
         Numeric(14, 2), default=None

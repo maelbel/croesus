@@ -28,12 +28,17 @@ export interface Account {
   currency: Currency
   institution: string | null
   opened_at: string | null
+  /** Which regulated savings account this is (Livret A, LDDS, LEP…); null for other types. */
+  savings_kind: SavingsKind | null
   is_emergency_fund: boolean
   emergency_fund_target: string | null
   notes: string | null
   created_at: string
   updated_at: string
 }
+
+export const SAVINGS_KINDS = ['livret_a', 'ldds', 'lep', 'other'] as const
+export type SavingsKind = (typeof SAVINGS_KINDS)[number]
 
 export type AccountCreate = Omit<Account, 'id' | 'created_at' | 'updated_at'>
 export type AccountUpdate = Partial<AccountCreate>
@@ -813,3 +818,47 @@ export interface AssistantRecap {
 }
 
 export type AssistantProposalKind = 'category' | 'rule' | 'payee_name'
+
+/** GET /insights — contributions vs performance across investment accounts, and each tax wrapper
+ * against its deposit ceiling. */
+export interface InvestmentInsight {
+  account_id: number
+  account_name: string
+  account_type: AccountType
+  currency: Currency
+  value: string | null
+  /** Contributions linked to the account; null when none are linked yet. */
+  paid_in: string | null
+  market: string | null
+}
+
+export interface InvestmentsInsight {
+  currency: Currency
+  value: string
+  paid_in: string
+  market: string
+  counted: number
+  unconverted: number[]
+  accounts: InvestmentInsight[]
+}
+
+export interface CeilingInsight {
+  account_id: number
+  account_name: string
+  account_type: AccountType
+  savings_kind: SavingsKind | null
+  ceiling: string
+  /** Deposits counted against the ceiling. */
+  used: string
+  left: string
+  ratio: string
+  basis: 'contributions' | 'balance_less_interest'
+  balance: string | null
+  opened_at: string | null
+  five_years: string | null
+}
+
+export interface Insights {
+  investments: InvestmentsInsight
+  ceilings: CeilingInsight[]
+}

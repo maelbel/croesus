@@ -102,6 +102,18 @@ const KINDS: Record<string, Describe> = {
     action: t(Number(p.ready) ? 'pulse.action.readRecap' : 'pulse.action.writeRecap'),
     to: { name: 'assistant', query: { recap: String(p.month) } },
   }),
+  ceiling_near: (p) => ({
+    title: t('pulse.ceiling.near', { account: p.account_name, left: money(p, 'left') }),
+    detail: t('pulse.ceiling.detail', { used: money(p, 'used'), ceiling: money(p, 'ceiling') }),
+    action: t('pulse.action.seeInsights'),
+    to: { name: 'insights' },
+  }),
+  ceiling_reached: (p) => ({
+    title: t('pulse.ceiling.reached', { account: p.account_name, ceiling: money(p, 'ceiling') }),
+    detail: t('pulse.ceiling.detail', { used: money(p, 'used'), ceiling: money(p, 'ceiling') }),
+    action: t('pulse.action.seeInsights'),
+    to: { name: 'insights' },
+  }),
   unpriced_holdings: (p) => ({
     title: tc('pulse.unpricedHoldings.title', Number(p.count), { account: p.account_name }),
     detail: t('pulse.unpricedHoldings.detail'),

@@ -16,6 +16,7 @@ declare module 'vue' {
     AccountFormModal: typeof import('./src/components/accounts/AccountFormModal.vue')['default']
     AccountHoldings: typeof import('./src/components/accounts/AccountHoldings.vue')['default']
     AccountInvestmentSection: typeof import('./src/components/accounts/AccountInvestmentSection.vue')['default']
+    AccountSavingsCeiling: typeof import('./src/components/accounts/AccountSavingsCeiling.vue')['default']
     AccountsList: typeof import('./src/components/accounts/AccountsList.vue')['default']
     AccountValuations: typeof import('./src/components/accounts/AccountValuations.vue')['default']
     ActivitySlideover: typeof import('./src/components/assistant/ActivitySlideover.vue')['default']

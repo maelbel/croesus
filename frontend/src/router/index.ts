@@ -111,6 +111,12 @@ export const routes: RouteRecordRaw[] = [
     meta: { kicker: 'router.envelopes.kicker', title: 'router.envelopes.title' },
   },
   {
+    path: '/insights',
+    name: 'insights',
+    component: () => import('../pages/InsightsPage.vue'),
+    meta: { kicker: 'router.insights.kicker', title: 'router.insights.title' },
+  },
+  {
     path: '/assistant',
     name: 'assistant',
     component: () => import('../pages/AssistantPage.vue'),

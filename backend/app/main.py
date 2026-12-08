@@ -46,6 +46,9 @@ from app.modules.cashflow.routes import stats as cashflow_stats
 from app.modules.cashflow.routes import transactions as cashflow_transactions
 from app.modules.dashboard.manifest import MANIFESTS as DASHBOARD_APPS
 from app.modules.dashboard.routes import dashboard_layout
+from app.modules.insights import routes as insights
+from app.modules.insights.manifest import MANIFESTS as INSIGHTS_APPS
+from app.modules.insights.pulse import register_pulse as register_insights_pulse
 from app.modules.pulse.manifest import MANIFESTS as PULSE_APPS
 from app.modules.pulse.routes import pulse
 from app.modules.system.routes import version
@@ -229,13 +232,15 @@ app.include_router(cashflow_recurring.router)
 app.include_router(cashflow_stats.router)
 app.include_router(pulse.router)
 app.include_router(assistant.router)
+app.include_router(insights.router)
 
-register_apps(*PULSE_APPS, *DASHBOARD_APPS, *WEALTH_APPS, *CASHFLOW_APPS, *BUDGET_APPS, *ASSISTANT_APPS)
+register_apps(*PULSE_APPS, *DASHBOARD_APPS, *WEALTH_APPS, *CASHFLOW_APPS, *BUDGET_APPS, *INSIGHTS_APPS, *ASSISTANT_APPS)
 register_cashflow_handlers()
 # Pulse lists items in this order within each level.
 register_cashflow_pulse()
 register_envelopes_pulse()
 register_accounts_pulse()
+register_insights_pulse()
 register_assistant_pulse()
 
 
