@@ -8,6 +8,7 @@ import { useRecurringStore } from '../../stores/recurring'
 import { errorMessage } from '../../lib/errors'
 import { formatCurrency, formatDate, formatSignedCurrency } from '../../lib/format'
 import { goesNegative, suggestionsFor } from '../../lib/recurring'
+import { checkingFirst } from '../../lib/cashflow'
 import ProjectionChart from './ProjectionChart.vue'
 import RecurringSuggestions from './RecurringSuggestions.vue'
 import SubscriptionsTable from './SubscriptionsTable.vue'
@@ -18,8 +19,7 @@ const { t } = useI18n()
 const toast = useToast()
 const recurringStore = useRecurringStore()
 
-// Checking accounts first: that's where bills and salaries usually land.
-const ordered = computed(() => [...props.accounts].sort((a, b) => Number(b.type === 'checking') - Number(a.type === 'checking')))
+const ordered = computed(() => checkingFirst(props.accounts))
 const accountId = ref<number | undefined>(ordered.value[0]?.id)
 const accountOptions = computed(() => ordered.value.map((account) => ({ label: account.name, value: account.id })))
 const account = computed(() => props.accounts.find((a) => a.id === accountId.value))

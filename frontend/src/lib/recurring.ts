@@ -48,6 +48,12 @@ export function goesNegative(upcoming: Upcoming): boolean {
   return upcoming.lowest !== null && Number(upcoming.lowest.balance) < 0
 }
 
+/** Whether the projected low point dips below the low-balance buffer — the line Pulse warns at.
+ * Without the setting loaded yet, zero stands in. */
+export function belowBuffer(upcoming: Upcoming, buffer: string | null | undefined): boolean {
+  return upcoming.lowest !== null && Number(upcoming.lowest.balance) < Number(buffer ?? 0)
+}
+
 /** The locale key and values describing when a recurring payment is due, e.g. "every month on
  * the 5th". `weekday` and `month` names come from the caller's locale. */
 export function scheduleParams(

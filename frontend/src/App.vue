@@ -225,13 +225,16 @@ const isBarePage = computed(() => route.meta.bare === true)
             <div class="flex flex-col gap-1">
               <span class="text-sm text-muted">{{ pageKicker }}</span>
               <h1 class="text-[40px] leading-[1.15] font-extrabold tracking-[-0.02em]">{{ pageTitle }}</h1>
+              <p v-if="pageTitleStore.subtitle" class="mt-0.5 text-[15px] text-muted">{{ pageTitleStore.subtitle }}</p>
             </div>
-            <div class="flex items-center gap-2.5">
+            <!-- As designed: 44px pills, outline then filled. -->
+            <div class="flex flex-wrap items-center gap-2.5">
               <UButton
                 v-if="pageActionStore.secondaryLabel"
                 variant="outline"
                 color="neutral"
                 size="sm"
+                class="min-h-11 rounded-full px-4"
                 :label="pageActionStore.secondaryLabel"
                 @click="pageActionStore.secondaryAction?.()"
               />
@@ -239,6 +242,8 @@ const isBarePage = computed(() => route.meta.bare === true)
                 v-if="pageActionStore.label"
                 color="primary"
                 size="sm"
+                class="min-h-11 gap-2 rounded-full px-[18px] font-extrabold"
+                :icon="pageActionStore.icon ?? undefined"
                 :label="pageActionStore.label"
                 @click="pageActionStore.action?.()"
               />

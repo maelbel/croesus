@@ -12,11 +12,16 @@ import {
   monthsCovered,
 } from '../src/lib/cashflowStats'
 import { sourceAppId } from '../src/lib/apps'
+import { checkingFirst } from '../src/lib/cashflow'
+import { belowBuffer } from '../src/lib/recurring'
+import { formatDesignDay, formatShortWeekday } from '../src/lib/format'
+import { usePageTitleStore } from '../src/stores/pageTitle'
+import { usePageActionStore } from '../src/stores/pageActions'
 import { availableSources, statTileData } from '../src/lib/widgetSources'
 import { usePulseStore } from '../src/stores/pulse'
 import { useCashflowStatsStore } from '../src/stores/cashflowStats'
 import { useRecurringStore } from '../src/stores/recurring'
-import type { MonthlyStats, PulseItem, Recurring } from '../src/api/types'
+import type { Account, MonthlyStats, PulseItem, Recurring, Upcoming } from '../src/api/types'
 
 vi.mock('../src/api/client', () => ({
   api: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), put: vi.fn(), delete: vi.fn(), postForm: vi.fn() },
@@ -207,5 +212,58 @@ describe('stores', () => {
       '/cashflow/stats/categories?month=2026-10-01',
       '/cashflow/stats/categories?month=2026-10-01',
     ])
+  })
+})
+
+describe('Pulse header', () => {
+  it('writes the date as the design does, day before month', () => {
+    expect(formatDesignDay('2026-11-02')).toBe('Monday 2 November')
+    expect(formatDesignDay('2026-11-27', { short: true })).toBe('27 Nov')
+    expect(formatShortWeekday('2026-11-04')).toBe('Wed')
+    i18n.global.locale.value = 'fr'
+    expect(formatDesignDay('2026-11-02')).toBe('lundi 2 novembre')
+  })
+
+  it('words the summary with a full stop', () => {
+    expect(i18n.global.t('pulse.summary', { count: 6 }, 6)).toBe('6 things across your apps, most urgent first.')
+    expect(i18n.global.t('pulse.summary', { count: 1 }, 1)).toBe('1 thing across your apps.')
+  })
+
+  it('keeps a subtitle under the title until the next page clears it', () => {
+    const store = usePageTitleStore()
+    store.setTitle('Monday 3 November', 'Pulse', '6 things across your apps, most urgent first.')
+    expect(store.subtitle).toBe('6 things across your apps, most urgent first.')
+    store.setTitle('Assets', 'Accounts')
+    expect(store.subtitle).toBeNull()
+    store.setTitle('a', 'b', 'c')
+    store.clearTitle()
+    expect(store.subtitle).toBeNull()
+  })
+
+  it('gives the primary action an optional icon', () => {
+    const store = usePageActionStore()
+    store.setPrimaryAction('Import statement', () => {}, 'i-lucide-download')
+    expect(store.icon).toBe('i-lucide-download')
+    store.clearPrimaryAction()
+    expect(store.icon).toBeNull()
+    store.setPrimaryAction('Add account', () => {})
+    expect(store.icon).toBeNull()
+  })
+})
+
+describe('projected low', () => {
+  it('projects the checking account first, as Upcoming does', () => {
+    const account = (id: number, type: string) => ({ id, type }) as Account
+    expect(checkingFirst([account(1, 'savings'), account(2, 'checking'), account(3, 'cash')]).map((a) => a.id)).toEqual([2, 1, 3])
+    expect(checkingFirst([])).toEqual([])
+  })
+
+  it('turns red only below the low-balance buffer', () => {
+    const at = (balance: string) => ({ lowest: { date: '2026-11-27', balance } }) as Upcoming
+    expect(belowBuffer(at('212.40'), '300.00')).toBe(true)
+    expect(belowBuffer(at('5057.71'), '300.00')).toBe(false)
+    expect(belowBuffer(at('-1.00'), null)).toBe(true)
+    expect(belowBuffer(at('10.00'), null)).toBe(false)
+    expect(belowBuffer({ lowest: null } as Upcoming, '300.00')).toBe(false)
   })
 })

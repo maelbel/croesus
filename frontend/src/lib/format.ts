@@ -158,6 +158,21 @@ export function formatDayHeading(value: string): string {
   return formatter.format(new Date(`${value.slice(0, 10)}T00:00:00Z`))
 }
 
+/** A calendar day as the design writes it in a sentence, day before month: "Monday 3 November",
+ * "27 Nov" with `short` (English too); "lundi 3 novembre", "27 nov." in French. */
+export function formatDesignDay(value: string, { short = false } = {}): string {
+  const locale = intlLocale() === 'en-US' ? 'en-GB' : intlLocale()
+  const options: Intl.DateTimeFormatOptions = short
+    ? { day: 'numeric', month: 'short', timeZone: 'UTC' }
+    : { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }
+  return new Intl.DateTimeFormat(locale, options).format(new Date(`${value.slice(0, 10)}T00:00:00Z`))
+}
+
+/** A calendar day's short weekday: "Wed", "mer.". */
+export function formatShortWeekday(value: string): string {
+  return calendarFormat(value, 'shortWeekday', { weekday: 'short' })
+}
+
 /** The time of day of an API timestamp (naive, UTC): "15:00". */
 export function formatTime(timestamp: string): string {
   const utc = /(?:[zZ]|[+-]\d\d:?\d\d)$/.test(timestamp) ? timestamp : `${timestamp}Z`
