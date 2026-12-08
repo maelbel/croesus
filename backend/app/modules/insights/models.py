@@ -30,4 +30,9 @@ class InsightsSettings(Owned, Base):
     lep_eligible: Mapped[bool] = mapped_column(Boolean, default=False)
     # Wrappers marked "Not for me", by key (see wrappers.WRAPPERS).
     hidden_wrappers: Mapped[list] = mapped_column(JSON, default=list)
+    # The net worth projection: a target, and your own monthly saving and yearly return (none: the
+    # Cash flow average and 3%).
+    projection_target: Mapped[Decimal | None] = mapped_column(Numeric(14, 2), default=None)
+    projection_saving: Mapped[Decimal | None] = mapped_column(Numeric(14, 2), default=None)
+    projection_return: Mapped[Decimal | None] = mapped_column(Numeric(6, 4), default=None)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)

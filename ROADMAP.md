@@ -144,20 +144,20 @@ Two target usage modes:
 All grouped under a new top-level **Insights** page (delivered: the page,
 fed from the ledger and valuations).
 
-- [ ] Performance against market — compare portfolio return (XIRR) against a
+- [x] Performance against market — compare portfolio return (XIRR) against a
       benchmark index (CAC 40, S&P 500, MSCI World...) over the same period,
       with the ability to add a custom benchmark (symbol + expected annual
       return) alongside the built-in ones
 - [x] Contribution vs. performance decomposition — split investments into
       money contributed vs. market/valuation effect, per account and in total
-- [ ] Simple net worth projections — linear/compound projection from
+- [x] Simple net worth projections — linear/compound projection from
       existing valuation history (e.g. "at this savings rate, when do I
       reach €X") — kept deliberately simple; see non-goals
 - [x] Tax-wrapper limit tracking — flag accounts approaching or at their
       deposit ceiling (PEA €150k, Livret A, LDDS, LEP), on Insights and in Pulse
-- [ ] Wrappers left unused — flag wrappers the user is eligible for but
+- [x] Wrappers left unused — flag wrappers the user is eligible for but
       hasn't opened (e.g. an unused LEP), and the PER deductible envelope
-- [ ] Debt payoff projections — debt-free date, remaining interest at the
+- [x] Debt payoff projections — debt-free date, remaining interest at the
       current rate, and "what if I paid €X more/month" scenarios on a
       liability's detail view
 - [ ] Automated practice checks — a ranked feed of rule-based nudges derived

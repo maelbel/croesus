@@ -73,6 +73,7 @@ declare module 'vue' {
     PayoffScenario: typeof import('./src/components/liabilities/PayoffScenario.vue')['default']
     PayoffStatusWidget: typeof import('./src/components/widgets/PayoffStatusWidget.vue')['default']
     ProjectionChart: typeof import('./src/components/cashflow/ProjectionChart.vue')['default']
+    ProjectionSection: typeof import('./src/components/insights/ProjectionSection.vue')['default']
     RecapSlideover: typeof import('./src/components/assistant/RecapSlideover.vue')['default']
     RecentValuationsWidget: typeof import('./src/components/widgets/RecentValuationsWidget.vue')['default']
     ReconciliationAlert: typeof import('./src/components/cashflow/ReconciliationAlert.vue')['default']

@@ -1,6 +1,6 @@
 // TanStack chart definitions for the charts UChart's plain props can't express: a dashed €0 line and
 // a marked lowest point (cash flow projection), or a line drawn over stacked areas (composition).
-import { areaY, defineChart, dot, lineY, ruleY } from '@tanstack/charts'
+import { areaY, defineChart, dot, lineY, ruleX, ruleY } from '@tanstack/charts'
 import { crosshair } from '@tanstack/charts/crosshair'
 import { decorative } from '@tanstack/charts/mark/decorative'
 import { scaleLinear } from '@tanstack/charts/scales/linear'
@@ -118,6 +118,34 @@ export function benchmarkDefinition(rows: BenchmarkRow[], format: (value: number
       lineY(rows, { x: 'date', y: 'paidIn', stroke: 'var(--app-chart-muted)', strokeWidth: 2, strokeDasharray: '4 4' }),
       lineY(theirs, { x: 'date', y: 'benchmark', stroke: 'var(--app-chart-benchmark)', strokeWidth: 2.5 }),
       lineY(rows, { x: 'date', y: 'value', stroke: 'var(--ui-primary)', strokeWidth: 3, lineJoin: 'round' }),
+      crosshair({ x: true, y: false }),
+    ],
+    scales: {
+      x: { scale: () => scalePoint().padding(0), axis: false },
+      y: { scale: scaleLinear, nice: true, grid: true, axis: { ticks: { format } } },
+    },
+    focus: 'group-x',
+    maxFocusDistance: Number.POSITIVE_INFINITY,
+  })
+}
+
+/** Where net worth is heading: actual net worth (a line over a light area), the projection
+ * dashed from today, and the target as a horizontal line when there is one. */
+export function netWorthProjectionDefinition(
+  rows: { date: string; actual: number | null; projected: number | null }[],
+  target: number | null,
+  format: (value: number) => string,
+  today: string,
+) {
+  const actual = rows.filter((row) => row.actual !== null)
+  const projected = rows.filter((row) => row.projected !== null)
+  return defineChart({
+    marks: [
+      decorative(areaY(actual, { x: 'date', y: 'actual', fill: 'var(--ui-primary)', fillOpacity: 0.1 })),
+      ruleX([today], { stroke: 'var(--ui-border-accented)', strokeWidth: 1, strokeDasharray: '2 4' }),
+      ...(target === null ? [] : [ruleY([target], { stroke: 'var(--ui-warning)', strokeWidth: 2, strokeDasharray: '6 5' })]),
+      lineY(projected, { x: 'date', y: 'projected', stroke: 'var(--ui-primary)', strokeWidth: 3, strokeDasharray: '7 6' }),
+      lineY(actual, { x: 'date', y: 'actual', stroke: 'var(--ui-primary)', strokeWidth: 3, lineJoin: 'round' }),
       crosshair({ x: true, y: false }),
     ],
     scales: {

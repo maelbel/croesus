@@ -878,10 +878,24 @@ export interface WrappersInsight {
   per: { income_share: string; floor: string; cap: string; year: number }
 }
 
+/** The net worth projection's saved choices; null means the default. */
+export interface ProjectionChoices {
+  target: string | null
+  /** Saved each month; null: the Cash flow average. */
+  saving: string | null
+  /** Yearly return, "0.03" is 3%; null: default_rate. */
+  rate: string | null
+}
+
+export interface ProjectionInsight extends ProjectionChoices {
+  default_rate: string
+}
+
 export interface Insights {
   investments: InvestmentsInsight
   ceilings: CeilingInsight[]
   wrappers: WrappersInsight
+  projection: ProjectionInsight
 }
 
 export type BenchmarkIndex = 'cac40' | 'sp500' | 'msci_world'
