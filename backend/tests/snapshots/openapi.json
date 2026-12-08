@@ -1813,6 +1813,50 @@
         "title": "CeilingRead",
         "type": "object"
       },
+      "CheckRead": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "description": "As in Pulse: holding_concentration, ceiling_near, emergency_fund_large\u2026",
+            "title": "Kind",
+            "type": "string"
+          },
+          "level": {
+            "description": "alert, warning or hint",
+            "title": "Level",
+            "type": "string"
+          },
+          "params": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "description": "As in Pulse: amounts as decimal strings, dates as YYYY-MM-DD",
+            "title": "Params",
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "level",
+          "params"
+        ],
+        "title": "CheckRead",
+        "type": "object"
+      },
       "ConfirmationCreate": {
         "description": "Proposals the user just accepted, reported by the app where they did it.",
         "properties": {
@@ -2927,6 +2971,14 @@
             "title": "Ceilings",
             "type": "array"
           },
+          "checks": {
+            "description": "The practice checks that apply, warnings first: Insights' Pulse items",
+            "items": {
+              "$ref": "#/components/schemas/CheckRead"
+            },
+            "title": "Checks",
+            "type": "array"
+          },
           "investments": {
             "$ref": "#/components/schemas/InvestmentsRead"
           },
@@ -2941,7 +2993,8 @@
           "investments",
           "ceilings",
           "wrappers",
-          "projection"
+          "projection",
+          "checks"
         ],
         "title": "InsightsRead",
         "type": "object"

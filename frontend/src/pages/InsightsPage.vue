@@ -20,6 +20,7 @@ import { errorMessage } from '../lib/errors'
 import { formatAxisDate, formatCurrency, formatDesignDay, formatShare, formatShortMonth, formatSignedCurrency } from '../lib/format'
 import PageLoadingSkeleton from '../components/PageLoadingSkeleton.vue'
 import BenchmarkSection from '../components/insights/BenchmarkSection.vue'
+import ChecksSection from '../components/insights/ChecksSection.vue'
 import WrappersSection from '../components/insights/WrappersSection.vue'
 import ProjectionSection from '../components/insights/ProjectionSection.vue'
 
@@ -160,6 +161,8 @@ const totalDebt = computed(() => netWorthStore.current?.total_liabilities ?? nul
     <PageLoadingSkeleton v-if="insightsStore.loading && !insightsStore.insights" :rows="6" />
 
     <div v-else-if="insightsStore.insights" class="flex flex-wrap gap-5">
+      <ChecksSection :checks="insightsStore.insights.checks ?? []" />
+
       <section aria-labelledby="insights-cvp" class="neu-surface min-w-0 flex-[2_1_640px] px-6 py-[22px]">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <h2 id="insights-cvp" class="text-xs font-bold tracking-[0.06em] text-muted uppercase">{{ t('insights.cvpTitle') }}</h2>

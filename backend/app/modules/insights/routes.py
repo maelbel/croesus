@@ -1,4 +1,4 @@
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -10,12 +10,14 @@ from app.core.database import get_db
 from app.core.users import User
 from app.modules.insights import benchmark, service, wrappers
 from app.modules.insights.models import BenchmarkKind, InsightsSettings
+from app.modules.insights.pulse import insights_pulse
 from app.modules.insights.schemas import (
     BenchmarkAccountRead,
     BenchmarkChoice,
     BenchmarkPointRead,
     BenchmarkRead,
     CeilingRead,
+    CheckRead,
     InsightsRead,
     InvestmentRead,
     InvestmentsRead,
@@ -79,7 +81,27 @@ def get_insights(db: Session = Depends(get_db), user: User = Depends(get_current
         )
         for c in service.ceilings(db, user.id)
     ]
-    return InsightsRead(investments=investments, ceilings=ceilings, wrappers=_wrappers(db, user), projection=_projection(db, user))
+    return InsightsRead(investments=investments, ceilings=ceilings, wrappers=_wrappers(db, user), projection=_projection(db, user),
+                        checks=_checks(db, user))
+
+
+def _param(value):
+    if isinstance(value, Decimal):
+        return str(value.quantize(Decimal("0.01")))
+    if isinstance(value, date):
+        return value.isoformat()
+    return value
+
+
+LEVEL_ORDER = {"alert": 0, "warning": 1, "hint": 2}
+
+
+def _checks(db: Session, user: User) -> list[CheckRead]:
+    items = insights_pulse(db, user.id, datetime.now(UTC).date())
+    return sorted(
+        (CheckRead(id=i.id, kind=i.kind, level=i.level.value, params={k: _param(v) for k, v in i.params.items()}) for i in items),
+        key=lambda c: LEVEL_ORDER[c.level],
+    )
 
 
 def _wrappers(db: Session, user: User) -> WrappersRead:

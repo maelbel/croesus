@@ -1063,6 +1063,20 @@ export default {
       noneLeft: 'You have every wrapper Insights knows about, or hid the rest.',
       saveFailed: "Couldn't save that",
     },
+    checks: {
+      title: 'Checks · {count}',
+      hint: 'Rule-based, from your data · observations, not advice',
+      allClear: 'Nothing to point out',
+      allClearDetail: 'No holding over a third of your assets, an emergency fund under 12 months of spending, no mortgage costing more than your investments return, no wrapper near its ceiling.',
+      rule: {
+        holding_concentration: 'over 1/3',
+        ceiling_near: 'over 95%',
+        ceiling_reached: 'at its ceiling',
+        emergency_fund_large: 'over 12 months',
+        mortgage_above_return: 'rate above return',
+        wrapper_unused: 'you said eligible',
+      },
+    },
     projection: {
       title: 'Where net worth is heading',
       horizon: 'Horizon',
@@ -1303,6 +1317,18 @@ export default {
       reached: '{account} has reached its {ceiling} ceiling',
       detail: '{used} deposited of {ceiling}. Interest can still be credited past it.',
     },
+    concentration: {
+      title: '{name} is {share} of your assets',
+      detail: '{value} of {total} — one holding over a third of everything you own.',
+    },
+    emergencyFundLarge: {
+      title: 'Your emergency fund covers 1 month of spending | Your emergency fund covers {count} months of spending',
+      detail: '{balance} in {accounts}, against {spending} a month — the usual is 3 to 6.',
+    },
+    mortgageAboveReturn: {
+      title: '{loan} costs {rate} a year, more than your investments returned',
+      detail: 'They returned {yours} a year since {since}, money-weighted.',
+    },
     wrapperUnused: {
       missing: "You're eligible for a {wrapper} and haven't opened one",
       empty: "You're eligible for a {wrapper} and yours is empty",
@@ -1317,6 +1343,7 @@ export default {
     },
     action: {
       seeInsights: 'See Insights',
+      openLoan: 'Open loan',
       seeUpcoming: 'See upcoming',
       openAccount: 'Open account',
       categorize: 'Categorize',

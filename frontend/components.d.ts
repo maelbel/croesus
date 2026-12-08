@@ -33,6 +33,7 @@ declare module 'vue' {
     CategoriesManager: typeof import('./src/components/cashflow/CategoriesManager.vue')['default']
     CategoriesTab: typeof import('./src/components/cashflow/tabs/CategoriesTab.vue')['default']
     CategoryPicker: typeof import('./src/components/cashflow/CategoryPicker.vue')['default']
+    ChecksSection: typeof import('./src/components/insights/ChecksSection.vue')['default']
     CompositionChart: typeof import('./src/components/CompositionChart.vue')['default']
     ConfirmDialog: typeof import('./src/components/ConfirmDialog.vue')['default']
     ConnectionModeFields: typeof import('./src/components/ConnectionModeFields.vue')['default']
