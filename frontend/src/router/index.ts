@@ -1,6 +1,4 @@
 import { createRouter, createWebHistory, type RouteRecordRaw, type RouteRecordSingleView } from 'vue-router'
-import { usePageActionStore } from '../stores/pageActions'
-import { usePageTitleStore } from '../stores/pageTitle'
 import { useAppsStore } from '../stores/apps'
 import {
   CASHFLOW_TAB_LABELS,
@@ -10,6 +8,7 @@ import {
   inboxLanding,
   type CashflowTab,
 } from '../lib/cashflowTabs'
+import { resetPageChromeOnPageChange } from '../lib/pageChrome'
 
 const CASHFLOW_TAB_PAGES: Record<CashflowTab, RouteRecordSingleView['component']> = {
   transactions: () => import('../components/cashflow/tabs/TransactionsTab.vue'),
@@ -137,16 +136,11 @@ export const routes: RouteRecordRaw[] = [
 
 const router = createRouter({ history: createWebHistory(), routes })
 
-// Cleared here, before the outgoing page unmounts and the incoming one's
-// setup runs — not from the outgoing page's unmount (see usePageAction.ts
-// for why that races the next page's own call and can wipe its button).
 router.beforeEach((to) => {
   // A hidden app's pages aren't reachable, even by URL — its data is kept for when it's back on.
   // (Apps load after the first navigation; App.vue redirects then if needed.)
   if (useAppsStore().isPathHidden(to.path)) return { name: 'pulse' }
-  usePageActionStore().clearPrimaryAction()
-  usePageActionStore().clearSecondaryAction()
-  usePageTitleStore().clearTitle()
 })
+resetPageChromeOnPageChange(router)
 
 export default router
