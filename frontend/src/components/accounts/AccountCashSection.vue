@@ -5,7 +5,7 @@ import { useToast } from '@nuxt/ui/composables'
 import type { Account, Transaction } from '../../api/types'
 import { useAccountActivity } from '../../composables/useAccountActivity'
 import { useRhythmLabel } from '../../composables/useScheduleLabel'
-import { cashFigures, type CashFigure } from '../../lib/accounts'
+import { cashFigures, startingBalancePrompt, type CashFigure } from '../../lib/accounts'
 import { categoryName } from '../../lib/categories'
 import { cashflowTab } from '../../lib/cashflowTabs'
 import { errorMessage } from '../../lib/errors'
@@ -20,6 +20,10 @@ import { useValuationsStore } from '../../stores/valuations'
 // A cash account's details, as the artboard draws them: the bank's balance when it differs from
 // the ledger, three figures for the month, the latest transactions and the recurring payments.
 const props = defineProps<{ account: Account }>()
+const emit = defineEmits<{
+  /** No starting balance and none in the bank file: open the valuation form for one. */
+  addStartingBalance: []
+}>()
 
 const { t, te } = useI18n()
 const toast = useToast()
@@ -43,10 +47,8 @@ const balanceWarning = computed(() => {
   const difference = Number(r.difference)
   return t(difference > 0 ? 'accounts.ledgerShort' : 'accounts.ledgerOver', { bank: money(r.file_balance), difference: money(Math.abs(difference)) })
 })
-const startingBalanceOffer = computed(() => {
-  const r = reconciliation.value
-  return r?.status === 'no_anchor' && r.file_balance !== null && r.file_balance_date !== null ? r : null
-})
+const startingBalance = computed(() => startingBalancePrompt(reconciliation.value, activity.latest.value.length > 0))
+const startingBalanceOffer = computed(() => (startingBalance.value === 'fileBalance' ? reconciliation.value : null))
 const savingStart = ref(false)
 async function useFileBalance() {
   const r = startingBalanceOffer.value
@@ -150,6 +152,15 @@ if (!recurringStore.loaded) recurringStore.fetchAll().catch(() => undefined)
       </span>
       <UButton size="sm" variant="outline" color="neutral" class="min-h-11 rounded-full px-4 font-bold" :loading="savingStart" @click="useFileBalance">
         {{ t('cashflow.useFileBalance') }}
+      </UButton>
+    </div>
+    <div v-else-if="startingBalance === 'ask'" class="flex flex-wrap items-center gap-3 rounded-[14px] border border-warning/45 bg-warning/7 px-4 py-3.5 text-sm">
+      <span class="flex-[1_1_260px]">
+        <strong class="text-warning">{{ t('accounts.needsStartingBalanceTitle') }}</strong>
+        {{ t('accounts.needsStartingBalance') }}
+      </span>
+      <UButton size="sm" color="warning" class="min-h-11 rounded-full px-4 font-bold" @click="emit('addStartingBalance')">
+        {{ t('accounts.addStartingBalance') }}
       </UButton>
     </div>
 

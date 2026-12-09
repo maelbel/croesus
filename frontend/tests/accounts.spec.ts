@@ -13,13 +13,14 @@ import {
   monthsCovered,
   peaCeiling,
   staleDays,
+  startingBalancePrompt,
   subLineExtra,
   valueSource,
 } from '../src/lib/accounts'
 import { formatTime } from '../src/lib/format'
 import en from '../src/locales/en'
 import fr from '../src/locales/fr'
-import type { Account, Asset } from '../src/api/types'
+import type { Account, Asset, Reconciliation } from '../src/api/types'
 
 // Wealth › Accounts (#140): the list's groups and tags, the details' figures and summaries.
 
@@ -209,5 +210,37 @@ describe('locales', () => {
   it('has every Accounts text in EN and FR', () => {
     expect(Object.keys(fr.accounts).sort()).toEqual(Object.keys(en.accounts).sort())
     expect(Object.keys(fr.accountDetail).sort()).toEqual(Object.keys(en.accountDetail).sort())
+  })
+})
+
+describe('startingBalancePrompt', () => {
+  const reconciliation = (overrides: Partial<Reconciliation>): Reconciliation => ({
+    status: 'no_file_balance',
+    file_balance: null,
+    file_balance_date: null,
+    ledger_balance: null,
+    difference: null,
+    import_id: null,
+    has_anchor: false,
+    ...overrides,
+  })
+
+  it('asks for a starting balance when transactions were imported from a file without one', () => {
+    expect(startingBalancePrompt(reconciliation({}), true)).toBe('ask')
+  })
+
+  it("offers the bank file's balance when it has one", () => {
+    const withBalance = reconciliation({ status: 'no_anchor', file_balance: '100.00', file_balance_date: '2026-03-05' })
+    expect(startingBalancePrompt(withBalance, true)).toBe('fileBalance')
+  })
+
+  it('says nothing once the account has a starting balance', () => {
+    expect(startingBalancePrompt(reconciliation({ has_anchor: true }), true)).toBeNull()
+    expect(startingBalancePrompt(reconciliation({ status: 'matched', has_anchor: true }), true)).toBeNull()
+  })
+
+  it('says nothing without transactions or before the check has loaded', () => {
+    expect(startingBalancePrompt(reconciliation({}), false)).toBeNull()
+    expect(startingBalancePrompt(null, true)).toBeNull()
   })
 })

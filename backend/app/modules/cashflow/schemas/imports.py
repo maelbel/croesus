@@ -19,6 +19,8 @@ class ReconciliationRead(BaseModel):
     ledger_balance: Decimal | None = None
     difference: Decimal | None = None
     import_id: int | None = None
+    # False when the account has no manual valuation, so no balance is derived from its ledger.
+    has_anchor: bool = False
 
 
 class PreviewRow(BaseModel):

@@ -65,12 +65,17 @@ function menu(valuation: Valuation) {
   ]
 }
 
+const section = ref<HTMLElement | null>(null)
 const valueInput = ref<{ inputRef?: HTMLInputElement } | null>(null)
-/** Open the section with an empty form, ready to type the new value. */
+/** Open the section with an empty form, ready to type the new value. It sits at the end of the
+ * details, so it's brought into view first. */
 function addValuation() {
   form.openCreate()
   open.value = true
-  requestAnimationFrame(() => valueInput.value?.inputRef?.focus())
+  requestAnimationFrame(() => {
+    section.value?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+    valueInput.value?.inputRef?.focus({ preventScroll: true })
+  })
 }
 defineExpose({ addValuation })
 
@@ -83,7 +88,7 @@ const columns = computed<TableColumn<Valuation>[]>(() => [
 </script>
 
 <template>
-  <section class="border-t border-default pt-4">
+  <section ref="section" class="border-t border-default pt-4">
     <button
       type="button"
       class="flex min-h-11 w-full cursor-pointer items-center justify-between gap-3 text-left"

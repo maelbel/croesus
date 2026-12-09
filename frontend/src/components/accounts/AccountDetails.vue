@@ -104,7 +104,7 @@ const menu = computed(() => [
       </div>
     </div>
 
-    <AccountCashSection v-if="isCash" :key="`cash-${account.id}`" :account="account" />
+    <AccountCashSection v-if="isCash" :key="`cash-${account.id}`" :account="account" @add-starting-balance="valuations?.addValuation()" />
     <AccountInvestmentSection v-else-if="isInvestment" :key="`investment-${account.id}`" :account="account" />
     <AccountSavingsCeiling v-if="account.type === 'regulated_savings' && account.savings_kind" :key="`ceiling-${account.id}`" :account="account" />
 

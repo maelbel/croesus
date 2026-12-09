@@ -191,6 +191,10 @@ function addMissing() {
         :description="t('importFlow.useFileBalanceHint')"
       />
     </section>
+    <p v-else-if="reconciliation?.status === 'no_file_balance' && !reconciliation.has_anchor" class="neu-inset flex items-start gap-2 px-5 py-4 text-sm">
+      <UIcon name="i-lucide-info" class="mt-0.5 size-5 flex-none text-muted" aria-hidden="true" />
+      <span>{{ t('importFlow.noStartingBalance') }}</span>
+    </p>
 
     <section aria-labelledby="import-rows-title" class="neu-surface overflow-hidden bg-default">
       <div class="flex flex-wrap items-center justify-between gap-3 border-b border-default px-5 py-4">

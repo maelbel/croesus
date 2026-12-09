@@ -245,6 +245,9 @@ export interface Reconciliation {
   ledger_balance: string | null
   difference: string | null
   import_id: number | null
+  /** Whether the account has a manual valuation to start its ledger from: without one, no
+   * balance is derived from its transactions. */
+  has_anchor: boolean
 }
 
 export interface ImportPreviewRow {

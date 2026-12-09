@@ -256,6 +256,35 @@ class TestReconciliation:
         _upload(user, account, BANK_B)
         assert user.get(f"/cashflow/accounts/{account}/reconciliation").json()["status"] == "no_file_balance"
 
+    def test_file_without_balance_says_the_account_has_no_starting_balance(self, user):
+        account = _account(user)
+        assert _upload(user, account, BANK_B, preview=True).json()["reconciliation"]["has_anchor"] is False
+        _upload(user, account, BANK_B)
+
+        reconciliation = user.get(f"/cashflow/accounts/{account}/reconciliation").json()
+
+        assert (reconciliation["status"], reconciliation["has_anchor"]) == ("no_file_balance", False)
+        # Nothing is derived without a manual value: the account has no balance at all.
+        assert _valuations(user, account) == {}
+
+    def test_a_manual_value_gives_the_account_a_starting_balance(self, user):
+        account = _account(user)
+        _upload(user, account, BANK_B)
+
+        _manual_value(user, account, "2026-02-28", "1100.00")
+
+        assert user.get(f"/cashflow/accounts/{account}/reconciliation").json()["has_anchor"] is True
+        assert _upload(user, account, BANK_B, preview=True).json()["reconciliation"]["has_anchor"] is True
+
+    def test_has_anchor_follows_the_status_when_the_file_has_a_balance(self, user):
+        account = _account(user)
+        _upload(user, account)
+        assert user.get(f"/cashflow/accounts/{account}/reconciliation").json()["has_anchor"] is False
+
+        _manual_value(user, account, "2026-03-05", "3105.30")
+
+        assert user.get(f"/cashflow/accounts/{account}/reconciliation").json()["has_anchor"] is True
+
 
 class TestUndo:
     def test_undo_removes_the_imports_transactions_even_edited_ones(self, user):
