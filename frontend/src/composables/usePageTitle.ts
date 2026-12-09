@@ -6,7 +6,7 @@ import { usePageTitleStore } from '../stores/pageTitle'
  *
  * Deliberately doesn't clear on unmount — see usePageAction.ts for why an
  * unmount-time clear races the next page's own call during a route change.
- * The router clears it up front instead (see router/index.ts's `beforeEach`).
+ * The router clears it up front instead, when the page changes (see lib/pageChrome.ts).
  */
 export function usePageTitle(
   kicker: string | (() => string),

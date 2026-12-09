@@ -8,9 +8,9 @@ import { usePageActionStore } from '../stores/pageActions'
  * the outgoing page's unmount and the incoming page's setup (which calls
  * this again) can fire in either order, so an unmount-time clear can run
  * *after* the new page has already set its own action, wiping it back to
- * nothing. The router clears it up front, before the swap starts (see
- * `router/index.ts`'s `beforeEach`), which doesn't race the next page's own
- * `usePageAction` call.
+ * nothing. The router clears it up front, before the swap starts and only
+ * when the page actually changes (see `lib/pageChrome.ts`), which doesn't race
+ * the next page's own `usePageAction` call.
  */
 export function usePageAction(label: string | (() => string), action: () => void, icon?: string) {
   const pageActionStore = usePageActionStore()
