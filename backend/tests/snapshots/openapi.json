@@ -1324,6 +1324,24 @@
       },
       "Body_inspect_positions_accounts__account_id__position_imports_inspect_post": {
         "properties": {
+          "delimiter": {
+            "anyOf": [
+              {
+                "enum": [
+                  ";",
+                  ",",
+                  "\t",
+                  "|"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Split the rows with this separator instead",
+            "title": "Delimiter"
+          },
           "file": {
             "contentMediaType": "application/octet-stream",
             "title": "File",

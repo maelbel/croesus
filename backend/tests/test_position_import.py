@@ -389,6 +389,15 @@ class TestCsvLayout:
         assert inspection["saved_layout"] == json.loads(FR_LAYOUT.model_dump_json())
         assert inspection["saved_layout_fits"] is True
 
+    def test_inspect_splits_with_the_chosen_separator(self, client):
+        account = _account(client)
+        response = client.post(
+            f"/accounts/{account}/position-imports/inspect",
+            data={"delimiter": ","},
+            files={"file": (CSV_FR, _bytes(CSV_FR))},
+        )
+        assert response.json()["rows"][3] == ["TotalEnergies SE;FR0000120271;30;48", "75;55", "20;1 656", "00"]
+
     def test_ofx_needs_no_layout(self, client):
         assert _send(client, _account(client), OFX2, step="inspect").json()["format"] == "ofx"
 

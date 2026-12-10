@@ -29,7 +29,7 @@ from app.modules.wealth.services.position_import.importer import (
     saved_position_layout,
     undo_positions,
 )
-from app.platform.file_import.csv import decode_csv, inspect_rows
+from app.platform.file_import.csv import Delimiter, decode_csv, inspect_rows
 from app.platform.file_import.errors import ImportFileError
 from app.platform.file_import.ofx import is_ofx_file
 from app.platform.file_import.uploads import (
@@ -135,6 +135,7 @@ def inspect_positions(
     request: Request,
     account_id: int,
     file: UploadFile = File(...),
+    delimiter: Delimiter | None = Form(None, description="Split the rows with this separator instead"),
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
@@ -148,7 +149,8 @@ def inspect_positions(
         text = decode_csv(data)
         detected = detect_position_layout(text)
         saved = saved_position_layout(db, account)
-        rows = inspect_rows(text, (saved.delimiter if saved else None) or detected.delimiter or ";")
+        split_with = delimiter or (saved.delimiter if saved else None) or detected.delimiter or ";"
+        rows = inspect_rows(text, split_with)
     except ImportFileError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
     column_count = max((len(row) for row in rows), default=0)
