@@ -1,18 +1,21 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import type { Account, LinkedTransactions } from '../../api/types'
-import { contributionSplit, holdingsSummary, peaCeiling } from '../../lib/accounts'
+import type { Account, AccountContributions } from '../../api/types'
+import { contributionItems, contributionSplit, holdingsSummary, peaCeiling } from '../../lib/accounts'
 import { cashflowTab } from '../../lib/cashflowTabs'
 import { formatCurrency, formatDate, formatDayMonth, formatPercent, formatShare, formatSignedCurrency, formatTime } from '../../lib/format'
 import { useAccountsStore } from '../../stores/accounts'
 import { useAssetsStore } from '../../stores/assets'
 import { useCashflowStore } from '../../stores/cashflow'
+import { useOperationImportStore } from '../../stores/operationImport'
 import { useValuationsStore } from '../../stores/valuations'
+import AccountIncomeCosts from './AccountIncomeCosts.vue'
 
 // An investment account's details, as the artboard draws them for a PEA: what was paid in against
-// what the market added, the PEA's contribution ceiling, the latest contributions and the holdings'
-// prices. Contributions come from Cash flow (marked by hand or by a rule).
+// what the market added, the PEA's contribution ceiling, the latest contributions, its income and
+// costs, and the holdings' prices. Contributions are the transfers marked in Cash flow (by hand or by
+// a rule) until the account's broker history starts, then that history's deposits and withdrawals.
 const props = defineProps<{ account: Account }>()
 
 const { t } = useI18n()
@@ -20,11 +23,13 @@ const accountsStore = useAccountsStore()
 const assetsStore = useAssetsStore()
 const cashflowStore = useCashflowStore()
 const valuationsStore = useValuationsStore()
+const operationsStore = useOperationImportStore()
 
-const contributions = ref<LinkedTransactions | null>(null)
+const contributions = ref<AccountContributions | null>(null)
 let request = 0
 watch(
-  () => [props.account.id, cashflowStore.transactions] as const,
+  // Linked transfers change with the ledger; deposits and withdrawals with the broker history.
+  () => [props.account.id, cashflowStore.transactions, operationsStore.history[props.account.id]] as const,
   async ([id]) => {
     const mine = ++request
     const result = await cashflowStore.fetchContributions(id).catch(() => null)
@@ -37,22 +42,29 @@ const money = (value: number | string) => formatCurrency(value, props.account.cu
 const value = computed(() => valuationsStore.currentValue(props.account.id))
 const contributed = computed(() => Number(contributions.value?.total ?? 0))
 const split = computed(() => (contributed.value > 0 ? contributionSplit(value.value, contributed.value) : null))
-const ceiling = computed(() => (props.account.type === 'pea' && contributions.value ? peaCeiling(contributed.value, props.account.opened_at) : null))
+// The ceiling counts deposits only: a withdrawal doesn't free up room under it.
+const ceiling = computed(() =>
+  props.account.type === 'pea' && contributions.value ? peaCeiling(Number(contributions.value.deposited), props.account.opened_at) : null,
+)
 
 const accountName = (id: number) => accountsStore.accounts.find((a) => a.id === id)?.name ?? '—'
 const LATEST = 3
+const counted = computed(() => (contributions.value ? contributionItems(contributions.value) : { items: [], skippedTransfers: 0 }))
 const latest = computed(() =>
-  (contributions.value?.transactions ?? []).slice(0, LATEST).map((transaction) => ({
-    id: transaction.id,
-    from: t('accounts.transferFrom', { name: accountName(transaction.account_id) }),
-    date: formatDayMonth(transaction.date),
-    amount: formatSignedCurrency(Math.abs(Number(transaction.amount)), props.account.currency),
+  counted.value.items.slice(0, LATEST).map((item) => ({
+    id: item.key,
+    from:
+      item.kind === 'transfer'
+        ? t('accounts.transferFrom', { name: accountName(item.fromAccountId ?? 0) })
+        : t(item.kind === 'deposit' ? 'accounts.brokerDeposit' : 'accounts.brokerWithdrawal'),
+    date: formatDayMonth(item.date),
+    amount: formatSignedCurrency(item.amount, props.account.currency),
   })),
 )
-/** "From Compte courant" when every contribution comes from the same account. */
+/** "From Compte courant" when every counted contribution is a transfer from the same account. */
 const source = computed(() => {
-  const ids = new Set((contributions.value?.transactions ?? []).map((transaction) => transaction.account_id))
-  return ids.size === 1 ? [...ids][0] : null
+  const ids = new Set(counted.value.items.map((item) => item.fromAccountId))
+  return ids.size === 1 && !ids.has(null) ? ([...ids][0] as number) : null
 })
 
 const holdings = computed(() => {
@@ -119,7 +131,12 @@ const holdings = computed(() => {
         <span><strong>{{ item.from }}</strong> <span class="text-muted">· {{ item.date }}</span></span>
         <span class="font-extrabold whitespace-nowrap">{{ item.amount }}</span>
       </div>
+      <p v-if="counted.skippedTransfers && contributions?.ledger_start" class="mt-1 text-[13px] text-muted">
+        {{ t('accounts.transfersInHistory', { count: counted.skippedTransfers, date: formatDate(contributions.ledger_start) }, counted.skippedTransfers) }}
+      </p>
     </section>
+
+    <AccountIncomeCosts :account="account" />
 
     <p v-if="holdings" class="neu-inset px-3.5 py-3 text-sm text-toned">{{ holdings }}</p>
   </div>

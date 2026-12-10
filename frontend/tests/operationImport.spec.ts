@@ -185,7 +185,7 @@ describe('the import flow', () => {
     expect(sent(1).remember_layout).toBe('false')
   })
 
-  it('refreshes the history and the ledger after saving', async () => {
+  it('refreshes the history, the ledger and the income and costs after saving', async () => {
     const flow = useOperationImportStore()
     get.mockResolvedValue([])
     flow.start(2)
@@ -196,6 +196,7 @@ describe('the import flow', () => {
     expect(get.mock.calls.map(([path]) => path)).toEqual([
       '/accounts/2/operation-imports',
       `/accounts/2/operations?limit=${OPERATIONS_PAGE}&offset=0`,
+      '/accounts/2/income-costs',
     ])
   })
 
@@ -215,6 +216,17 @@ describe('the import flow', () => {
     flow.file = new File(['x'], 'history.ofx')
     flow.reset()
     expect([flow.file, flow.accountId, flow.step, flow.saved]).toEqual([null, null, 'file', null])
+  })
+})
+
+describe('income and costs', () => {
+  it("keeps each account's figures", async () => {
+    const store = useOperationImportStore()
+    const figures = { first_operation: '2026-01-05', last_12_months: {}, since_start: {} }
+    get.mockResolvedValueOnce(figures)
+    await store.fetchIncomeCosts(2)
+    expect(get).toHaveBeenCalledWith('/accounts/2/income-costs')
+    expect(store.incomeCosts[2]).toEqual(figures)
   })
 })
 

@@ -214,6 +214,17 @@ export interface LinkedTransactions {
   origins: Record<number, LinkOrigin>
 }
 
+/** An investment account's contributions: its linked transfers, then, from the start of its broker
+ * history (`ledger_start`), that history's deposits and withdrawals (`operations`) instead. */
+export interface AccountContributions extends LinkedTransactions {
+  /** Counted deposits and withdrawals, newest first. */
+  operations: InvestmentOperation[]
+  /** The account's first imported operation; transfers from then on aren't counted again. */
+  ledger_start: string | null
+  /** Paid in, withdrawals left out: what the PEA ceiling counts. `total` is net of them. */
+  deposited: string
+}
+
 /** GET /cashflow/rules/matches: one line per rule, in the rules' order. */
 export interface RuleMatches {
   rule_id: number
@@ -572,6 +583,25 @@ export interface InvestmentOperation {
   split_ratio: string | null
   label: string | null
   import_id: number | null
+}
+
+/** Income and costs over a period. Costs (fees, taxes) are positive amounts. */
+export interface IncomePeriod {
+  dividends: string
+  interest: string
+  /** Fee operations plus the fees of buys and sales. */
+  fees: string
+  taxes: string
+  realized_gains: string
+  /** Sales of more than the ledger saw bought: left out of realized gains. */
+  unpriced_sales: number
+}
+
+export interface IncomeCosts {
+  /** null when the account has no operations. */
+  first_operation: string | null
+  last_12_months: IncomePeriod
+  since_start: IncomePeriod
 }
 
 export interface OperationPage {
@@ -1050,6 +1080,8 @@ export interface InvestmentsInsight {
   counted: number
   unconverted: number[]
   accounts: InvestmentInsight[]
+  /** null when no account has operations. */
+  operations: OperationsSummary | null
 }
 
 export interface CeilingInsight {
@@ -1098,6 +1130,19 @@ export interface ProjectionChoices {
 
 export interface ProjectionInsight extends ProjectionChoices {
   default_rate: string
+}
+
+/** What the accounts with a broker history received and paid since their first operation, in the
+ * reference currency. Informational: it doesn't add up to the market effect. */
+export interface OperationsSummary {
+  since: string
+  /** Dividends and interest. */
+  income: string
+  realized_gains: string
+  /** Fees, as a positive amount. */
+  fees: string
+  accounts: number[]
+  unconverted: number[]
 }
 
 export interface Insights {

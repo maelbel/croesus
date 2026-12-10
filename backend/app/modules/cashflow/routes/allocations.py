@@ -1,3 +1,4 @@
+from datetime import date
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends
@@ -19,7 +20,10 @@ from app.modules.cashflow.services.allocations import (
     set_contribution,
     set_repayment,
 )
+from app.modules.cashflow.services.contributions import contributions_of
 from app.modules.cashflow.services.transfers import annotate
+from app.modules.wealth.models import InvestmentOperation
+from app.modules.wealth.schemas.operation_import import OperationRead
 from app.platform.links import Link, LinkOrigin
 
 router = APIRouter(prefix="/cashflow", tags=["cashflow"])
@@ -43,6 +47,17 @@ class LinkedTransactions(BaseModel):
         default_factory=dict,
         description="How each transaction (by id) was linked: by a rule, by Croesus, or by you",
     )
+
+
+class Contributions(LinkedTransactions):
+    """An investment account's contributions. `transactions` are all the transfers linked to it;
+    once it has a broker history (from `ledger_start`), its deposits and withdrawals (`operations`)
+    count instead of the transfers from then on. `total` is what counts, net of withdrawals;
+    `deposited` counts deposits only, as the PEA ceiling does."""
+
+    operations: list[OperationRead] = Field(default_factory=list, description="Counted deposits and withdrawals, newest first")
+    ledger_start: date | None = Field(None, description="The account's first imported operation")
+    deposited: Decimal = Field(Decimal(0), description="Paid in, withdrawals left out")
 
 
 def _linked(db: Session, user: User, kind: str, target_type: str, target_id: int) -> LinkedTransactions:
@@ -100,11 +115,27 @@ def unmark_repayment(transaction_id: int, db: Session = Depends(get_db), user: U
     db.commit()
 
 
-@router.get("/accounts/{account_id}/contributions", response_model=LinkedTransactions)
+@router.get("/accounts/{account_id}/contributions", response_model=Contributions)
 def account_contributions(account_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    """What was paid into this investment account, apart from what it's worth."""
+    """What was paid into this investment account, apart from what it's worth: its linked
+    transfers, then its broker history's deposits and withdrawals (see services/contributions.py)."""
     require_investment_account(db, user, account_id)
-    return _linked(db, user, CONTRIBUTION, "account", account_id)
+    linked = _linked(db, user, CONTRIBUTION, "account", account_id)
+    counted = contributions_of(db, user.id, account_id)
+    operation_ids = [flow.source_id for flow in counted.flows if flow.source == "operation"]
+    operations = (
+        db.query(InvestmentOperation)
+        .filter(InvestmentOperation.user_id == user.id, InvestmentOperation.id.in_(operation_ids or [0]))
+        .order_by(InvestmentOperation.date.desc(), InvestmentOperation.id.desc())
+        .all()
+    )
+    return Contributions(
+        **linked.model_dump(exclude={"total"}),
+        operations=[OperationRead.model_validate(o, from_attributes=True) for o in operations],
+        ledger_start=counted.ledger_start,
+        total=counted.total,
+        deposited=counted.deposited,
+    )
 
 
 @router.get("/liabilities/{liability_id}/repayments", response_model=LinkedTransactions)

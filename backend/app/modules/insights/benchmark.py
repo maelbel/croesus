@@ -1,8 +1,9 @@
 """Performance vs index: your investments' yearly return (XIRR) next to the same money, paid in on
 the same days, in an index — or at an expected yearly return.
 
-The flows are the contributions linked to investment accounts (the same accounts as the
-"Contributions vs performance" totals), plus, for an account already worth something before its
+The flows are the investment accounts' contributions (cashflow/services/contributions.py, the same
+as the "Contributions vs performance" totals: linked transfers, then a broker history's deposits
+and withdrawals), plus, for an account already worth something before its
 first linked contribution, that first valuation; today's value is their latest valuations.
 """
 
@@ -13,8 +14,7 @@ from decimal import Decimal
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
-from app.modules.cashflow.models import Transaction
-from app.modules.cashflow.services.allocations import CONTRIBUTION
+from app.modules.cashflow.services.contributions import contribution_flows
 from app.modules.insights.models import BenchmarkKind, InsightsSettings
 from app.modules.insights.service import INVESTMENT_TYPES
 from app.modules.wealth.models import Account, Valuation
@@ -25,7 +25,6 @@ from app.modules.wealth.services.price_history import (
     UnknownSymbolError,
     closes_in,
 )
-from app.platform.links import Link
 
 # The indexes on offer, by key: (Yahoo symbol, name). MSCI World through the iShares fund listed in
 # Amsterdam, in euros: Yahoo has no free series for the index itself.
@@ -130,21 +129,6 @@ class Comparison:
     points: list[Point] = field(default_factory=list)
 
 
-def _contributions(db: Session, user_id: int, account_ids: list[int]) -> list[tuple[int, date, Decimal]]:
-    """Each contribution linked to these accounts: (account, day, amount paid in)."""
-    if not account_ids:
-        return []
-    rows = (
-        db.query(Link.target_id, Transaction.date, Transaction.amount)
-        .join(Transaction, Transaction.id == Link.source_id)
-        .filter(Link.user_id == user_id, Link.kind == CONTRIBUTION, Link.source_type == "transaction",
-                Link.target_type == "account", Link.target_id.in_(account_ids))
-        .order_by(Transaction.date)
-        .all()
-    )
-    return [(account_id, day, -amount) for account_id, day, amount in rows]
-
-
 def _month_ends(start: date, today: date) -> list[date]:
     """The last day of each month from `start`'s to the one before today's, then today."""
     days = []
@@ -179,7 +163,8 @@ def compare(db: Session, user_id: int, settings: InsightsSettings | None, accoun
     history: dict[int, list[tuple[date, Decimal]]] = {}
     opening: dict[int, Decimal] = {}
     for account in investment_accounts:
-        contributions = _contributions(db, user_id, [account.id])
+        found = contribution_flows(db, user_id, [account.id]).get(account.id)
+        contributions = [(flow.account_id, flow.date, flow.amount) for flow in found.flows] if found else []
         valuations = (
             db.query(Valuation.date, Valuation.value).filter(Valuation.account_id == account.id).order_by(Valuation.date).all()
         )

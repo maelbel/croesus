@@ -10,6 +10,7 @@ import type {
   OperationImportPreview,
   OperationPage,
   OperationType,
+  IncomeCosts,
 } from '../api/types'
 import { createFileImportFlow } from '../lib/fileImportFlow'
 import { completeOperationLayout, initialOperationDraft, withGuessesConfirmed, withTypeLabel } from '../lib/operationImport'
@@ -33,6 +34,8 @@ export const useOperationImportStore = defineStore('operationImport', () => {
   const history = ref<Record<number, OperationImport[]>>({})
   /** Each account's operations, as far as loaded. */
   const lists = ref<Record<number, OperationsList>>({})
+  /** Each account's income and costs, from its operations. */
+  const incomeCosts = ref<Record<number, IncomeCosts>>({})
 
   const base = (account: number) => `/accounts/${account}/operation-imports`
   const flow = createFileImportFlow<OperationCsvLayoutDraft, OperationCsvLayout, OperationFileInspection, OperationImportPreview>({
@@ -48,7 +51,7 @@ export const useOperationImportStore = defineStore('operationImport', () => {
   }
 
   async function refreshAfterChange(account: number) {
-    await Promise.all([fetchHistory(account), fetchOperations(account, lists.value[account]?.types ?? [])])
+    await Promise.all([fetchHistory(account), fetchOperations(account, lists.value[account]?.types ?? []), fetchIncomeCosts(account)])
   }
 
   async function save() {
@@ -125,5 +128,9 @@ export const useOperationImportStore = defineStore('operationImport', () => {
     }
   }
 
-  return { ...flow, saved, history, lists, mapLabel, save, fetchHistory, undo, fetchOperations, fetchMoreOperations }
+  async function fetchIncomeCosts(account: number) {
+    incomeCosts.value = { ...incomeCosts.value, [account]: await api.get<IncomeCosts>(`/accounts/${account}/income-costs`) }
+  }
+
+  return { ...flow, saved, history, lists, incomeCosts, fetchIncomeCosts, mapLabel, save, fetchHistory, undo, fetchOperations, fetchMoreOperations }
 })

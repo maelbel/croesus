@@ -160,3 +160,20 @@ class OperationRead(BaseModel):
 class OperationPage(BaseModel):
     items: list[OperationRead]
     total: int = Field(description="Operations matching the filter, all pages together")
+
+
+class PeriodRead(BaseModel):
+    """Income and costs over a period. Costs (fees, taxes) are positive amounts."""
+
+    dividends: Decimal
+    interest: Decimal
+    fees: Decimal = Field(description="Fee operations plus the fees of buys and sales")
+    taxes: Decimal
+    realized_gains: Decimal = Field(description="Sales' proceeds less their PRU, priced sales only")
+    unpriced_sales: int = Field(description="Sales of more than the ledger saw bought: left out of realized gains")
+
+
+class IncomeCostsRead(BaseModel):
+    first_operation: date | None = Field(description="Null when the account has no operations")
+    last_12_months: PeriodRead
+    since_start: PeriodRead = Field(description="Since the first operation")

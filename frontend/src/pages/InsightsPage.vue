@@ -17,7 +17,7 @@ import { averageSavingsRate, localToday, monthsCovered } from '../lib/cashflowSt
 import { ceilingTone, investmentBars, savingsRateBars } from '../lib/insights'
 import { debtFreeMonth, paidRatio, paymentsLeft } from '../lib/liabilityMath'
 import { errorMessage } from '../lib/errors'
-import { formatAxisDate, formatCurrency, formatDesignDay, formatShare, formatShortMonth, formatSignedCurrency } from '../lib/format'
+import { formatAxisDate, formatCurrency, formatDate, formatDesignDay, formatShare, formatShortMonth, formatSignedCurrency } from '../lib/format'
 import PageLoadingSkeleton from '../components/PageLoadingSkeleton.vue'
 import BenchmarkSection from '../components/insights/BenchmarkSection.vue'
 import ChecksSection from '../components/insights/ChecksSection.vue'
@@ -180,6 +180,16 @@ const totalDebt = computed(() => netWorthStore.current?.total_liabilities ?? nul
           </p>
           <p class="mt-1 text-sm text-muted">
             {{ t('insights.paidInAcross', { amount: formatCurrency(investments.paid_in, investments.currency), count: investments.counted }, investments.counted) }}
+          </p>
+          <p v-if="investments.operations" class="mt-1 text-sm text-muted" data-insight="operations">
+            {{
+              t('insights.operationsSince', {
+                date: formatDate(investments.operations.since),
+                income: formatSignedCurrency(Number(investments.operations.income), investments.currency),
+                gains: formatSignedCurrency(Number(investments.operations.realized_gains), investments.currency),
+                fees: formatSignedCurrency(-Number(investments.operations.fees), investments.currency),
+              })
+            }}
           </p>
         </template>
         <p v-else class="mt-1.5 text-sm text-muted">{{ t('insights.noContributions') }}</p>

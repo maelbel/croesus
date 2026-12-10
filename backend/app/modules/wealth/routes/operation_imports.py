@@ -1,3 +1,6 @@
+from dataclasses import asdict
+from datetime import UTC, datetime
+
 from fastapi import (
     APIRouter,
     Depends,
@@ -17,6 +20,7 @@ from app.core.rate_limit import limiter
 from app.core.users import User
 from app.modules.wealth.models import Account, OperationImport, OperationType
 from app.modules.wealth.schemas.operation_import import (
+    IncomeCostsRead,
     OperationCsvLayout,
     OperationFileInspection,
     OperationImportPreview,
@@ -24,6 +28,7 @@ from app.modules.wealth.schemas.operation_import import (
     OperationPage,
     OperationPreviewRow,
     OperationRead,
+    PeriodRead,
     TypeLabelRead,
 )
 from app.modules.wealth.services.accounts import require_broker_account
@@ -40,6 +45,7 @@ from app.modules.wealth.services.operation_import.importer import (
     type_labels,
     undo_operations,
 )
+from app.modules.wealth.services.operation_ledger import income_costs
 from app.platform.file_import.csv import Delimiter, decode_csv, inspect_rows
 from app.platform.file_import.errors import ImportFileError
 from app.platform.file_import.ofx import is_ofx_file
@@ -241,3 +247,16 @@ def get_operations(
     require_broker_account(db, user, account_id)
     items, total = list_operations(db, account_id, type, limit, offset)
     return OperationPage(items=[OperationRead.model_validate(item, from_attributes=True) for item in items], total=total)
+
+
+@router.get("/income-costs", response_model=IncomeCostsRead)
+def get_income_costs(account_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """The account's dividends, interest, fees, taxes and realized gains, from its operations: over
+    the last 12 months and since its first operation."""
+    require_broker_account(db, user, account_id)
+    result = income_costs(db, account_id, datetime.now(UTC).date())
+    return IncomeCostsRead(
+        first_operation=result.first_operation,
+        last_12_months=PeriodRead(**asdict(result.last_12_months)),
+        since_start=PeriodRead(**asdict(result.since_start)),
+    )

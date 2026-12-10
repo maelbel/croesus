@@ -6,6 +6,7 @@ import { useAccountActivity } from '../src/composables/useAccountActivity'
 import {
   accountTag,
   cashFigures,
+  contributionItems,
   contributionSplit,
   groupAccounts,
   holdingsGainRatio,
@@ -21,7 +22,7 @@ import {
 import { formatTime } from '../src/lib/format'
 import en from '../src/locales/en'
 import fr from '../src/locales/fr'
-import type { Account, Asset, Reconciliation } from '../src/api/types'
+import type { Account, AccountContributions, Asset, Reconciliation } from '../src/api/types'
 
 // Wealth › Accounts (#140): the list's groups and tags, the details' figures and summaries.
 
@@ -210,6 +211,41 @@ describe('an investment account', () => {
 
   it('reads a naive API timestamp as UTC', () => {
     expect(formatTime('2026-12-07T15:00:00')).toBe(formatTime('2026-12-07T15:00:00Z'))
+  })
+})
+
+describe('contributionItems', () => {
+  const transfer = (id: number, date: string, amount: string, accountId = 7) =>
+    ({ id, date, amount, account_id: accountId }) as AccountContributions['transactions'][number]
+  const movement = (id: number, date: string, type: 'deposit' | 'withdrawal', amount: string) =>
+    ({ id, date, type, amount }) as AccountContributions['operations'][number]
+  const contributions = (patch: Partial<AccountContributions>): AccountContributions => ({
+    transactions: [], total: '0', origins: {}, operations: [], ledger_start: null, deposited: '0', ...patch,
+  })
+
+  it('lists every linked transfer when the account has no broker history', () => {
+    const { items, skippedTransfers } = contributionItems(contributions({ transactions: [transfer(1, '2026-02-01', '-500.00'), transfer(2, '2026-01-01', '-300.00')] }))
+    expect(items.map((i) => [i.kind, i.date, i.amount, i.fromAccountId])).toEqual([
+      ['transfer', '2026-02-01', 500, 7],
+      ['transfer', '2026-01-01', 300, 7],
+    ])
+    expect(skippedTransfers).toBe(0)
+  })
+
+  it("counts the history's deposits and withdrawals instead of transfers from its start", () => {
+    const { items, skippedTransfers } = contributionItems(
+      contributions({
+        ledger_start: '2026-01-10',
+        transactions: [transfer(1, '2026-02-01', '-500.00'), transfer(2, '2025-06-01', '-1000.00')],
+        operations: [movement(9, '2026-03-01', 'withdrawal', '-200.00'), movement(8, '2026-02-01', 'deposit', '500.00')],
+      }),
+    )
+    expect(items.map((i) => [i.kind, i.date, i.amount])).toEqual([
+      ['withdrawal', '2026-03-01', -200],
+      ['deposit', '2026-02-01', 500],
+      ['transfer', '2025-06-01', 1000],
+    ])
+    expect(skippedTransfers).toBe(1)
   })
 })
 
