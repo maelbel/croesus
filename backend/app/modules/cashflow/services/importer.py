@@ -31,7 +31,6 @@ from app.modules.cashflow.services.ledger import (
 from app.modules.cashflow.services.ofx import (
     ParsedTransaction,
     Statement,
-    looks_like_ofx,
     parse_ofx,
 )
 from app.modules.cashflow.services.payees import assign_payees
@@ -41,6 +40,7 @@ from app.modules.cashflow.services.splits import delete_parts_where
 from app.modules.cashflow.services.transfers import annotate, pair_transfers
 from app.modules.wealth.models import Account
 from app.platform.events import TRANSACTIONS_IMPORTED, publish
+from app.platform.file_import.ofx import is_ofx_file
 from app.platform.links import remove_links_of_many
 
 UNDO_WINDOW = timedelta(days=30)
@@ -117,15 +117,6 @@ def _existing_keys(db: Session, account_id: int, keys: list[str]) -> dict[str, i
             )
         )
     return found
-
-
-OFX_EXTENSIONS = (".ofx", ".qfx")
-
-
-def is_ofx_file(data: bytes, file_name: str) -> bool:
-    """OFX/QFX by content, or by an .ofx/.qfx name (so such a file that isn't really OFX is
-    refused as OFX rather than misread as CSV). Everything else is treated as CSV."""
-    return looks_like_ofx(data) or file_name.lower().endswith(OFX_EXTENSIONS)
 
 
 def parse_statement(data: bytes, file_name: str, csv_layout: CsvLayoutSettings | None) -> Statement:
