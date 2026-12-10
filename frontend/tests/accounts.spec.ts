@@ -9,6 +9,7 @@ import {
   contributionSplit,
   groupAccounts,
   holdingsGainRatio,
+  hasLivePrice,
   holdingsSummary,
   monthsCovered,
   peaCeiling,
@@ -190,8 +191,21 @@ describe('an investment account', () => {
       asset({ asset_class: 'crypto', symbol: 'BTC', price_updated_at: '2026-12-07T15:00:00' }),
       asset({ symbol: null, current_price: null, price_updated_at: null }),
     ])
-    expect(summary).toEqual({ count: 3, sources: ['coingecko', 'yahoo'], refreshedAt: '2026-12-07T15:00:00' })
+    expect(summary).toEqual({ count: 3, sources: ['coingecko', 'yahoo'], refreshedAt: '2026-12-07T15:00:00', filePriced: 0 })
     expect(holdingsSummary([asset({ symbol: null, current_price: null })]).sources).toEqual([])
+  })
+
+  it("tells a broker file's price from a live one", () => {
+    const fromFile = asset({ price_updated_at: null })
+    expect(hasLivePrice(fromFile)).toBe(false)
+    expect(hasLivePrice(asset())).toBe(true)
+    expect(holdingsSummary([fromFile, asset({ symbol: null, isin: 'IE00B4L5Y983', price_updated_at: null })])).toEqual({
+      count: 2,
+      sources: [],
+      refreshedAt: null,
+      filePriced: 2,
+    })
+    expect(holdingsSummary([fromFile, asset()])).toMatchObject({ sources: ['yahoo'], filePriced: 1 })
   })
 
   it('reads a naive API timestamp as UTC', () => {

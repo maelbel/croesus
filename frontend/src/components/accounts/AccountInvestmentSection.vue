@@ -62,8 +62,10 @@ const holdings = computed(() => {
   const sources = summary.sources.map((name) => t(`accounts.priceSource_${name}`)).join(` ${t('accounts.and')} `)
   const time = summary.refreshedAt ? formatTime(summary.refreshedAt) : null
   const count = t('accounts.holdingsCount', { count: summary.count }, summary.count)
-  if (!sources) return `${count} · ${t('accounts.holdingsUnpriced')}`
-  return `${count} · ${time ? t('accounts.holdingsPriced', { sources, time }) : t('accounts.holdingsPricedNoTime', { sources })}`
+  const filePriced = summary.filePriced ? t('accounts.holdingsFilePriced', { count: summary.filePriced }, summary.filePriced) : null
+  if (!sources) return [count, filePriced ?? t('accounts.holdingsUnpriced')].join(' · ')
+  const live = time ? t('accounts.holdingsPriced', { sources, time }) : t('accounts.holdingsPricedNoTime', { sources })
+  return [count, live, filePriced].filter(Boolean).join(' · ')
 })
 </script>
 
