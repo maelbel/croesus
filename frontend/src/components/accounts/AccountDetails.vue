@@ -5,6 +5,7 @@ import { useRouter } from 'vue-router'
 import { accountTypeLabel, type Account } from '../../api/types'
 import { accountGroup, monthsCovered, staleDays, subLineExtra, valueSource } from '../../lib/accounts'
 import { isCashAccount } from '../../lib/cashflow'
+import { canImportBrokerFiles } from '../../lib/positionImport'
 import { formatCurrency, formatDate, formatShare } from '../../lib/format'
 import { useDeleteAction } from '../../composables/useDeleteAction'
 import { useAccountsStore } from '../../stores/accounts'
@@ -17,6 +18,7 @@ import EllipsisMenu from '../EllipsisMenu.vue'
 import AccountCashSection from './AccountCashSection.vue'
 import AccountHoldings from './AccountHoldings.vue'
 import AccountInvestmentSection from './AccountInvestmentSection.vue'
+import AccountOperations from './AccountOperations.vue'
 import AccountSavingsCeiling from './AccountSavingsCeiling.vue'
 import AccountValuations from './AccountValuations.vue'
 
@@ -131,6 +133,7 @@ const menu = computed(() => [
     </div>
 
     <AccountHoldings v-if="isInvestment || assets.length" :account="account" />
+    <AccountOperations v-if="canImportBrokerFiles(account)" :account="account" />
     <AccountValuations ref="valuations" :account="account" :has-holdings="assets.length > 0" />
   </section>
 </template>

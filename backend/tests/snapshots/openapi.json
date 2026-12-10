@@ -1244,6 +1244,38 @@
         "title": "Body_create_import_cashflow_imports_post",
         "type": "object"
       },
+      "Body_create_operation_import_accounts__account_id__operation_imports_post": {
+        "properties": {
+          "csv_layout": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "JSON OperationCsvLayout; required for a CSV file",
+            "title": "Csv Layout"
+          },
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          },
+          "remember_layout": {
+            "default": true,
+            "description": "Keep the CSV layout for the account's next file",
+            "title": "Remember Layout",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_create_operation_import_accounts__account_id__operation_imports_post",
+        "type": "object"
+      },
       "Body_create_position_import_accounts__account_id__position_imports_post": {
         "properties": {
           "csv_layout": {
@@ -1322,6 +1354,38 @@
         "title": "Body_inspect_import_cashflow_imports_inspect_post",
         "type": "object"
       },
+      "Body_inspect_operations_accounts__account_id__operation_imports_inspect_post": {
+        "properties": {
+          "delimiter": {
+            "anyOf": [
+              {
+                "enum": [
+                  ";",
+                  ",",
+                  "\t",
+                  "|"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Split the rows with this separator instead",
+            "title": "Delimiter"
+          },
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_inspect_operations_accounts__account_id__operation_imports_inspect_post",
+        "type": "object"
+      },
       "Body_inspect_positions_accounts__account_id__position_imports_inspect_post": {
         "properties": {
           "delimiter": {
@@ -1389,6 +1453,32 @@
           "file"
         ],
         "title": "Body_preview_import_cashflow_imports_preview_post",
+        "type": "object"
+      },
+      "Body_preview_operations_accounts__account_id__operation_imports_preview_post": {
+        "properties": {
+          "csv_layout": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "JSON OperationCsvLayout; required for a CSV file",
+            "title": "Csv Layout"
+          },
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_preview_operations_accounts__account_id__operation_imports_preview_post",
         "type": "object"
       },
       "Body_preview_positions_accounts__account_id__position_imports_preview_post": {
@@ -4276,6 +4366,945 @@
         ],
         "title": "MonthlyStats",
         "type": "object"
+      },
+      "OperationCsvLayout": {
+        "description": "How to read one broker's CSV history export. Columns are 0-based positions. Each row's type\nis the broker's label in `type_column`, mapped to an operation type (or ignored) by\n`type_labels`; the amount's sign comes from that type, whatever sign the broker writes.",
+        "properties": {
+          "amount_column": {
+            "maximum": 200.0,
+            "minimum": 0.0,
+            "title": "Amount Column",
+            "type": "integer"
+          },
+          "date_column": {
+            "maximum": 200.0,
+            "minimum": 0.0,
+            "title": "Date Column",
+            "type": "integer"
+          },
+          "date_format": {
+            "enum": [
+              "dd/mm/yyyy",
+              "dd-mm-yyyy",
+              "dd.mm.yyyy",
+              "dd/mm/yy",
+              "yyyy-mm-dd",
+              "mm/dd/yyyy"
+            ],
+            "title": "Date Format",
+            "type": "string"
+          },
+          "decimal_mark": {
+            "enum": [
+              ",",
+              "."
+            ],
+            "title": "Decimal Mark",
+            "type": "string"
+          },
+          "delimiter": {
+            "enum": [
+              ";",
+              ",",
+              "\t",
+              "|"
+            ],
+            "title": "Delimiter",
+            "type": "string"
+          },
+          "fees_column": {
+            "anyOf": [
+              {
+                "maximum": 200.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fees Column"
+          },
+          "has_header": {
+            "default": true,
+            "title": "Has Header",
+            "type": "boolean"
+          },
+          "isin_column": {
+            "anyOf": [
+              {
+                "maximum": 200.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Isin Column"
+          },
+          "name_column": {
+            "anyOf": [
+              {
+                "maximum": 200.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name Column"
+          },
+          "price_column": {
+            "anyOf": [
+              {
+                "maximum": 200.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Column"
+          },
+          "quantity_column": {
+            "anyOf": [
+              {
+                "maximum": 200.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity Column"
+          },
+          "skip_rows": {
+            "default": 0,
+            "description": "Lines before the header (or the data)",
+            "maximum": 50.0,
+            "minimum": 0.0,
+            "title": "Skip Rows",
+            "type": "integer"
+          },
+          "symbol_column": {
+            "anyOf": [
+              {
+                "maximum": 200.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Symbol Column"
+          },
+          "type_column": {
+            "maximum": 200.0,
+            "minimum": 0.0,
+            "title": "Type Column",
+            "type": "integer"
+          },
+          "type_labels": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/OperationType"
+                },
+                {
+                  "const": "ignore",
+                  "type": "string"
+                }
+              ]
+            },
+            "description": "The broker's type labels, each mapped to a type or ignored",
+            "title": "Type Labels",
+            "type": "object"
+          }
+        },
+        "required": [
+          "delimiter",
+          "decimal_mark",
+          "date_format",
+          "date_column",
+          "type_column",
+          "amount_column"
+        ],
+        "title": "OperationCsvLayout",
+        "type": "object"
+      },
+      "OperationCsvLayoutDraft": {
+        "description": "Settings guessed from a file. Any of them may be missing: the user completes the layout.",
+        "properties": {
+          "amount_column": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount Column"
+          },
+          "date_column": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Column"
+          },
+          "date_format": {
+            "anyOf": [
+              {
+                "enum": [
+                  "dd/mm/yyyy",
+                  "dd-mm-yyyy",
+                  "dd.mm.yyyy",
+                  "dd/mm/yy",
+                  "yyyy-mm-dd",
+                  "mm/dd/yyyy"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Format"
+          },
+          "decimal_mark": {
+            "anyOf": [
+              {
+                "enum": [
+                  ",",
+                  "."
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decimal Mark"
+          },
+          "delimiter": {
+            "anyOf": [
+              {
+                "enum": [
+                  ";",
+                  ",",
+                  "\t",
+                  "|"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delimiter"
+          },
+          "fees_column": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fees Column"
+          },
+          "has_header": {
+            "default": true,
+            "title": "Has Header",
+            "type": "boolean"
+          },
+          "isin_column": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Isin Column"
+          },
+          "name_column": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name Column"
+          },
+          "price_column": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Column"
+          },
+          "quantity_column": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity Column"
+          },
+          "skip_rows": {
+            "default": 0,
+            "title": "Skip Rows",
+            "type": "integer"
+          },
+          "symbol_column": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Symbol Column"
+          },
+          "type_column": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type Column"
+          },
+          "type_labels": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/OperationType"
+                },
+                {
+                  "const": "ignore",
+                  "type": "string"
+                }
+              ]
+            },
+            "title": "Type Labels",
+            "type": "object"
+          }
+        },
+        "title": "OperationCsvLayoutDraft",
+        "type": "object"
+      },
+      "OperationFileInspection": {
+        "description": "What a file is, and for a CSV file, what it looks like before choosing how to read it.",
+        "properties": {
+          "column_count": {
+            "default": 0,
+            "title": "Column Count",
+            "type": "integer"
+          },
+          "detected": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OperationCsvLayoutDraft"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "format": {
+            "enum": [
+              "ofx",
+              "csv"
+            ],
+            "title": "Format",
+            "type": "string"
+          },
+          "rows": {
+            "description": "The first lines, split into cells",
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "saved_layout": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OperationCsvLayout"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "saved_layout_fits": {
+            "default": false,
+            "title": "Saved Layout Fits",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "format"
+        ],
+        "title": "OperationFileInspection",
+        "type": "object"
+      },
+      "OperationImportPreview": {
+        "properties": {
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "date_from": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date From"
+          },
+          "date_to": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date To"
+          },
+          "duplicate_count": {
+            "title": "Duplicate Count",
+            "type": "integer"
+          },
+          "format": {
+            "title": "Format",
+            "type": "string"
+          },
+          "ignored_count": {
+            "description": "Rows whose type label is mapped to 'ignore'",
+            "title": "Ignored Count",
+            "type": "integer"
+          },
+          "new_count": {
+            "title": "New Count",
+            "type": "integer"
+          },
+          "rejected_count": {
+            "title": "Rejected Count",
+            "type": "integer"
+          },
+          "rows": {
+            "items": {
+              "$ref": "#/components/schemas/OperationPreviewRow"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "type_labels": {
+            "description": "CSV only",
+            "items": {
+              "$ref": "#/components/schemas/TypeLabelRead"
+            },
+            "title": "Type Labels",
+            "type": "array"
+          }
+        },
+        "required": [
+          "format",
+          "currency",
+          "new_count",
+          "duplicate_count",
+          "rejected_count",
+          "ignored_count",
+          "rows",
+          "date_from",
+          "date_to"
+        ],
+        "title": "OperationImportPreview",
+        "type": "object"
+      },
+      "OperationImportRead": {
+        "properties": {
+          "account_id": {
+            "title": "Account Id",
+            "type": "integer"
+          },
+          "can_undo": {
+            "title": "Can Undo",
+            "type": "boolean"
+          },
+          "duplicate_count": {
+            "title": "Duplicate Count",
+            "type": "integer"
+          },
+          "file_name": {
+            "title": "File Name",
+            "type": "string"
+          },
+          "format": {
+            "title": "Format",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "imported_at": {
+            "format": "date-time",
+            "title": "Imported At",
+            "type": "string"
+          },
+          "new_count": {
+            "title": "New Count",
+            "type": "integer"
+          },
+          "rejected_count": {
+            "title": "Rejected Count",
+            "type": "integer"
+          },
+          "removed_count": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Removed Count"
+          },
+          "undone_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Undone At"
+          }
+        },
+        "required": [
+          "id",
+          "account_id",
+          "file_name",
+          "format",
+          "new_count",
+          "duplicate_count",
+          "rejected_count",
+          "imported_at",
+          "can_undo",
+          "undone_at",
+          "removed_count"
+        ],
+        "title": "OperationImportRead",
+        "type": "object"
+      },
+      "OperationPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/OperationRead"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "total": {
+            "description": "Operations matching the filter, all pages together",
+            "title": "Total",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "items",
+          "total"
+        ],
+        "title": "OperationPage",
+        "type": "object"
+      },
+      "OperationPreviewRow": {
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
+          },
+          "asset_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The holding it concerns, when one matches",
+            "title": "Asset Id"
+          },
+          "date": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date"
+          },
+          "fees": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Fees"
+          },
+          "isin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Isin"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "split_ratio": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Split Ratio"
+          },
+          "status": {
+            "enum": [
+              "new",
+              "duplicate",
+              "rejected"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "symbol": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Symbol"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OperationType"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "status",
+          "date",
+          "type",
+          "name",
+          "isin",
+          "symbol",
+          "asset_id",
+          "quantity",
+          "price",
+          "fees",
+          "amount",
+          "label"
+        ],
+        "title": "OperationPreviewRow",
+        "type": "object"
+      },
+      "OperationRead": {
+        "properties": {
+          "amount": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Amount",
+            "type": "string"
+          },
+          "asset_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asset Id"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "fees": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Fees",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "import_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Import Id"
+          },
+          "isin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Isin"
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Label"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price"
+          },
+          "quantity": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity"
+          },
+          "split_ratio": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Split Ratio"
+          },
+          "symbol": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Symbol"
+          },
+          "type": {
+            "$ref": "#/components/schemas/OperationType"
+          }
+        },
+        "required": [
+          "id",
+          "date",
+          "type",
+          "asset_id",
+          "isin",
+          "symbol",
+          "name",
+          "quantity",
+          "price",
+          "fees",
+          "amount",
+          "split_ratio",
+          "label",
+          "import_id"
+        ],
+        "title": "OperationRead",
+        "type": "object"
+      },
+      "OperationType": {
+        "enum": [
+          "buy",
+          "sell",
+          "dividend",
+          "interest",
+          "fee",
+          "tax",
+          "deposit",
+          "withdrawal",
+          "split"
+        ],
+        "title": "OperationType",
+        "type": "string"
       },
       "OutboundDataRead": {
         "properties": {
@@ -7358,6 +8387,48 @@
         "title": "TransferPair",
         "type": "object"
       },
+      "TypeLabelRead": {
+        "description": "One of the broker's type labels in a CSV file, and the type its rows get.",
+        "properties": {
+          "count": {
+            "title": "Count",
+            "type": "integer"
+          },
+          "guessed": {
+            "description": "Croesus's guess, not yet confirmed by the user's layout",
+            "title": "Guessed",
+            "type": "boolean"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OperationType"
+              },
+              {
+                "const": "ignore",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The type its rows get; null when it still needs choosing",
+            "title": "Type"
+          }
+        },
+        "required": [
+          "label",
+          "count",
+          "type",
+          "guessed"
+        ],
+        "title": "TypeLabelRead",
+        "type": "object"
+      },
       "UpcomingRead": {
         "description": "The next 30 days on one cash account. Without a valuation to start from, `balance` is\nnull and there's no projection, but the expected payments are still listed.",
         "properties": {
@@ -7877,6 +8948,342 @@
         "summary": "Create Item",
         "tags": [
           "accounts"
+        ]
+      }
+    },
+    "/accounts/{account_id}/operation-imports": {
+      "get": {
+        "description": "The account's past operations imports, newest first, undone ones included.",
+        "operationId": "list_operation_imports_accounts__account_id__operation_imports_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "title": "Account Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/OperationImportRead"
+                  },
+                  "title": "Response List Operation Imports Accounts  Account Id  Operation Imports Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Operation Imports",
+        "tags": [
+          "operations"
+        ]
+      },
+      "post": {
+        "description": "Add the file's new operations to the account's ledger. Rows already imported are skipped.",
+        "operationId": "create_operation_import_accounts__account_id__operation_imports_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "title": "Account Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_create_operation_import_accounts__account_id__operation_imports_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationImportRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Operation Import",
+        "tags": [
+          "operations"
+        ]
+      }
+    },
+    "/accounts/{account_id}/operation-imports/inspect": {
+      "post": {
+        "description": "Whether the file is OFX or CSV. For CSV: its first lines split into cells, the settings\nCroesus guesses, and the layout saved for this account (if it still fits this file).",
+        "operationId": "inspect_operations_accounts__account_id__operation_imports_inspect_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "title": "Account Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_inspect_operations_accounts__account_id__operation_imports_inspect_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationFileInspection"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Inspect Operations",
+        "tags": [
+          "operations"
+        ]
+      }
+    },
+    "/accounts/{account_id}/operation-imports/preview": {
+      "post": {
+        "description": "What importing this history file would add, without saving anything: each row new, a\nduplicate or rejected (with why), and for a CSV file each type label with the type its rows\nget. The file isn't kept: send it again to confirm.",
+        "operationId": "preview_operations_accounts__account_id__operation_imports_preview_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "title": "Account Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_preview_operations_accounts__account_id__operation_imports_preview_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationImportPreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Operations",
+        "tags": [
+          "operations"
+        ]
+      }
+    },
+    "/accounts/{account_id}/operation-imports/{import_id}": {
+      "delete": {
+        "description": "Undo an import: removes every operation it added. Only within 30 days. The import stays in\nthe history, marked undone.",
+        "operationId": "undo_operation_import_accounts__account_id__operation_imports__import_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "title": "Account Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "import_id",
+            "required": true,
+            "schema": {
+              "title": "Import Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Undo Operation Import",
+        "tags": [
+          "operations"
+        ]
+      }
+    },
+    "/accounts/{account_id}/operations": {
+      "get": {
+        "description": "The account's operations, newest first.",
+        "operationId": "get_operations_accounts__account_id__operations_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "title": "Account Id",
+              "type": "integer"
+            }
+          },
+          {
+            "description": "Only these types",
+            "in": "query",
+            "name": "type",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "items": {
+                    "$ref": "#/components/schemas/OperationType"
+                  },
+                  "type": "array"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Only these types",
+              "title": "Type"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 50,
+              "maximum": 200,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "minimum": 0,
+              "title": "Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OperationPage"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Operations",
+        "tags": [
+          "operations"
         ]
       }
     },

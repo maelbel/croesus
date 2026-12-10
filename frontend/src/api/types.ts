@@ -462,6 +462,124 @@ export interface PositionImport {
   undone_at: string | null
 }
 
+export const OPERATION_TYPES = ['buy', 'sell', 'dividend', 'interest', 'fee', 'tax', 'deposit', 'withdrawal', 'split'] as const
+export type OperationType = (typeof OPERATION_TYPES)[number]
+/** What a broker's type label maps to: an operation type, or rows to leave out. */
+export type OperationTypeChoice = OperationType | 'ignore'
+
+/** How to read one broker's CSV history export (backend: schemas/operation_import.py's
+ * OperationCsvLayout). Columns are 0-based; `type_labels` maps the broker's own labels. */
+export interface OperationCsvLayout {
+  delimiter: CsvDelimiter
+  decimal_mark: CsvDecimalMark
+  date_format: CsvDateFormat
+  skip_rows: number
+  has_header: boolean
+  date_column: number
+  type_column: number
+  amount_column: number
+  name_column: number | null
+  isin_column: number | null
+  symbol_column: number | null
+  quantity_column: number | null
+  price_column: number | null
+  fees_column: number | null
+  type_labels: Record<string, OperationTypeChoice>
+}
+
+/** An operations layout being chosen: anything may still be missing. */
+export type OperationCsvLayoutDraft = {
+  [K in keyof OperationCsvLayout]: K extends 'skip_rows' | 'has_header' | 'type_labels' ? OperationCsvLayout[K] : OperationCsvLayout[K] | null
+}
+
+export interface OperationFileInspection {
+  format: 'ofx' | 'csv'
+  rows: string[][]
+  column_count: number
+  detected: OperationCsvLayoutDraft | null
+  saved_layout: OperationCsvLayout | null
+  saved_layout_fits: boolean
+}
+
+/** One of the broker's type labels in a CSV file, and the type its rows get. */
+export interface TypeLabel {
+  label: string
+  count: number
+  /** null while it still needs choosing. */
+  type: OperationTypeChoice | null
+  /** Croesus's guess, not yet confirmed by the layout. */
+  guessed: boolean
+}
+
+export interface OperationPreviewRow {
+  status: 'new' | 'duplicate' | 'rejected'
+  date: string | null
+  type: OperationType | null
+  name: string | null
+  isin: string | null
+  symbol: string | null
+  asset_id: number | null
+  quantity: string | null
+  price: string | null
+  fees: string | null
+  amount: string | null
+  split_ratio: string | null
+  label: string | null
+  reason: string | null
+}
+
+export interface OperationImportPreview {
+  format: string
+  currency: string | null
+  new_count: number
+  duplicate_count: number
+  rejected_count: number
+  /** Rows whose label is mapped to "ignore". */
+  ignored_count: number
+  rows: OperationPreviewRow[]
+  type_labels: TypeLabel[]
+  date_from: string | null
+  date_to: string | null
+}
+
+export interface OperationImport {
+  id: number
+  account_id: number
+  file_name: string
+  format: string
+  new_count: number
+  duplicate_count: number
+  rejected_count: number
+  imported_at: string
+  can_undo: boolean
+  undone_at: string | null
+  removed_count: number | null
+}
+
+/** One operation of an investment account's ledger. `amount` is the signed cash effect. */
+export interface InvestmentOperation {
+  id: number
+  date: string
+  type: OperationType
+  asset_id: number | null
+  isin: string | null
+  symbol: string | null
+  name: string | null
+  quantity: string | null
+  price: string | null
+  fees: string
+  amount: string
+  split_ratio: string | null
+  label: string | null
+  import_id: number | null
+}
+
+export interface OperationPage {
+  items: InvestmentOperation[]
+  /** Operations matching the filter, all pages together. */
+  total: number
+}
+
 export interface PriceRefreshResult {
   updated: string[]
   failed: string[]

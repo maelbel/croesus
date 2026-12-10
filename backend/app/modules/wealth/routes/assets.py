@@ -16,10 +16,13 @@ from app.modules.wealth.services.accounts import require_owned_account
 from app.modules.wealth.services.holdings_valuation import (
     sync_account_valuation_from_holdings,
 )
+from app.modules.wealth.services.operation_import.importer import forget_asset
 from app.modules.wealth.services.pricing import refresh_all_asset_prices
 
 
-def _sync_valuation(db: Session, item: Asset, _action: str) -> None:
+def _sync_valuation(db: Session, item: Asset, action: str) -> None:
+    if action == "delete":
+        forget_asset(db, item.id)  # its operations stay, no longer matched to it
     sync_account_valuation_from_holdings(db, item.account_id)
 
 

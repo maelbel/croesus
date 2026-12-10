@@ -4,6 +4,12 @@ from app.modules.wealth.models.currency import Currency
 from app.modules.wealth.models.fx_rate_cache import FxRateCache
 from app.modules.wealth.models.liability import Liability, LiabilityType
 from app.modules.wealth.models.liability_balance import LiabilityBalance
+from app.modules.wealth.models.operation import (
+    InvestmentOperation,
+    OperationCsvLayout,
+    OperationImport,
+    OperationType,
+)
 from app.modules.wealth.models.position_import import PositionCsvLayout, PositionImport
 from app.modules.wealth.models.price_cache import PriceCache
 from app.modules.wealth.models.price_history import PriceHistory, PriceSeries
@@ -16,9 +22,13 @@ __all__ = [
     "AssetClass",
     "Currency",
     "FxRateCache",
+    "InvestmentOperation",
     "Liability",
     "LiabilityBalance",
     "LiabilityType",
+    "OperationCsvLayout",
+    "OperationImport",
+    "OperationType",
     "PositionCsvLayout",
     "PositionImport",
     "PriceCache",

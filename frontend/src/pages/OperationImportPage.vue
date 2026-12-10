@@ -1,0 +1,89 @@
+<script setup lang="ts">
+import { computed, onUnmounted, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { onBeforeRouteLeave, useRouter } from 'vue-router'
+import { useAccountsStore } from '../stores/accounts'
+import { useOperationImportStore } from '../stores/operationImport'
+import { canImportBrokerFiles } from '../lib/positionImport'
+import ImportSteps from '../components/cashflow/import/ImportSteps.vue'
+import BrokerFileStep from '../components/accounts/brokerImport/BrokerFileStep.vue'
+import OperationColumnsStep from '../components/accounts/operationImport/OperationColumnsStep.vue'
+import OperationReviewStep from '../components/accounts/operationImport/OperationReviewStep.vue'
+import OperationSavedStep from '../components/accounts/operationImport/OperationSavedStep.vue'
+
+// An investment account's "Import operations": a broker's history file in the import's steps —
+// File chosen, Columns (CSV only), Review, Saved. The file stays in memory for the flow only:
+// Cancel, leaving the page or reloading it drops it, and nothing is saved before Save.
+const props = defineProps<{ id: string }>()
+
+const { t } = useI18n()
+const router = useRouter()
+const accountsStore = useAccountsStore()
+const flow = useOperationImportStore()
+
+const account = computed(() => accountsStore.accounts.find((a) => a.id === Number(props.id)) ?? null)
+const accountRoute = computed(() => ({ name: 'account', params: { id: props.id } }))
+
+watch(
+  () => props.id,
+  (id) => flow.start(Number(id)),
+  { immediate: true },
+)
+// Not an account a broker's file can be imported into.
+watch(account, (found) => {
+  if (found && !canImportBrokerFiles(found)) router.replace(accountRoute.value)
+})
+
+onBeforeRouteLeave(() => flow.reset())
+onUnmounted(() => flow.reset())
+
+function cancel() {
+  router.push(accountRoute.value)
+}
+
+const heading = computed(() => {
+  const name = account.value?.name ?? ''
+  switch (flow.step) {
+    case 'columns':
+      return { title: t('importFlow.columnsTitle'), intro: t('operationImport.columnsIntro', { account: name }) }
+    case 'review':
+      return { title: t('importFlow.reviewTitle'), intro: t('operationImport.reviewIntro', { account: name }) }
+    case 'saved':
+      return { title: t('importFlow.savedHeading'), intro: '' }
+    default:
+      return { title: t('operationImport.fileHeading'), intro: t('operationImport.fileIntro', { account: name }) }
+  }
+})
+</script>
+
+<template>
+  <div class="flex flex-col gap-6">
+    <div>
+      <RouterLink :to="accountRoute" class="text-sm font-bold text-primary no-underline hover:text-(--app-link-hover)">
+        ← {{ account?.name ?? t('router.accounts.title') }}
+      </RouterLink>
+      <h1 class="mt-2.5 text-[32px] leading-[1.15] font-extrabold tracking-[-0.02em] sm:text-[40px]">{{ heading.title }}</h1>
+      <p v-if="heading.intro" class="mt-1.5 text-[15px] text-muted">
+        <span v-if="flow.file && flow.step === 'columns'" class="font-mono text-highlighted">{{ flow.file.name }}</span>
+        {{ heading.intro }}
+      </p>
+    </div>
+
+    <ImportSteps :step="flow.step" :format="flow.format" />
+
+    <BrokerFileStep
+      v-if="flow.step === 'file'"
+      v-model:file="flow.file"
+      :busy="flow.busy"
+      :error="flow.error"
+      :drop-title="t('operationImport.dropTitle')"
+      :drop-hint="t('operationImport.dropHint')"
+      :hint="t('operationImport.fileHint')"
+      @continue="flow.read()"
+      @cancel="cancel"
+    />
+    <OperationColumnsStep v-else-if="flow.step === 'columns'" :account-name="account?.name ?? ''" :currency="account?.currency" @cancel="cancel" />
+    <OperationReviewStep v-else-if="flow.step === 'review' && account" :account="account" @cancel="cancel" />
+    <OperationSavedStep v-else-if="flow.step === 'saved' && flow.saved" :saved="flow.saved" :account-name="account?.name ?? ''" />
+  </div>
+</template>
