@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
-import type { Account, PositionImport } from '../../../api/types'
-import { useDeleteAction } from '../../../composables/useDeleteAction'
+import type { Account } from '../../../api/types'
+import { usePositionImportUndo } from '../../../composables/usePositionImportUndo'
 import { formatDate } from '../../../lib/format'
 import { formatLabel } from '../../../lib/imports'
 import { usePositionImportStore } from '../../../stores/positionImport'
@@ -14,7 +14,7 @@ const props = defineProps<{ account: Account }>()
 
 const { t } = useI18n()
 const flow = usePositionImportStore()
-const confirmUndo = useDeleteAction('import')
+const undo = usePositionImportUndo()
 
 watch(
   () => props.account.id,
@@ -33,10 +33,6 @@ const rows = computed(() =>
     ].join(' · '),
   })),
 )
-
-function undo(record: PositionImport) {
-  return confirmUndo(t('positionImport.undoConfirm', { file: record.file_name }), () => flow.undo(record))
-}
 </script>
 
 <template>

@@ -47,12 +47,12 @@ export const routes: RouteRecordRaw[] = [
     meta: { kicker: 'router.accounts.kicker', title: 'router.accounts.title' },
   },
   {
-    // An investment account's "Import positions": a broker's positions file, in steps.
+    // An investment account's "Import positions": a broker's positions file, in steps. The page
+    // draws its own heading, like the bank import.
     path: '/accounts/:id/import-positions',
     name: 'account-import-positions',
     component: () => import('../pages/PositionImportPage.vue'),
     props: true,
-    meta: { kicker: 'router.accounts.kicker', title: 'positionImport.pageTitle' },
   },
   {
     // Each section is its own route; /cashflow (and an older ?tab= link) lands on one of them.

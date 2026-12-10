@@ -14,7 +14,7 @@ const flow = usePositionImportStore()
 
 <template>
   <div class="flex flex-col gap-6">
-    <ImportDropZone v-if="!flow.file" @file="flow.file = $event" />
+    <ImportDropZone v-if="!flow.file" :title="t('positionImport.dropTitle')" :hint="t('positionImport.dropHint')" @file="flow.file = $event" />
     <section v-else :aria-label="t('importFlow.fileTitle')" class="neu-surface flex flex-wrap items-center gap-4 bg-default px-6 py-5">
       <span aria-hidden="true" class="flex size-12 flex-none items-center justify-center rounded-[14px] bg-accented text-primary">
         <UIcon name="i-lucide-file-text" class="size-5.5" />

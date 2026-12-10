@@ -6,6 +6,8 @@ import { IMPORT_EXTENSIONS, isImportFile } from '../../lib/imports'
 
 // "Drop a bank export here", as the Imports artboard draws it: drop a file on the card, or choose
 // one. Either way the file goes to the import (`file`), which previews it before anything is saved.
+// `title` and `hint` (already translated) replace the bank file's words, for another kind of file.
+const props = defineProps<{ title?: string; hint?: string }>()
 const emit = defineEmits<{ file: [file: File] }>()
 
 const { t } = useI18n()
@@ -48,8 +50,8 @@ function onPicked(event: Event) {
       <UIcon name="i-lucide-download" class="size-6.5" />
     </span>
     <div class="min-w-0 flex-[1_1_320px]">
-      <h2 id="import-drop-title" class="text-lg font-extrabold">{{ t('imports.dropTitle') }}</h2>
-      <p class="mt-0.5 text-sm text-muted">{{ t('imports.dropHint') }}</p>
+      <h2 id="import-drop-title" class="text-lg font-extrabold">{{ props.title ?? t('imports.dropTitle') }}</h2>
+      <p class="mt-0.5 text-sm text-muted">{{ props.hint ?? t('imports.dropHint') }}</p>
     </div>
     <UButton class="min-h-11 rounded-full px-4.5 font-extrabold" @click="input?.click()">{{ t('imports.chooseFile') }}</UButton>
     <input ref="input" type="file" :accept="IMPORT_EXTENSIONS.join(',')" class="sr-only" tabindex="-1" aria-hidden="true" @change="onPicked">
