@@ -494,6 +494,18 @@
           "asset_class": {
             "$ref": "#/components/schemas/AssetClass"
           },
+          "isin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "ISIN; position imports match holdings on it first",
+            "title": "Isin"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -576,6 +588,18 @@
             "title": "Id",
             "type": "integer"
           },
+          "isin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "ISIN; position imports match holdings on it first",
+            "title": "Isin"
+          },
           "name": {
             "title": "Name",
             "type": "string"
@@ -645,6 +669,17 @@
                 "type": "null"
               }
             ]
+          },
+          "isin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Isin"
           },
           "name": {
             "anyOf": [
@@ -1209,6 +1244,47 @@
         "title": "Body_create_import_cashflow_imports_post",
         "type": "object"
       },
+      "Body_create_position_import_accounts__account_id__position_imports_post": {
+        "properties": {
+          "csv_layout": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "JSON PositionCsvLayout; required for a CSV file",
+            "title": "Csv Layout"
+          },
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          },
+          "remember_layout": {
+            "default": true,
+            "description": "Keep the CSV layout for the account's next file",
+            "title": "Remember Layout",
+            "type": "boolean"
+          },
+          "remove_ids": {
+            "default": [],
+            "description": "Holdings missing from the file to remove; any other missing holding is kept",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Remove Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_create_position_import_accounts__account_id__position_imports_post",
+        "type": "object"
+      },
       "Body_inspect_import_cashflow_imports_inspect_post": {
         "properties": {
           "account_id": {
@@ -1246,6 +1322,20 @@
         "title": "Body_inspect_import_cashflow_imports_inspect_post",
         "type": "object"
       },
+      "Body_inspect_positions_accounts__account_id__position_imports_inspect_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_inspect_positions_accounts__account_id__position_imports_inspect_post",
+        "type": "object"
+      },
       "Body_preview_import_cashflow_imports_preview_post": {
         "properties": {
           "account_id": {
@@ -1281,6 +1371,32 @@
           "file"
         ],
         "title": "Body_preview_import_cashflow_imports_preview_post",
+        "type": "object"
+      },
+      "Body_preview_positions_accounts__account_id__position_imports_preview_post": {
+        "properties": {
+          "csv_layout": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "JSON PositionCsvLayout; required for a CSV file",
+            "title": "Csv Layout"
+          },
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_preview_positions_accounts__account_id__position_imports_preview_post",
         "type": "object"
       },
       "BudgetLineRead": {
@@ -2720,6 +2836,152 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "HoldingChange": {
+        "description": "One holding in the file, and what saving does to it.",
+        "properties": {
+          "asset_class": {
+            "$ref": "#/components/schemas/AssetClass"
+          },
+          "asset_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The holding it updates; null when it is added",
+            "title": "Asset Id"
+          },
+          "isin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Isin"
+          },
+          "matched_by": {
+            "anyOf": [
+              {
+                "enum": [
+                  "isin",
+                  "symbol",
+                  "name"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Matched By"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "previous_quantity": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Quantity"
+          },
+          "previous_unit_cost": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Previous Unit Cost"
+          },
+          "price": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The file's price, used until prices are fetched",
+            "title": "Price"
+          },
+          "quantity": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Quantity",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "added",
+              "changed",
+              "unchanged"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "symbol": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Symbol"
+          },
+          "unit_cost": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Unit Cost",
+            "type": "string"
+          },
+          "unit_cost_from_price": {
+            "description": "The file gives no unit cost, so a new holding's cost is set to the file's price",
+            "title": "Unit Cost From Price",
+            "type": "boolean"
+          },
+          "unpriced": {
+            "description": "No market price can be fetched for it: it has an ISIN but no symbol",
+            "title": "Unpriced",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "status",
+          "asset_id",
+          "matched_by",
+          "name",
+          "isin",
+          "symbol",
+          "asset_class",
+          "quantity",
+          "unit_cost",
+          "unit_cost_from_price",
+          "price",
+          "previous_quantity",
+          "previous_unit_cost",
+          "unpriced"
+        ],
+        "title": "HoldingChange",
+        "type": "object"
+      },
       "ImportPreview": {
         "properties": {
           "currency": {
@@ -3831,6 +4093,55 @@
         "title": "MessageRole",
         "type": "string"
       },
+      "MissingHolding": {
+        "description": "A holding of the account that isn't in the file. Removed only if the user ticks it.",
+        "properties": {
+          "asset_id": {
+            "title": "Asset Id",
+            "type": "integer"
+          },
+          "isin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Isin"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "quantity": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Quantity",
+            "type": "string"
+          },
+          "symbol": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Symbol"
+          }
+        },
+        "required": [
+          "asset_id",
+          "name",
+          "isin",
+          "symbol",
+          "quantity"
+        ],
+        "title": "MissingHolding",
+        "type": "object"
+      },
       "MonthStatsRead": {
         "properties": {
           "income": {
@@ -4332,6 +4643,430 @@
           "year"
         ],
         "title": "PerRules",
+        "type": "object"
+      },
+      "PositionCsvLayout": {
+        "description": "How to read one broker's CSV positions export. Columns are 0-based positions. A holding is\nidentified by its ISIN, its symbol or its name (in that order when matching), so the name is\nalways needed and an ISIN or symbol column is optional.",
+        "properties": {
+          "decimal_mark": {
+            "enum": [
+              ",",
+              "."
+            ],
+            "title": "Decimal Mark",
+            "type": "string"
+          },
+          "delimiter": {
+            "enum": [
+              ";",
+              ",",
+              "\t",
+              "|"
+            ],
+            "title": "Delimiter",
+            "type": "string"
+          },
+          "has_header": {
+            "default": true,
+            "title": "Has Header",
+            "type": "boolean"
+          },
+          "isin_column": {
+            "anyOf": [
+              {
+                "maximum": 200.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Isin Column"
+          },
+          "name_column": {
+            "maximum": 200.0,
+            "minimum": 0.0,
+            "title": "Name Column",
+            "type": "integer"
+          },
+          "price_column": {
+            "anyOf": [
+              {
+                "maximum": 200.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Market price, used until prices are fetched",
+            "title": "Price Column"
+          },
+          "quantity_column": {
+            "maximum": 200.0,
+            "minimum": 0.0,
+            "title": "Quantity Column",
+            "type": "integer"
+          },
+          "skip_rows": {
+            "default": 0,
+            "description": "Lines before the header (or the data)",
+            "maximum": 50.0,
+            "minimum": 0.0,
+            "title": "Skip Rows",
+            "type": "integer"
+          },
+          "symbol_column": {
+            "anyOf": [
+              {
+                "maximum": 200.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Symbol Column"
+          },
+          "unit_cost_column": {
+            "description": "Average unit cost (PRU)",
+            "maximum": 200.0,
+            "minimum": 0.0,
+            "title": "Unit Cost Column",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "delimiter",
+          "decimal_mark",
+          "name_column",
+          "quantity_column",
+          "unit_cost_column"
+        ],
+        "title": "PositionCsvLayout",
+        "type": "object"
+      },
+      "PositionCsvLayoutDraft": {
+        "description": "Settings guessed from a file. Any of them may be missing: the user completes the layout.",
+        "properties": {
+          "decimal_mark": {
+            "anyOf": [
+              {
+                "enum": [
+                  ",",
+                  "."
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decimal Mark"
+          },
+          "delimiter": {
+            "anyOf": [
+              {
+                "enum": [
+                  ";",
+                  ",",
+                  "\t",
+                  "|"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delimiter"
+          },
+          "has_header": {
+            "default": true,
+            "title": "Has Header",
+            "type": "boolean"
+          },
+          "isin_column": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Isin Column"
+          },
+          "name_column": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name Column"
+          },
+          "price_column": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Price Column"
+          },
+          "quantity_column": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Quantity Column"
+          },
+          "skip_rows": {
+            "default": 0,
+            "title": "Skip Rows",
+            "type": "integer"
+          },
+          "symbol_column": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Symbol Column"
+          },
+          "unit_cost_column": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit Cost Column"
+          }
+        },
+        "title": "PositionCsvLayoutDraft",
+        "type": "object"
+      },
+      "PositionFileInspection": {
+        "description": "What a file is, and for a CSV file, what it looks like before choosing how to read it.",
+        "properties": {
+          "column_count": {
+            "default": 0,
+            "title": "Column Count",
+            "type": "integer"
+          },
+          "detected": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PositionCsvLayoutDraft"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "format": {
+            "enum": [
+              "ofx",
+              "csv"
+            ],
+            "title": "Format",
+            "type": "string"
+          },
+          "rows": {
+            "description": "The first lines, split into cells",
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "saved_layout": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PositionCsvLayout"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "saved_layout_fits": {
+            "default": false,
+            "title": "Saved Layout Fits",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "format"
+        ],
+        "title": "PositionFileInspection",
+        "type": "object"
+      },
+      "PositionImportPreview": {
+        "properties": {
+          "added_count": {
+            "title": "Added Count",
+            "type": "integer"
+          },
+          "changed_count": {
+            "title": "Changed Count",
+            "type": "integer"
+          },
+          "currency": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency"
+          },
+          "format": {
+            "title": "Format",
+            "type": "string"
+          },
+          "holdings": {
+            "items": {
+              "$ref": "#/components/schemas/HoldingChange"
+            },
+            "title": "Holdings",
+            "type": "array"
+          },
+          "missing": {
+            "items": {
+              "$ref": "#/components/schemas/MissingHolding"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "rejected": {
+            "items": {
+              "$ref": "#/components/schemas/RejectedPosition"
+            },
+            "title": "Rejected",
+            "type": "array"
+          },
+          "rejected_count": {
+            "title": "Rejected Count",
+            "type": "integer"
+          },
+          "unchanged_count": {
+            "title": "Unchanged Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "format",
+          "currency",
+          "added_count",
+          "changed_count",
+          "unchanged_count",
+          "rejected_count",
+          "holdings",
+          "missing",
+          "rejected"
+        ],
+        "title": "PositionImportPreview",
+        "type": "object"
+      },
+      "PositionImportRead": {
+        "properties": {
+          "account_id": {
+            "title": "Account Id",
+            "type": "integer"
+          },
+          "added_count": {
+            "title": "Added Count",
+            "type": "integer"
+          },
+          "can_undo": {
+            "title": "Can Undo",
+            "type": "boolean"
+          },
+          "changed_count": {
+            "title": "Changed Count",
+            "type": "integer"
+          },
+          "file_name": {
+            "title": "File Name",
+            "type": "string"
+          },
+          "format": {
+            "title": "Format",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "imported_at": {
+            "format": "date-time",
+            "title": "Imported At",
+            "type": "string"
+          },
+          "rejected_count": {
+            "title": "Rejected Count",
+            "type": "integer"
+          },
+          "removed_count": {
+            "title": "Removed Count",
+            "type": "integer"
+          },
+          "unchanged_count": {
+            "title": "Unchanged Count",
+            "type": "integer"
+          },
+          "undone_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Undone At"
+          }
+        },
+        "required": [
+          "id",
+          "account_id",
+          "file_name",
+          "format",
+          "added_count",
+          "changed_count",
+          "removed_count",
+          "unchanged_count",
+          "rejected_count",
+          "imported_at",
+          "can_undo",
+          "undone_at"
+        ],
+        "title": "PositionImportRead",
         "type": "object"
       },
       "PreviewRow": {
@@ -5258,6 +5993,19 @@
           }
         },
         "title": "RecurringUpdate",
+        "type": "object"
+      },
+      "RejectedPosition": {
+        "properties": {
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "RejectedPosition",
         "type": "object"
       },
       "RepaymentSet": {
@@ -7111,6 +7859,255 @@
         "summary": "Create Item",
         "tags": [
           "accounts"
+        ]
+      }
+    },
+    "/accounts/{account_id}/position-imports": {
+      "get": {
+        "description": "The account's past positions imports, newest first, undone ones included.",
+        "operationId": "list_position_imports_accounts__account_id__position_imports_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "title": "Account Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PositionImportRead"
+                  },
+                  "title": "Response List Position Imports Accounts  Account Id  Position Imports Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List Position Imports",
+        "tags": [
+          "position-imports"
+        ]
+      },
+      "post": {
+        "description": "Update the account's holdings from an OFX, QFX or CSV positions file. Holdings missing\nfrom the file are only removed when listed in remove_ids.",
+        "operationId": "create_position_import_accounts__account_id__position_imports_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "title": "Account Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_create_position_import_accounts__account_id__position_imports_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PositionImportRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Position Import",
+        "tags": [
+          "position-imports"
+        ]
+      }
+    },
+    "/accounts/{account_id}/position-imports/inspect": {
+      "post": {
+        "description": "Whether the file is OFX or CSV. For CSV: its first lines split into cells, the settings\nCroesus guesses, and the layout saved for this account (if it still fits this file).",
+        "operationId": "inspect_positions_accounts__account_id__position_imports_inspect_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "title": "Account Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_inspect_positions_accounts__account_id__position_imports_inspect_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PositionFileInspection"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Inspect Positions",
+        "tags": [
+          "position-imports"
+        ]
+      }
+    },
+    "/accounts/{account_id}/position-imports/preview": {
+      "post": {
+        "description": "What importing this positions file would change, without saving anything: holdings\nadded, changed (quantity, unit cost) or unchanged, and those missing from the file. The file\nisn't kept: send it again to confirm.",
+        "operationId": "preview_positions_accounts__account_id__position_imports_preview_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "title": "Account Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_preview_positions_accounts__account_id__position_imports_preview_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PositionImportPreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Positions",
+        "tags": [
+          "position-imports"
+        ]
+      }
+    },
+    "/accounts/{account_id}/position-imports/{import_id}": {
+      "delete": {
+        "description": "Undo an import: the account's holdings go back to what they were before it, even if edited\nsince. Only within 30 days, and only the account's most recent import still in place.",
+        "operationId": "undo_position_import_accounts__account_id__position_imports__import_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "title": "Account Id",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "path",
+            "name": "import_id",
+            "required": true,
+            "schema": {
+              "title": "Import Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Undo Position Import",
+        "tags": [
+          "position-imports"
         ]
       }
     },

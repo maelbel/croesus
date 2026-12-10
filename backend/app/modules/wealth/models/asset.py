@@ -28,6 +28,8 @@ class Asset(Owned, Base):
     account_id: Mapped[int] = mapped_column(ForeignKey("accounts.id"))
     name: Mapped[str] = mapped_column(String(255))
     symbol: Mapped[str | None] = mapped_column(String(20), default=None)
+    # The security's ISIN, as a broker file gives it; position imports match holdings on it first.
+    isin: Mapped[str | None] = mapped_column(String(12), default=None, index=True)
     asset_class: Mapped[AssetClass] = mapped_column(Enum(AssetClass))
     quantity: Mapped[Decimal] = mapped_column(Numeric(20, 8))
     unit_cost: Mapped[Decimal] = mapped_column(Numeric(14, 4))
