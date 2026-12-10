@@ -5009,6 +5009,11 @@
             ],
             "title": "File Balance Date"
           },
+          "has_anchor": {
+            "default": false,
+            "title": "Has Anchor",
+            "type": "boolean"
+          },
           "import_id": {
             "anyOf": [
               {

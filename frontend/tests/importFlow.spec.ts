@@ -45,7 +45,7 @@ function preview(patch: Partial<ImportPreview> = {}): ImportPreview {
     duplicate_count: 0,
     rejected_count: 0,
     rows: [row()],
-    reconciliation: { status: 'no_file_balance', file_balance: null, file_balance_date: null, ledger_balance: null, difference: null, import_id: null },
+    reconciliation: { status: 'no_file_balance', file_balance: null, file_balance_date: null, ledger_balance: null, difference: null, import_id: null, has_anchor: false },
     date_from: '2026-10-01',
     date_to: '2026-10-31',
     sorted_by_rules: 0,
@@ -175,7 +175,7 @@ describe('the flow', () => {
     vi.spyOn(cashflow, 'inspectImport').mockResolvedValue(OFX)
     vi.spyOn(cashflow, 'previewImport').mockResolvedValue(
       preview({
-        reconciliation: { status: 'no_anchor', file_balance: '1519.22', file_balance_date: '2026-10-31', ledger_balance: null, difference: null, import_id: null },
+        reconciliation: { status: 'no_anchor', file_balance: '1519.22', file_balance_date: '2026-10-31', ledger_balance: null, difference: null, import_id: null, has_anchor: false },
       }),
     )
     vi.spyOn(cashflow, 'commitImport').mockResolvedValue({ new_count: 2 } as BankImport)

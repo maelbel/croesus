@@ -144,6 +144,9 @@ class Reconciliation:
     ledger_balance: Decimal | None = None
     difference: Decimal | None = None
     import_id: int | None = None
+    # Whether the account has a manual valuation to start its ledger from. Without one no balance
+    # is derived, whatever the status (a file without a balance can't offer one either).
+    has_anchor: bool = False
 
 
 def reconcile(
@@ -155,8 +158,9 @@ def reconcile(
 ) -> Reconciliation:
     """Compare a bank file's closing balance with what the ledger says for that day. Only ever
     reports a difference; nothing is corrected."""
+    has_anchor = bool(anchors)
     if file_balance is None or file_balance_date is None:
-        return Reconciliation(status="no_file_balance")
+        return Reconciliation(status="no_file_balance", has_anchor=has_anchor)
     ledger = balance_on(file_balance_date, anchors, movements)
     if ledger is None:
         return Reconciliation(
@@ -170,6 +174,7 @@ def reconcile(
         ledger_balance=ledger,
         difference=difference,
         import_id=import_id,
+        has_anchor=has_anchor,
     )
 
 
@@ -183,7 +188,7 @@ def account_reconciliation(db: Session, account_id: int) -> Reconciliation:
         .first()
     )
     if latest is None:
-        return Reconciliation(status="no_file_balance")
+        return Reconciliation(status="no_file_balance", has_anchor=bool(manual_anchors(db, account_id)))
     return reconcile(
         latest.balance,
         latest.balance_date,

@@ -1,4 +1,4 @@
-import type { Account, AccountType, Asset, LiabilityType } from '../api/types'
+import type { Account, AccountType, Asset, LiabilityType, Reconciliation } from '../api/types'
 import type { MonthTotals } from './cashflow'
 
 // The Accounts page, as the Wealth › Accounts artboard draws it: the accounts grouped by kind, each
@@ -163,4 +163,19 @@ export function holdingsSummary(assets: Pick<Asset, 'asset_class' | 'symbol' | '
   const sources = [...new Set(priced.map((asset): PriceSource => (asset.asset_class === 'crypto' ? 'coingecko' : 'yahoo')))].sort()
   const refreshedAt = priced.map((asset) => asset.price_updated_at).filter((at): at is string => at !== null).sort().at(-1) ?? null
   return { count: assets.length, sources, refreshedAt }
+}
+
+/** What a cash account's details say about its starting balance. Without a manual valuation no
+ * balance is derived from the ledger, so the account would show 0 next to its transactions:
+ * - `fileBalance`: the latest bank file has a balance, offered as the starting one;
+ * - `ask`: there's none to offer, so the user is asked to enter one;
+ * - `null`: nothing to say (a starting balance exists, no transactions yet, or not loaded). */
+export type StartingBalancePrompt = 'fileBalance' | 'ask' | null
+
+export function startingBalancePrompt(reconciliation: Reconciliation | null, hasTransactions: boolean): StartingBalancePrompt {
+  if (!reconciliation) return null
+  if (reconciliation.status === 'no_anchor' && reconciliation.file_balance !== null && reconciliation.file_balance_date !== null) {
+    return 'fileBalance'
+  }
+  return !reconciliation.has_anchor && hasTransactions ? 'ask' : null
 }
