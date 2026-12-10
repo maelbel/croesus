@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { CsvLayoutDraft, Currency } from '../../../api/types'
 import { useImportFlowStore } from '../../../stores/importFlow'
-import { firstRejection, missingChoices } from '../../../lib/csvLayout'
+import { CASH_COLUMNS, firstRejection, missingChoices } from '../../../lib/csvLayout'
 import { formatCurrency, formatDate } from '../../../lib/format'
 import CsvMappingForm from '../CsvMappingForm.vue'
 
@@ -82,6 +82,7 @@ const canContinue = computed(() => flow.check !== null && !missing.value.length 
     <CsvMappingForm
       v-if="flow.draft && flow.inspection"
       :model-value="flow.draft"
+      :mapping="CASH_COLUMNS"
       :rows="flow.inspection.rows"
       :column-count="flow.inspection.column_count"
       @update:model-value="updateDraft"

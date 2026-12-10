@@ -1,4 +1,25 @@
-import type { CsvLayout, CsvLayoutDraft, FileInspection } from '../api/types'
+import type { CsvDateFormat, CsvDecimalMark, CsvDelimiter, CsvLayout, CsvLayoutDraft, FileInspection } from '../api/types'
+
+/** What every CSV layout being chosen has, whatever the file holds (bank rows, broker positions).
+ * A layout that reads dates also has a date format. */
+export interface CsvDraftBase {
+  delimiter: CsvDelimiter | null
+  decimal_mark: CsvDecimalMark | null
+  date_format?: CsvDateFormat | null
+  skip_rows: number
+  has_header: boolean
+}
+
+/** How the column mapping form gives columns their roles, for one kind of file. */
+export interface ColumnMapping<Draft extends CsvDraftBase, Role extends string = string> {
+  roles: readonly Role[]
+  roleOf: (draft: Draft, column: number) => Role
+  withRole: (draft: Draft, column: number, role: Role) => Draft
+  /** The role's name, as a translation key. */
+  labelKey: (role: Role) => string
+  /** What the file needs, shown above the columns, as a translation key. */
+  hintKey: string
+}
 
 export const COLUMN_ROLES = ['ignore', 'date', 'label', 'amount', 'debit', 'credit', 'balance'] as const
 export type ColumnRole = (typeof COLUMN_ROLES)[number]
@@ -60,6 +81,15 @@ export function withColumnRole(draft: CsvLayoutDraft, column: number, role: Colu
   return next
 }
 
+/** A bank file's columns: date, label(s) and amount(s). */
+export const CASH_COLUMNS: ColumnMapping<CsvLayoutDraft, ColumnRole> = {
+  roles: COLUMN_ROLES,
+  roleOf: columnRole,
+  withRole: withColumnRole,
+  labelKey: (role) => `csv.role_${role}`,
+  hintKey: 'csv.columnsHint',
+}
+
 /** What still needs choosing before the file can be read, as translation keys. */
 export function missingChoices(draft: CsvLayoutDraft): string[] {
   const missing: string[] = []
@@ -87,7 +117,7 @@ export function columnLetter(index: number): string {
 }
 
 /** Column titles for the mapping grid: the file's own header when it has one, else its letter. */
-export function columnTitles(rows: string[][], draft: CsvLayoutDraft, columnCount: number): string[] {
+export function columnTitles(rows: string[][], draft: CsvDraftBase, columnCount: number): string[] {
   const header = draft.has_header ? rows[draft.skip_rows] : undefined
   return Array.from({ length: columnCount }, (_, i) => header?.[i]?.trim() || columnLetter(i))
 }

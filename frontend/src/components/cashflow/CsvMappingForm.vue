@@ -1,25 +1,27 @@
-<script setup lang="ts">
+<script setup lang="ts" generic="Draft extends CsvDraftBase, Role extends string">
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-import { CSV_DATE_FORMATS, CSV_DECIMAL_MARKS, CSV_DELIMITERS, type CsvLayoutDraft } from '../../api/types'
-import { COLUMN_ROLES, columnLetter, columnRole, columnTitles, withColumnRole, type ColumnRole } from '../../lib/csvLayout'
+import { CSV_DATE_FORMATS, CSV_DECIMAL_MARKS, CSV_DELIMITERS } from '../../api/types'
+import { columnLetter, columnTitles, type ColumnMapping, type CsvDraftBase } from '../../lib/csvLayout'
 
 // How to read a CSV file, as the CSV column mapping artboard draws it: the separator, decimal mark
-// and date format as choices, then a role for each column ("Column A · “Date”") above the file's
-// own first lines. Lines before the header sit behind "Change", as they rarely need it. Cell text
-// comes from the bank and is rendered as plain text only. Without rows (editing a saved layout),
-// only the columns' roles show.
+// and (for a file with dates) date format as choices, then a role for each column ("Column A ·
+// “Date”") above the file's own first lines. The roles depend on what the file holds, as `mapping`
+// says: bank rows (CASH_COLUMNS) or broker positions. Lines before the header sit behind "Change",
+// as they rarely need it. Cell text comes from the file and is rendered as plain text only. Without
+// rows (editing a saved layout), only the columns' roles show.
 const props = defineProps<{
-  modelValue: CsvLayoutDraft
+  modelValue: Draft
+  mapping: ColumnMapping<Draft, Role>
   rows: string[][]
   columnCount: number
 }>()
 
-const emit = defineEmits<{ 'update:modelValue': [value: CsvLayoutDraft] }>()
+const emit = defineEmits<{ 'update:modelValue': [value: Draft] }>()
 
 const { t } = useI18n()
 
-function update(patch: Partial<CsvLayoutDraft>) {
+function update(patch: Partial<CsvDraftBase>) {
   emit('update:modelValue', { ...props.modelValue, ...patch })
 }
 
@@ -36,20 +38,24 @@ const groups = computed(() => [
     label: t('csv.decimalMark'),
     options: CSV_DECIMAL_MARKS.map((value) => ({ value, text: value === ',' ? '1 234,56' : '1,234.56', title: value === ',' ? t('csv.decimalComma') : t('csv.decimalDot') })),
   },
-  {
-    key: 'date_format' as const,
-    label: t('csv.dateFormat'),
-    options: CSV_DATE_FORMATS.map((value) => ({ value, text: value, title: value })),
-  },
+  ...('date_format' in props.modelValue
+    ? [
+        {
+          key: 'date_format' as const,
+          label: t('csv.dateFormat'),
+          options: CSV_DATE_FORMATS.map((value) => ({ value, text: value, title: value })),
+        },
+      ]
+    : []),
 ])
 
-const roleOptions = computed(() => COLUMN_ROLES.map((value) => ({ value, label: t(`csv.role_${value}`) })))
+const roleOptions = computed(() => props.mapping.roles.map((value) => ({ value, label: t(props.mapping.labelKey(value)) })))
 
 const columns = computed(() => {
   const titles = columnTitles(props.rows, props.modelValue, props.columnCount)
   return titles.map((title, index) => {
     const letter = columnLetter(index)
-    return { index, role: columnRole(props.modelValue, index), label: title === letter ? t('csv.columnLetter', { letter }) : t('csv.columnNamed', { letter, header: title }) }
+    return { index, role: props.mapping.roleOf(props.modelValue, index), label: title === letter ? t('csv.columnLetter', { letter }) : t('csv.columnNamed', { letter, header: title }) }
   })
 })
 
@@ -64,8 +70,8 @@ const headerSummary = computed(() => {
   return parts.join(' · ')
 })
 
-function setRole(column: number, role: ColumnRole) {
-  emit('update:modelValue', withColumnRole(props.modelValue, column, role))
+function setRole(column: number, role: Role) {
+  emit('update:modelValue', props.mapping.withRole(props.modelValue, column, role))
 }
 </script>
 
@@ -112,7 +118,7 @@ function setRole(column: number, role: ColumnRole) {
 
     <section aria-labelledby="csv-columns-title" class="neu-surface overflow-hidden bg-default">
       <h2 id="csv-columns-title" class="px-6 pt-4.5 pb-1 text-lg font-extrabold">{{ t('csv.columnsTitle') }}</h2>
-      <p class="px-6 pb-3 text-sm text-muted">{{ t('csv.columnsHint') }}</p>
+      <p class="px-6 pb-3 text-sm text-muted">{{ t(mapping.hintKey) }}</p>
       <div class="overflow-x-auto">
         <table class="w-full border-collapse text-[13px]" :style="{ minWidth: `${Math.max(columnCount * 164, 320)}px` }">
           <thead>
@@ -125,7 +131,7 @@ function setRole(column: number, role: ColumnRole) {
                   :items="roleOptions"
                   class="w-full min-w-32"
                   :ui="{ base: column.role === 'ignore' ? 'min-h-11 font-bold text-muted' : 'min-h-11 font-bold ring-primary' }"
-                  @update:model-value="setRole(column.index, $event as ColumnRole)"
+                  @update:model-value="setRole(column.index, $event as Role)"
                 />
               </th>
             </tr>

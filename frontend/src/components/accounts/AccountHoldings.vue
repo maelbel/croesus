@@ -8,10 +8,13 @@ import { useAssetsStore } from '../../stores/assets'
 import { useCrudForm } from '../../composables/useCrudForm'
 import { useDeleteAction } from '../../composables/useDeleteAction'
 import { deltaColorClass, formatCurrency, formatDate, formatSignedCurrency } from '../../lib/format'
+import { canImportPositions } from '../../lib/positionImport'
 import EllipsisMenu from '../EllipsisMenu.vue'
+import PositionImportsList from './positionImport/PositionImportsList.vue'
 
 // An account's holdings, edited at the end of its details (closed by default): add, edit, remove,
-// and refresh prices. The value they give the account is summarized above, as the artboard draws it.
+// refresh prices, and for an investment account, import them from a broker's file (with that
+// account's past imports). The value they give the account is summarized above, as the artboard draws it.
 const props = defineProps<{ account: Account }>()
 
 const { t } = useI18n()
@@ -41,16 +44,17 @@ const assetClassOptions = computed(() => ASSET_CLASSES.map((value) => ({ label: 
 type AssetFormValues = Omit<AssetCreate, 'account_id'>
 const form = useCrudForm<Asset, AssetFormValues, AssetUpdate>({
   entityKey: 'holding',
-  createDefaults: () => ({ name: '', symbol: null, asset_class: 'stock', quantity: '', unit_cost: '' }),
+  createDefaults: () => ({ name: '', symbol: null, isin: null, asset_class: 'stock', quantity: '', unit_cost: '' }),
   toFormValues: (asset) => ({
     name: asset.name,
     symbol: asset.symbol,
+    isin: asset.isin,
     asset_class: asset.asset_class,
     quantity: asset.quantity,
     unit_cost: asset.unit_cost,
   }),
-  create: (payload) => assetsStore.create({ ...payload, account_id: props.account.id }),
-  update: (id, payload) => assetsStore.update(id, payload),
+  create: (payload) => assetsStore.create({ ...payload, isin: payload.isin || null, account_id: props.account.id }),
+  update: (id, payload) => assetsStore.update(id, { ...payload, isin: payload.isin || null }),
 })
 watch(() => props.account.id, () => form.openCreate())
 
@@ -102,6 +106,18 @@ const columns = computed<TableColumn<Asset>[]>(() => [
     </button>
 
     <div v-if="open" class="flex flex-col gap-3.5 pt-2">
+      <div v-if="canImportPositions(account)" class="flex flex-wrap items-center justify-between gap-2">
+        <p class="text-[13px] text-muted">{{ t('positionImport.entryHint') }}</p>
+        <UButton
+          :to="{ name: 'account-import-positions', params: { id: account.id } }"
+          variant="outline"
+          color="neutral"
+          icon="i-lucide-file-up"
+          class="min-h-11 rounded-full px-4 font-bold"
+        >
+          {{ t('positionImport.entry') }}
+        </UButton>
+      </div>
       <UForm class="neu-inset flex flex-wrap items-end gap-3 p-4" @submit="form.submit()">
         <UFormField :label="t('accountDetail.fieldHoldingName')">
           <UInput v-model="form.state.form.name" :placeholder="t('accountDetail.fieldHoldingNamePlaceholder')" />
@@ -116,6 +132,9 @@ const columns = computed<TableColumn<Asset>[]>(() => [
             </span>
           </template>
           <UInput v-model="form.state.form.symbol" :placeholder="t('accountDetail.fieldSymbolPlaceholder')" class="w-full" />
+        </UFormField>
+        <UFormField :label="t('accountDetail.fieldIsin')" class="w-40">
+          <UInput v-model="form.state.form.isin" :placeholder="t('accountDetail.fieldIsinPlaceholder')" class="w-full font-mono" />
         </UFormField>
         <UFormField :label="t('accountDetail.fieldClass')">
           <USelect v-model="form.state.form.asset_class" :items="assetClassOptions" class="w-36" />
@@ -191,6 +210,8 @@ const columns = computed<TableColumn<Asset>[]>(() => [
         </UTable>
       </div>
       <p v-else class="text-sm text-muted">{{ t('accountDetail.emptyHoldingsDescription') }}</p>
+
+      <PositionImportsList v-if="canImportPositions(account)" :account="account" />
     </div>
   </section>
 </template>
