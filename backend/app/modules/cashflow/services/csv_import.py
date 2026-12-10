@@ -7,28 +7,33 @@ Strict by design: a value that doesn't fit the chosen layout is rejected with a 
 guessed at. In particular a decimal mark can't be mistaken for a thousands separator: thousands
 groups must have exactly 3 digits, so "12,50" read with a "." decimal mark is refused instead of
 becoming 1250, and a value that would also read as thousands with the other mark ("1.234" with
-".") is refused as ambiguous. Any other number of decimals is accepted ("10.000000", as some
-brokers write amounts) and rounded to the cent, half up.
+".") is refused as ambiguous (see app/platform/file_import/csv.py). Any other number of decimals
+is accepted ("10.000000", as some brokers write amounts) and rounded to the cent, half up.
 """
 
-import csv
-import io
 import re
 from datetime import UTC, date, datetime
-from decimal import ROUND_HALF_UP, Decimal, InvalidOperation
+from decimal import ROUND_HALF_UP, Decimal
 
 from app.modules.cashflow.schemas.csv import CsvLayout, CsvLayoutDraft, DateFormat
-from app.modules.cashflow.services.errors import ImportFileError
 from app.modules.cashflow.services.ofx import (
-    MAX_FILE_BYTES,
     MAX_TRANSACTIONS,
     ParsedTransaction,
     RejectedRow,
     Statement,
 )
+from app.platform.file_import.csv import (
+    INSPECT_ROWS,
+    CsvError,
+    decode_csv,
+    guess_delimiter,
+    inspect_rows,
+    parse_number,
+    split_rows,
+)
 
-INSPECT_ROWS = 20
-MAX_CELL_PREVIEW = 200
+__all__ = ["CsvError", "decode_csv", "detect_layout", "inspect_rows", "parse_amount", "parse_date", "read_csv"]
+
 DATE_RANGE_YEARS = 20
 
 DATE_FORMATS: dict[str, str] = {
@@ -40,75 +45,12 @@ DATE_FORMATS: dict[str, str] = {
     "mm/dd/yyyy": "%m/%d/%Y",
 }
 
-_SPACES = "   "
-_CURRENCY = re.compile(r"^(?:[€$£]|EUR|USD|GBP|CHF)\s*|\s*(?:[€$£]|EUR|USD|GBP|CHF)$", re.IGNORECASE)
-
-
-class CsvError(ImportFileError):
-    """The CSV file can't be imported with these settings. The message is shown to the user."""
-
-
-# --- Decoding and splitting --------------------------------------------------------------------
-
-
-def decode_csv(data: bytes) -> str:
-    if len(data) > MAX_FILE_BYTES:
-        raise CsvError(f"The file is larger than {MAX_FILE_BYTES // (1024 * 1024)} MB.")
-    if not data.strip():
-        raise CsvError("The file is empty.")
-    if b"\x00" in data:
-        raise CsvError("This doesn't look like a CSV file.")
-    if data.startswith(b"\xef\xbb\xbf"):
-        return data[3:].decode("utf-8", errors="strict")
-    try:
-        return data.decode("utf-8")
-    except UnicodeDecodeError:
-        return data.decode("cp1252", errors="replace")
-
-
-def split_rows(text: str, delimiter: str) -> list[list[str]]:
-    try:
-        return list(csv.reader(io.StringIO(text), delimiter=delimiter, strict=True))
-    except csv.Error as exc:
-        raise CsvError(f"The file isn't valid CSV ({exc}).") from None
-
 
 # --- Values ------------------------------------------------------------------------------------
 
 
 def parse_amount(raw: str, decimal_mark: str) -> Decimal:
-    value = raw.strip()
-    if not value:
-        raise ValueError("empty amount")
-    value = _CURRENCY.sub("", value).strip()
-    negative = False
-    if value.startswith("(") and value.endswith(")"):
-        negative, value = True, value[1:-1].strip()
-    if value.endswith("-"):
-        negative, value = True, value[:-1].strip()
-    if value[:1] in "+-":
-        negative, value = negative or value[0] == "-", value[1:].strip()
-
-    thousands = "." if decimal_mark == "," else ","
-    mark = re.escape(decimal_mark)
-    for separator in (thousands, *_SPACES):
-        sep = re.escape(separator)
-        if re.fullmatch(rf"\d{{1,3}}(?:{sep}\d{{3}})+(?:{mark}\d+)?", value):
-            value = value.replace(separator, "")
-            break
-    if not re.fullmatch(rf"\d+(?:{mark}\d+)?", value):
-        raise ValueError(f"{raw.strip()!r} isn't an amount with {decimal_mark!r} as decimal mark")
-    # "1.234" read with "." could be 1,234 written with "." as the thousands separator: refused
-    # rather than guessed. Neither "10.000000" nor "0.125" can be thousands, so they're read.
-    if re.fullmatch(rf"[1-9]\d{{0,2}}(?:{mark}\d{{3}})+", value):
-        raise ValueError(f"{raw.strip()!r} is ambiguous with {decimal_mark!r} as decimal mark (it could be thousands)")
-    try:
-        amount = Decimal(value.replace(decimal_mark, "."))
-    except InvalidOperation:
-        raise ValueError(f"{raw.strip()!r} isn't an amount") from None
-    if amount >= Decimal("1e12"):
-        raise ValueError(f"{raw.strip()!r} is out of range")
-    return (-amount if negative else amount).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
+    return parse_number(raw, decimal_mark).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
 
 def parse_date(raw: str, date_format: DateFormat, today: date | None = None) -> date:
@@ -216,20 +158,6 @@ _HEADER_HINTS = {
 }
 
 
-def _guess_delimiter(text: str) -> str:
-    lines = [line for line in text.splitlines()[:INSPECT_ROWS * 2] if line.strip()]
-    best, best_score = ";", -1
-    for delimiter in (";", "\t", ",", "|"):
-        counts = [len(row) for row in csv.reader(lines, delimiter=delimiter)]
-        if not counts:
-            continue
-        modal = max(set(counts), key=counts.count)
-        score = counts.count(modal) * (modal - 1)
-        if modal > 1 and score > best_score:
-            best, best_score = delimiter, score
-    return best
-
-
 def _role_from_header(cell: str) -> str | None:
     text = cell.strip().casefold()
     for role, hints in _HEADER_HINTS.items():
@@ -252,7 +180,7 @@ def _parses(values: list[str], parse) -> bool:
 
 def detect_layout(text: str, today: date | None = None) -> CsvLayoutDraft:
     """Best-effort guess at a layout. Anything uncertain is left empty for the user to choose."""
-    delimiter = _guess_delimiter(text)
+    delimiter = guess_delimiter(text)
     rows = [row for row in split_rows(text, delimiter)[: INSPECT_ROWS * 2]]
     widths = [len(row) for row in rows if any(c.strip() for c in row)]
     if not widths:
@@ -309,8 +237,3 @@ def _guess_decimal_mark(columns: list[list[str]]) -> str | None:
         if columns and all(_parses(values, lambda v, m=mark: parse_amount(v, m)) for values in columns):
             return mark
     return None
-
-
-def inspect_rows(text: str, delimiter: str) -> list[list[str]]:
-    rows = split_rows(text, delimiter)[:INSPECT_ROWS]
-    return [[cell[:MAX_CELL_PREVIEW] for cell in row] for row in rows]

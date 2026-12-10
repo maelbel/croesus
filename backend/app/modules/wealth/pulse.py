@@ -2,7 +2,7 @@
 
 from datetime import date, timedelta
 
-from sqlalchemy import func
+from sqlalchemy import func, or_
 from sqlalchemy.orm import Session
 
 from app.modules.wealth.models import Account, Asset, Valuation
@@ -17,11 +17,17 @@ def _account_params(account: Account) -> dict:
 
 
 def unpriced_holdings(db: Session, user_id: int) -> list[PulseItem]:
-    """Holdings with a ticker but no market price: their account is valued at cost instead."""
+    """Holdings that should have a market price but have none fetched: those with a ticker the
+    price job hasn't priced, and those with only an ISIN, which it can't price. Until then their
+    account is valued at the price their broker file gave, or at cost."""
     rows = (
         db.query(Account, func.count(Asset.id))
         .join(Asset, Asset.account_id == Account.id)
-        .filter(Account.user_id == user_id, Asset.symbol.isnot(None), Asset.symbol != "", Asset.current_price.is_(None))
+        .filter(
+            Account.user_id == user_id,
+            or_(Asset.symbol.isnot(None) & (Asset.symbol != ""), Asset.isin.isnot(None)),
+            Asset.price_updated_at.is_(None),
+        )
         .group_by(Account.id)
         .order_by(Account.name)
         .all()

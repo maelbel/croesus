@@ -1,5 +1,4 @@
 from dataclasses import asdict
-from pathlib import PurePath
 
 from fastapi import (
     APIRouter,
@@ -56,30 +55,14 @@ from app.modules.cashflow.services.ledger import (
     account_reconciliation,
     require_cash_account,
 )
-from app.modules.cashflow.services.ofx import MAX_FILE_BYTES
 from app.modules.wealth.models import Account
+from app.platform.file_import.uploads import (
+    IMPORT_RATE_LIMIT,
+    read_upload,
+    upload_file_name,
+)
 
 router = APIRouter(prefix="/cashflow", tags=["cashflow"])
-
-IMPORT_RATE_LIMIT = "30/minute"
-_MULTIPART_OVERHEAD = 64 * 1024
-_TOO_LARGE = f"The file is larger than {MAX_FILE_BYTES // (1024 * 1024)} MB."
-
-
-def _read_upload(request: Request, file: UploadFile) -> bytes:
-    # Refuse an obviously oversized request from its declared length before reading the file.
-    declared = request.headers.get("content-length", "")
-    if declared.isdigit() and int(declared) > MAX_FILE_BYTES + _MULTIPART_OVERHEAD:
-        raise HTTPException(status_code=413, detail=_TOO_LARGE)
-    data = file.file.read(MAX_FILE_BYTES + 1)
-    if len(data) > MAX_FILE_BYTES:
-        raise HTTPException(status_code=413, detail=_TOO_LARGE)
-    return data
-
-
-def _file_name(file: UploadFile) -> str:
-    return PurePath(file.filename or "statement").name[:255]
-
 
 def _csv_layout(raw: str | None) -> CsvLayout | None:
     """The `csv_layout` form field: a JSON CsvLayout, required for CSV files only."""
@@ -96,9 +79,9 @@ def _plan(
     db: Session, user: User, account_id: int, request: Request, file: UploadFile, csv_layout: CsvLayout | None
 ) -> tuple[Account, ImportPlan]:
     account = require_cash_account(db, user, account_id)
-    data = _read_upload(request, file)
+    data = read_upload(request, file)
     try:
-        return account, plan_import(db, account, data, _file_name(file), csv_layout)
+        return account, plan_import(db, account, data, upload_file_name(file), csv_layout)
     except ImportFileError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
 
@@ -172,7 +155,7 @@ def preview_import(
     isn't kept: send it again to POST /cashflow/imports to confirm. Each row shows how it was
     read, so this is also the live check of a CSV layout."""
     account, plan = _plan(db, user, account_id, request, file, _csv_layout(csv_layout))
-    outcomes = rehearse_import(db, account, plan, _file_name(file)) if with_outcome else None
+    outcomes = rehearse_import(db, account, plan, upload_file_name(file)) if with_outcome else None
     return _preview_read(plan, outcomes)
 
 
@@ -189,8 +172,8 @@ def inspect_import(
     """Whether the file is OFX or CSV. For CSV: its first lines split into cells, the settings
     Croesus guesses, and the layout saved for this account (if it still fits this file)."""
     account = require_cash_account(db, user, account_id)
-    data = _read_upload(request, file)
-    if is_ofx_file(data, _file_name(file)):
+    data = read_upload(request, file)
+    if is_ofx_file(data, upload_file_name(file)):
         return FileInspection(format="ofx")
     try:
         text = decode_csv(data)
@@ -226,7 +209,7 @@ def create_import(
     CSV layout is remembered for the account's next file, unless remember_layout is false."""
     layout = _csv_layout(csv_layout)
     account, plan = _plan(db, user, account_id, request, file, layout)
-    bank_import = commit_import(db, account, plan, _file_name(file), layout if remember_layout else None)
+    bank_import = commit_import(db, account, plan, upload_file_name(file), layout if remember_layout else None)
     db.commit()
     db.refresh(bank_import)
     return _import_read(bank_import)
