@@ -156,13 +156,21 @@ export function monthsCovered(balance: number, averageSpending: number | null): 
 
 export type PriceSource = 'yahoo' | 'coingecko'
 
-/** The holdings' line: how many, where their prices come from (crypto from CoinGecko, the rest from
- * Yahoo Finance; see backend services/pricing.py) and when they were last refreshed. */
+/** Whether the holding's price was fetched from the market. Only the price job sets
+ * `price_updated_at`: a price without it came from a broker's positions file. */
+export function hasLivePrice(asset: Pick<Asset, 'current_price' | 'price_updated_at'>): boolean {
+  return asset.current_price !== null && asset.price_updated_at !== null
+}
+
+/** The holdings' line: how many, where their live prices come from (crypto from CoinGecko, the rest
+ * from Yahoo Finance; see backend services/pricing.py), when they were last refreshed, and how many
+ * are valued at the price their broker file gave until a live one is found. */
 export function holdingsSummary(assets: Pick<Asset, 'asset_class' | 'symbol' | 'current_price' | 'price_updated_at'>[]) {
-  const priced = assets.filter((asset) => asset.symbol && asset.current_price !== null)
-  const sources = [...new Set(priced.map((asset): PriceSource => (asset.asset_class === 'crypto' ? 'coingecko' : 'yahoo')))].sort()
-  const refreshedAt = priced.map((asset) => asset.price_updated_at).filter((at): at is string => at !== null).sort().at(-1) ?? null
-  return { count: assets.length, sources, refreshedAt }
+  const live = assets.filter(hasLivePrice)
+  const sources = [...new Set(live.map((asset): PriceSource => (asset.asset_class === 'crypto' ? 'coingecko' : 'yahoo')))].sort()
+  const refreshedAt = live.map((asset) => asset.price_updated_at).filter((at): at is string => at !== null).sort().at(-1) ?? null
+  const filePriced = assets.filter((asset) => asset.current_price !== null && asset.price_updated_at === null).length
+  return { count: assets.length, sources, refreshedAt, filePriced }
 }
 
 /** What a cash account's details say about its starting balance. Without a manual valuation no

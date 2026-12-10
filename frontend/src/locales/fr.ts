@@ -299,6 +299,7 @@ export default {
     holdingsPriced: "valeur aux cours {sources}, mis à jour à {time}",
     holdingsPricedNoTime: "valeur aux cours {sources}",
     holdingsUnpriced: "pas encore de cours : valorisées à leur prix d'achat",
+    holdingsFilePriced: "aucune au cours du fichier courtier | 1 au cours de son fichier courtier en attendant un cours en direct | {count} au cours de leur fichier courtier en attendant un cours en direct",
     priceSource_yahoo: "Yahoo Finance",
     priceSource_coingecko: "CoinGecko",
     and: "et",
@@ -992,6 +993,7 @@ export default {
     unrealizedSuffix: 'non réalisé',
     livePriceAsOf: 'Prix en direct au {date}',
     noLivePriceYet: "Pas encore de prix en direct — coût d'acquisition affiché",
+    filePrice: "Cours de votre fichier courtier — pas encore de prix en direct",
     refresh: 'Rafraîchir',
     refreshing: 'Rafraîchissement…',
     emptyHoldingsDescription:

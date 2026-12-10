@@ -8,6 +8,7 @@ import { useAssetsStore } from '../../stores/assets'
 import { useCrudForm } from '../../composables/useCrudForm'
 import { useDeleteAction } from '../../composables/useDeleteAction'
 import { deltaColorClass, formatCurrency, formatDate, formatSignedCurrency } from '../../lib/format'
+import { hasLivePrice } from '../../lib/accounts'
 import { canImportPositions } from '../../lib/positionImport'
 import EllipsisMenu from '../EllipsisMenu.vue'
 import PositionImportsList from './positionImport/PositionImportsList.vue'
@@ -25,7 +26,12 @@ const open = ref(false)
 const assets = computed(() => assetsStore.forAccount(props.account.id))
 
 const costBasis = (asset: Asset) => Number(asset.quantity) * Number(asset.unit_cost)
-/** The live price once fetched, else the cost price (only holdings with a symbol are priced). */
+/** Where the price shown comes from: the market, a broker's positions file, or the cost. */
+function priceTooltip(asset: Asset): string {
+  if (asset.price_updated_at) return t('accountDetail.livePriceAsOf', { date: formatDate(asset.price_updated_at) })
+  return asset.current_price !== null ? t('accountDetail.filePrice') : t('accountDetail.noLivePriceYet')
+}
+/** The live price once fetched (or a broker file's until then), else the cost price. */
 const currentPrice = (asset: Asset) => (asset.current_price !== null ? Number(asset.current_price) : Number(asset.unit_cost))
 const marketValue = (asset: Asset) => Number(asset.quantity) * currentPrice(asset)
 const unrealizedGain = (asset: Asset) => (asset.current_price !== null ? marketValue(asset) - costBasis(asset) : null)
@@ -173,10 +179,10 @@ const columns = computed<TableColumn<Asset>[]>(() => [
             <span class="text-sm whitespace-nowrap text-muted">{{ row.original.quantity }}</span>
           </template>
           <template #price-cell="{ row }: { row: TableRow<Asset> }">
-            <UTooltip :text="row.original.price_updated_at ? t('accountDetail.livePriceAsOf', { date: formatDate(row.original.price_updated_at) }) : t('accountDetail.noLivePriceYet')">
+            <UTooltip :text="priceTooltip(row.original)">
               <span class="inline-flex items-center gap-1 text-sm whitespace-nowrap text-muted">
                 {{ formatCurrency(currentPrice(row.original), account.currency) }}
-                <UIcon v-if="row.original.current_price !== null" name="i-lucide-radio" class="text-primary" />
+                <UIcon v-if="hasLivePrice(row.original)" name="i-lucide-radio" class="text-primary" />
               </span>
             </UTooltip>
           </template>
