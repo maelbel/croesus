@@ -6,12 +6,12 @@ its own, and a new one starts at the file's price (see importer.py).
 """
 
 from app.modules.wealth.models.asset import AssetClass
+from app.modules.wealth.services.ofx_securities import describe, securities, security_id
 from app.modules.wealth.services.position_import.statement import (
     MAX_POSITIONS,
     ParsedPosition,
     PositionStatement,
     RejectedPosition,
-    is_valid_isin,
     make_position,
 )
 from app.platform.file_import.ofx import OfxError, OfxNode, parse_ofx_number, read_ofx
@@ -45,11 +45,11 @@ def parse_positions_ofx(data: bytes) -> PositionStatement:
     if len(rows) > MAX_POSITIONS:
         raise OfxError(f"The file has more than {MAX_POSITIONS:,} positions.")
 
-    securities = _securities(root)
+    known = securities(root)
     statement = PositionStatement(format=document.format, currency=invstmtrs.text("CURDEF") or None)
     for index, row in enumerate(rows, start=1):
         try:
-            position = _position(row, securities)
+            position = _position(row, known)
         except ValueError as exc:
             statement.rejected.append(RejectedPosition(index=index, reason=str(exc)))
             continue
@@ -58,49 +58,19 @@ def parse_positions_ofx(data: bytes) -> PositionStatement:
     return statement
 
 
-def _security_id(node: OfxNode) -> tuple[str, str] | None:
-    secid = node.find("SECID")
-    if secid is None:
-        return None
-    unique_id = (secid.text("UNIQUEID") or "").strip()
-    return ((secid.text("UNIQUEIDTYPE") or "").strip().upper(), unique_id) if unique_id else None
-
-
-def _securities(root: OfxNode) -> dict[tuple[str, str], OfxNode]:
-    """Each security's <SECINFO>, by its (UNIQUEIDTYPE, UNIQUEID)."""
-    found = {}
-    for msg in root.find_all("SECLISTMSGSRSV1"):
-        for seclist in msg.find_all("SECLIST"):
-            for info in seclist.children:  # STOCKINFO, MFINFO, DEBTINFO, OPTINFO, OTHERINFO
-                secinfo = info.find("SECINFO")
-                key = _security_id(secinfo) if secinfo is not None else None
-                if key is not None:
-                    found[key] = secinfo
-    return found
-
-
-def _position(row: OfxNode, securities: dict[tuple[str, str], OfxNode]) -> ParsedPosition | None:
+def _position(row: OfxNode, known: dict[tuple[str, str], OfxNode]) -> ParsedPosition | None:
     invpos = row.find("INVPOS")
-    key = _security_id(invpos) if invpos is not None else None
+    key = security_id(invpos) if invpos is not None else None
     if invpos is None or key is None:
         raise ValueError("missing security identifier")
-    id_type, unique_id = key
     if (invpos.text("POSTYPE") or "LONG").strip().upper() == "SHORT":
         raise ValueError("short positions aren't supported")
-
-    secinfo = securities.get(key)
-    name = (secinfo.text("SECNAME") if secinfo is not None else None) or ""
-    ticker = ((secinfo.text("TICKER") if secinfo is not None else None) or "").strip().upper()
-    isin = unique_id.upper() if id_type == "ISIN" or is_valid_isin(unique_id.upper()) else None
-    if id_type == "ISIN" and not is_valid_isin(unique_id.upper()):
-        raise ValueError(f"{unique_id!r} isn't a valid ISIN")
-    symbol = ticker if ticker and ticker != isin else (unique_id if id_type == "TICKER" else None)
-
+    security = describe(key, known)
     raw_price = invpos.text("UNITPRICE")
     return make_position(
-        name=name or unique_id,
-        isin=isin,
-        symbol=symbol,
+        name=security.name,
+        isin=security.isin,
+        symbol=security.symbol,
         quantity=parse_ofx_number(invpos.text("UNITS"), "quantity"),
         unit_cost=None,
         price=parse_ofx_number(raw_price, "price") if raw_price else None,

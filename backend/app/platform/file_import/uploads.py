@@ -4,6 +4,7 @@ file name. The file is only ever held in memory for the request, never stored.""
 from pathlib import PurePath
 
 from fastapi import HTTPException, Request, UploadFile
+from pydantic import BaseModel, ValidationError
 
 MAX_FILE_BYTES = 5 * 1024 * 1024
 IMPORT_RATE_LIMIT = "30/minute"
@@ -24,3 +25,15 @@ def read_upload(request: Request, file: UploadFile) -> bytes:
 
 def upload_file_name(file: UploadFile, default: str = "statement") -> str:
     return PurePath(file.filename or default).name[:255]
+
+
+def layout_from_form[LayoutT: BaseModel](model: type[LayoutT], raw: str | None) -> LayoutT | None:
+    """The `csv_layout` form field: a JSON layout, required for CSV files only. A layout that
+    doesn't validate is refused with each reason."""
+    if not raw:
+        return None
+    try:
+        return model.model_validate_json(raw)
+    except ValidationError as exc:
+        reasons = "; ".join(error["msg"].removeprefix("Value error, ") for error in exc.errors())
+        raise HTTPException(status_code=422, detail=f"Invalid CSV settings: {reasons}") from None

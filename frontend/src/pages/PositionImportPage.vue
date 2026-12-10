@@ -4,10 +4,10 @@ import { useI18n } from 'vue-i18n'
 import { onBeforeRouteLeave, useRouter } from 'vue-router'
 import { useAccountsStore } from '../stores/accounts'
 import { usePositionImportStore } from '../stores/positionImport'
-import { canImportPositions } from '../lib/positionImport'
+import { canImportBrokerFiles } from '../lib/positionImport'
 import ImportSteps from '../components/cashflow/import/ImportSteps.vue'
 import PositionColumnsStep from '../components/accounts/positionImport/PositionColumnsStep.vue'
-import PositionFileStep from '../components/accounts/positionImport/PositionFileStep.vue'
+import BrokerFileStep from '../components/accounts/brokerImport/BrokerFileStep.vue'
 import PositionReviewStep from '../components/accounts/positionImport/PositionReviewStep.vue'
 import PositionSavedStep from '../components/accounts/positionImport/PositionSavedStep.vue'
 
@@ -31,7 +31,7 @@ watch(
 )
 // Not an account positions can be imported into (or not one at all, once accounts are loaded).
 watch(account, (found) => {
-  if (found && !canImportPositions(found)) router.replace(accountRoute.value)
+  if (found && !canImportBrokerFiles(found)) router.replace(accountRoute.value)
 })
 
 onBeforeRouteLeave(() => flow.reset())
@@ -71,7 +71,17 @@ const heading = computed(() => {
 
     <ImportSteps :step="flow.step" :format="flow.format" />
 
-    <PositionFileStep v-if="flow.step === 'file'" @cancel="cancel" />
+    <BrokerFileStep
+      v-if="flow.step === 'file'"
+      v-model:file="flow.file"
+      :busy="flow.busy"
+      :error="flow.error"
+      :drop-title="t('positionImport.dropTitle')"
+      :drop-hint="t('positionImport.dropHint')"
+      :hint="t('positionImport.fileHint')"
+      @continue="flow.read()"
+      @cancel="cancel"
+    />
     <PositionColumnsStep v-else-if="flow.step === 'columns'" :account-name="account?.name ?? ''" :currency="account?.currency" @cancel="cancel" />
     <PositionReviewStep v-else-if="flow.step === 'review' && account" :account="account" @cancel="cancel" />
     <PositionSavedStep v-else-if="flow.step === 'saved' && flow.saved" :saved="flow.saved" :account-name="account?.name ?? ''" />

@@ -10,7 +10,6 @@ from fastapi import (
     Request,
     UploadFile,
 )
-from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
 from app.core.current_user import get_current_user
@@ -58,22 +57,12 @@ from app.modules.cashflow.services.ledger import (
 from app.modules.wealth.models import Account
 from app.platform.file_import.uploads import (
     IMPORT_RATE_LIMIT,
+    layout_from_form,
     read_upload,
     upload_file_name,
 )
 
 router = APIRouter(prefix="/cashflow", tags=["cashflow"])
-
-def _csv_layout(raw: str | None) -> CsvLayout | None:
-    """The `csv_layout` form field: a JSON CsvLayout, required for CSV files only."""
-    if not raw:
-        return None
-    try:
-        return CsvLayout.model_validate_json(raw)
-    except ValidationError as exc:
-        reasons = "; ".join(error["msg"].removeprefix("Value error, ") for error in exc.errors())
-        raise HTTPException(status_code=422, detail=f"Invalid CSV settings: {reasons}") from None
-
 
 def _plan(
     db: Session, user: User, account_id: int, request: Request, file: UploadFile, csv_layout: CsvLayout | None
@@ -154,7 +143,7 @@ def preview_import(
     """What importing this OFX, QFX or CSV file would add, without saving anything. The file
     isn't kept: send it again to POST /cashflow/imports to confirm. Each row shows how it was
     read, so this is also the live check of a CSV layout."""
-    account, plan = _plan(db, user, account_id, request, file, _csv_layout(csv_layout))
+    account, plan = _plan(db, user, account_id, request, file, layout_from_form(CsvLayout, csv_layout))
     outcomes = rehearse_import(db, account, plan, upload_file_name(file)) if with_outcome else None
     return _preview_read(plan, outcomes)
 
@@ -207,7 +196,7 @@ def create_import(
 ):
     """Import an OFX, QFX or CSV file into a cash account. Rows already imported are skipped. A
     CSV layout is remembered for the account's next file, unless remember_layout is false."""
-    layout = _csv_layout(csv_layout)
+    layout = layout_from_form(CsvLayout, csv_layout)
     account, plan = _plan(db, user, account_id, request, file, layout)
     bank_import = commit_import(db, account, plan, upload_file_name(file), layout if remember_layout else None)
     db.commit()

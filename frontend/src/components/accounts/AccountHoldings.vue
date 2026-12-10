@@ -9,7 +9,7 @@ import { useCrudForm } from '../../composables/useCrudForm'
 import { useDeleteAction } from '../../composables/useDeleteAction'
 import { deltaColorClass, formatCurrency, formatDate, formatSignedCurrency } from '../../lib/format'
 import { hasLivePrice } from '../../lib/accounts'
-import { canImportPositions } from '../../lib/positionImport'
+import { canImportBrokerFiles } from '../../lib/positionImport'
 import EllipsisMenu from '../EllipsisMenu.vue'
 import PositionImportsList from './positionImport/PositionImportsList.vue'
 
@@ -112,7 +112,7 @@ const columns = computed<TableColumn<Asset>[]>(() => [
     </button>
 
     <div v-if="open" class="flex flex-col gap-3.5 pt-2">
-      <div v-if="canImportPositions(account)" class="flex flex-wrap items-center justify-between gap-2">
+      <div v-if="canImportBrokerFiles(account)" class="flex flex-wrap items-center justify-between gap-2">
         <p class="text-[13px] text-muted">{{ t('positionImport.entryHint') }}</p>
         <UButton
           :to="{ name: 'account-import-positions', params: { id: account.id } }"
@@ -217,7 +217,7 @@ const columns = computed<TableColumn<Asset>[]>(() => [
       </div>
       <p v-else class="text-sm text-muted">{{ t('accountDetail.emptyHoldingsDescription') }}</p>
 
-      <PositionImportsList v-if="canImportPositions(account)" :account="account" />
+      <PositionImportsList v-if="canImportBrokerFiles(account)" :account="account" />
     </div>
   </section>
 </template>

@@ -2,7 +2,7 @@
 import { computed, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { Account } from '../../../api/types'
-import { usePositionImportUndo } from '../../../composables/usePositionImportUndo'
+import { useImportUndo } from '../../../composables/useImportUndo'
 import { formatDate } from '../../../lib/format'
 import { formatLabel } from '../../../lib/imports'
 import { usePositionImportStore } from '../../../stores/positionImport'
@@ -14,7 +14,7 @@ const props = defineProps<{ account: Account }>()
 
 const { t } = useI18n()
 const flow = usePositionImportStore()
-const undo = usePositionImportUndo()
+const undo = useImportUndo(flow.undo, (record) => t('positionImport.undoConfirm', { file: record.file_name }))
 
 watch(
   () => props.account.id,
