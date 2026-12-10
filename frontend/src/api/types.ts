@@ -359,6 +359,8 @@ export interface Asset {
   account_id: number
   name: string
   symbol: string | null
+  /** The security's ISIN; position imports match holdings on it first. */
+  isin: string | null
   asset_class: AssetClass
   quantity: string
   unit_cost: string
@@ -373,6 +375,92 @@ export type AssetCreate = Omit<
   'id' | 'current_price' | 'price_updated_at' | 'created_at' | 'updated_at'
 >
 export type AssetUpdate = Partial<Omit<AssetCreate, 'account_id'>>
+
+/** How to read one broker's CSV positions export (backend: schemas/position_import.py's
+ * PositionCsvLayout). Columns are 0-based; the name, quantity and unit cost are needed. */
+export interface PositionCsvLayout {
+  delimiter: CsvDelimiter
+  decimal_mark: CsvDecimalMark
+  skip_rows: number
+  has_header: boolean
+  name_column: number
+  isin_column: number | null
+  symbol_column: number | null
+  quantity_column: number
+  unit_cost_column: number
+  price_column: number | null
+}
+
+/** A positions layout being chosen: anything may still be missing. */
+export type PositionCsvLayoutDraft = {
+  [K in keyof PositionCsvLayout]: K extends 'skip_rows' | 'has_header' ? PositionCsvLayout[K] : PositionCsvLayout[K] | null
+}
+
+export interface PositionFileInspection {
+  format: 'ofx' | 'csv'
+  rows: string[][]
+  column_count: number
+  detected: PositionCsvLayoutDraft | null
+  saved_layout: PositionCsvLayout | null
+  saved_layout_fits: boolean
+}
+
+/** One holding in a positions file, and what saving does to it. */
+export interface HoldingChange {
+  status: 'added' | 'changed' | 'unchanged'
+  /** The holding it updates; null when it's added. */
+  asset_id: number | null
+  matched_by: 'isin' | 'symbol' | 'name' | null
+  name: string
+  isin: string | null
+  symbol: string | null
+  asset_class: AssetClass
+  quantity: string
+  unit_cost: string
+  /** The file gives no unit cost (OFX), so a new holding's cost is the file's price. */
+  unit_cost_from_price: boolean
+  price: string | null
+  previous_quantity: string | null
+  previous_unit_cost: string | null
+  /** An ISIN but no symbol: no market price can be fetched for it. */
+  unpriced: boolean
+}
+
+/** A holding that isn't in the file: kept unless the user ticks it for removal. */
+export interface MissingHolding {
+  asset_id: number
+  name: string
+  isin: string | null
+  symbol: string | null
+  quantity: string
+}
+
+export interface PositionImportPreview {
+  format: string
+  currency: string | null
+  added_count: number
+  changed_count: number
+  unchanged_count: number
+  rejected_count: number
+  holdings: HoldingChange[]
+  missing: MissingHolding[]
+  rejected: { reason: string }[]
+}
+
+export interface PositionImport {
+  id: number
+  account_id: number
+  file_name: string
+  format: string
+  added_count: number
+  changed_count: number
+  removed_count: number
+  unchanged_count: number
+  rejected_count: number
+  imported_at: string
+  can_undo: boolean
+  undone_at: string | null
+}
 
 export interface PriceRefreshResult {
   updated: string[]
