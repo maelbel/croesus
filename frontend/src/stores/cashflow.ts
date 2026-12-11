@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { api } from '../api/client'
 import type {
+  AccountContributions,
   BankImport,
   SavedCsvLayout,
   CsvDelimiter,
@@ -145,7 +146,7 @@ export const useCashflowStore = defineStore('cashflow', () => {
   }
 
   function fetchContributions(accountId: number) {
-    return api.get<LinkedTransactions>(`/cashflow/accounts/${accountId}/contributions`)
+    return api.get<AccountContributions>(`/cashflow/accounts/${accountId}/contributions`)
   }
 
   function fetchRepayments(liabilityId: number) {

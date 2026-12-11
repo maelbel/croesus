@@ -1,3 +1,4 @@
+from dataclasses import asdict
 from datetime import UTC, date, datetime
 from decimal import Decimal
 
@@ -21,6 +22,7 @@ from app.modules.insights.schemas import (
     InsightsRead,
     InvestmentRead,
     InvestmentsRead,
+    OperationsSummaryRead,
     PerRules,
     ProjectionChoices,
     ProjectionRead,
@@ -36,6 +38,10 @@ from app.modules.wealth.services.price_history import (
 )
 
 router = APIRouter(prefix="/insights", tags=["insights"])
+
+
+def _operations_read(summary: service.OperationsSummary | None) -> OperationsSummaryRead | None:
+    return OperationsSummaryRead(**asdict(summary)) if summary is not None else None
 
 
 @router.get("", response_model=InsightsRead)
@@ -63,6 +69,7 @@ def get_insights(db: Session = Depends(get_db), user: User = Depends(get_current
             )
             for i in items
         ],
+        operations=_operations_read(service.operations_summary(db, user.id, datetime.now(UTC).date())),
     )
     ceilings = [
         CeilingRead(

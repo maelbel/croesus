@@ -14,12 +14,15 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.modules.cashflow.models import Transaction
-from app.modules.cashflow.services.allocations import CONTRIBUTION
+from app.modules.cashflow.services.contributions import contribution_flows
 from app.modules.cashflow.services.transfers import transfer_ids_select
 from app.modules.wealth.models import Account, AccountType, SavingsKind
 from app.modules.wealth.services import fx
 from app.modules.wealth.services.networth import latest_valuations
-from app.platform.links import Link
+from app.modules.wealth.services.operation_ledger import (
+    accounts_with_operations,
+    income_costs,
+)
 
 INVESTMENT_TYPES = (
     AccountType.PEA, AccountType.LIFE_INSURANCE, AccountType.PER, AccountType.BROKERAGE, AccountType.CRYPTO, AccountType.SCPI,
@@ -60,19 +63,6 @@ class Ceiling:
         return self.used / self.ceiling
 
 
-def _contributions(db: Session, user_id: int) -> dict[int, Decimal]:
-    """Money paid into each account through linked contributions (debits, so negated)."""
-    rows = (
-        db.query(Link.target_id, func.sum(Transaction.amount))
-        .join(Transaction, Transaction.id == Link.source_id)
-        .filter(Link.user_id == user_id, Link.kind == CONTRIBUTION, Link.source_type == "transaction",
-                Link.target_type == "account")
-        .group_by(Link.target_id)
-        .all()
-    )
-    return {account_id: (-total).quantize(CENT) for account_id, total in rows}
-
-
 def _interest(db: Session, user_id: int, account_ids: list[int]) -> dict[int, Decimal]:
     """Credits on each account that aren't a transfer from another of your accounts: interest."""
     if not account_ids:
@@ -92,11 +82,56 @@ def investments(db: Session, user_id: int) -> list[Investment]:
         db.query(Account).filter(Account.user_id == user_id, Account.type.in_(INVESTMENT_TYPES)).order_by(Account.name).all()
     )
     values = latest_valuations(db, user_id)
-    paid = _contributions(db, user_id)
+    paid = contribution_flows(db, user_id)
     return [
-        Investment(a, values[a.id].value if a.id in values else None, paid.get(a.id))
+        Investment(a, values[a.id].value if a.id in values else None, paid[a.id].total if a.id in paid else None)
         for a in accounts
     ]
+
+
+@dataclass(frozen=True)
+class OperationsSummary:
+    since: date
+    income: Decimal
+    realized_gains: Decimal
+    fees: Decimal
+    accounts: list[int]
+    unconverted: list[int]
+
+
+def operations_summary(db: Session, user_id: int, today: date) -> OperationsSummary | None:
+    """Dividends and interest, realized gains and fees since the first operation of each account
+    with a broker history, in the reference currency; None when no account has one."""
+    reference = get_settings().reference_currency
+    accounts = {a.id: a for a in db.query(Account).filter(Account.user_id == user_id)}
+    income = gains = fees = Decimal(0)
+    counted: list[int] = []
+    unconverted: list[int] = []
+    starts: list[date] = []
+    for account_id in accounts_with_operations(db, user_id):
+        figures = income_costs(db, account_id, today)
+        period = figures.since_start
+        currency = accounts[account_id].currency
+        try:
+            converted = [fx.convert(db, amount, currency, reference)
+                         for amount in (period.dividends + period.interest, period.realized_gains, period.fees)]
+        except fx.FxRateUnavailableError:
+            unconverted.append(account_id)
+            continue
+        income, gains, fees = income + converted[0], gains + converted[1], fees + converted[2]
+        counted.append(account_id)
+        if figures.first_operation is not None:
+            starts.append(figures.first_operation)
+    if not counted and not unconverted:
+        return None
+    return OperationsSummary(
+        since=min(starts, default=today),
+        income=income.quantize(CENT),
+        realized_gains=gains.quantize(CENT),
+        fees=fees.quantize(CENT),
+        accounts=sorted(counted),
+        unconverted=sorted(unconverted),
+    )
 
 
 def investment_totals(db: Session, investments: list[Investment]) -> tuple[Decimal, Decimal, list[int]]:
@@ -121,14 +156,16 @@ def ceilings(db: Session, user_id: int) -> list[Ceiling]:
     interest seen in the ledger), against its ceiling, closest to it first."""
     accounts = db.query(Account).filter(Account.user_id == user_id).order_by(Account.name).all()
     values = latest_valuations(db, user_id)
-    paid = _contributions(db, user_id)
+    paid = contribution_flows(db, user_id)
     savings = [a for a in accounts if a.type == AccountType.REGULATED_SAVINGS and a.savings_kind in SAVINGS_CEILINGS]
     interest = _interest(db, user_id, [a.id for a in savings])
     result = []
     for account in accounts:
         balance = values[account.id].value if account.id in values else None
         if account.type == AccountType.PEA:
-            result.append(Ceiling(account, PEA_CEILING, paid.get(account.id, Decimal(0)), "contributions", balance))
+            # Deposits only: a withdrawal doesn't free up room under the ceiling.
+            deposited = paid[account.id].deposited if account.id in paid else Decimal(0)
+            result.append(Ceiling(account, PEA_CEILING, deposited, "contributions", balance))
         elif account in savings and balance is not None:
             used = max(Decimal(0), balance - interest.get(account.id, Decimal(0))).quantize(CENT)
             result.append(Ceiling(account, SAVINGS_CEILINGS[account.savings_kind], used, "balance_less_interest", balance))

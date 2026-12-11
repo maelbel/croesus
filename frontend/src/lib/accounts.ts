@@ -1,4 +1,4 @@
-import type { Account, AccountType, Asset, LiabilityType, Reconciliation } from '../api/types'
+import type { Account, AccountContributions, AccountType, Asset, LiabilityType, Reconciliation } from '../api/types'
 import type { MonthTotals } from './cashflow'
 
 // The Accounts page, as the Wealth › Accounts artboard draws it: the accounts grouped by kind, each
@@ -138,6 +138,37 @@ export function contributionSplit(value: number, contributed: number) {
     contributedShare: total > 0 ? Math.min(contributed, value > 0 ? value : contributed) / total : 0,
     gainShare: total > 0 ? Math.max(marketEffect, 0) / total : 0,
   }
+}
+
+/** One contribution, as the account's details list it: a transfer from one of your accounts, or a
+ * deposit or withdrawal from the broker's history. `amount` is paid in (+) or taken out (−). */
+export interface ContributionItem {
+  key: string
+  date: string
+  kind: 'transfer' | 'deposit' | 'withdrawal'
+  /** The account a transfer came from. */
+  fromAccountId: number | null
+  amount: number
+}
+
+/** The contributions that count, newest first (see backend services/contributions.py): linked
+ * transfers until the broker history starts, then its deposits and withdrawals. Also how many
+ * transfers aren't counted, being the same money as the history's deposits. */
+export function contributionItems(contributions: AccountContributions): { items: ContributionItem[]; skippedTransfers: number } {
+  const start = contributions.ledger_start
+  const counted = contributions.transactions.filter((t) => start === null || t.date < start)
+  const items: ContributionItem[] = [
+    ...counted.map((t) => ({ key: `t${t.id}`, date: t.date, kind: 'transfer' as const, fromAccountId: t.account_id, amount: -Number(t.amount) })),
+    ...contributions.operations.map((o) => ({
+      key: `o${o.id}`,
+      date: o.date,
+      kind: o.type === 'withdrawal' ? ('withdrawal' as const) : ('deposit' as const),
+      fromAccountId: null,
+      amount: Number(o.amount),
+    })),
+  ]
+  items.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : a.key.localeCompare(b.key)))
+  return { items, skippedTransfers: contributions.transactions.length - counted.length }
 }
 
 /** A PEA's legal contribution ceiling (euros paid in, not its value). */

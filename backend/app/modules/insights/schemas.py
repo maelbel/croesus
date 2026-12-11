@@ -18,6 +18,18 @@ class InvestmentRead(BaseModel):
     market: Decimal | None = Field(description="What the market added: value less paid in")
 
 
+class OperationsSummaryRead(BaseModel):
+    """What the accounts with a broker history received and paid since their first operation, in
+    the reference currency. Informational: it doesn't add up to the market effect."""
+
+    since: date = Field(description="The earliest first operation of these accounts")
+    income: Decimal = Field(description="Dividends and interest")
+    realized_gains: Decimal
+    fees: Decimal = Field(description="Fees, as a positive amount")
+    accounts: list[int]
+    unconverted: list[int] = Field(description="Accounts left out: no exchange rate for their currency")
+
+
 class InvestmentsRead(BaseModel):
     currency: str = Field(description="The reference currency of the totals")
     value: Decimal
@@ -26,6 +38,7 @@ class InvestmentsRead(BaseModel):
     counted: int = Field(description="Investment accounts with contributions, counted in the totals")
     unconverted: list[int] = Field(description="Accounts left out of the totals: no exchange rate for their currency")
     accounts: list[InvestmentRead]
+    operations: OperationsSummaryRead | None = Field(None, description="Null when no account has operations")
 
 
 class CeilingRead(BaseModel):

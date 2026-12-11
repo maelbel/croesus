@@ -2138,6 +2138,65 @@
         "title": "ContributionSet",
         "type": "object"
       },
+      "Contributions": {
+        "description": "An investment account's contributions. `transactions` are all the transfers linked to it;\nonce it has a broker history (from `ledger_start`), its deposits and withdrawals (`operations`)\ncount instead of the transfers from then on. `total` is what counts, net of withdrawals;\n`deposited` counts deposits only, as the PEA ceiling does.",
+        "properties": {
+          "deposited": {
+            "default": "0",
+            "description": "Paid in, withdrawals left out",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Deposited",
+            "type": "string"
+          },
+          "ledger_start": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The account's first imported operation",
+            "title": "Ledger Start"
+          },
+          "operations": {
+            "description": "Counted deposits and withdrawals, newest first",
+            "items": {
+              "$ref": "#/components/schemas/OperationRead"
+            },
+            "title": "Operations",
+            "type": "array"
+          },
+          "origins": {
+            "additionalProperties": {
+              "$ref": "#/components/schemas/LinkOrigin"
+            },
+            "description": "How each transaction (by id) was linked: by a rule, by Croesus, or by you",
+            "title": "Origins",
+            "type": "object"
+          },
+          "total": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Total",
+            "type": "string"
+          },
+          "transactions": {
+            "items": {
+              "$ref": "#/components/schemas/TransactionRead"
+            },
+            "title": "Transactions",
+            "type": "array"
+          }
+        },
+        "required": [
+          "transactions",
+          "total"
+        ],
+        "title": "Contributions",
+        "type": "object"
+      },
       "ConversationDetail": {
         "properties": {
           "created_at": {
@@ -3332,6 +3391,37 @@
         "title": "ImportRead",
         "type": "object"
       },
+      "IncomeCostsRead": {
+        "properties": {
+          "first_operation": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when the account has no operations",
+            "title": "First Operation"
+          },
+          "last_12_months": {
+            "$ref": "#/components/schemas/PeriodRead"
+          },
+          "since_start": {
+            "$ref": "#/components/schemas/PeriodRead",
+            "description": "Since the first operation"
+          }
+        },
+        "required": [
+          "first_operation",
+          "last_12_months",
+          "since_start"
+        ],
+        "title": "IncomeCostsRead",
+        "type": "object"
+      },
       "InsightsRead": {
         "properties": {
           "ceilings": {
@@ -3460,6 +3550,17 @@
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Market",
             "type": "string"
+          },
+          "operations": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OperationsSummaryRead"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when no account has operations"
           },
           "paid_in": {
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
@@ -5306,6 +5407,59 @@
         "title": "OperationType",
         "type": "string"
       },
+      "OperationsSummaryRead": {
+        "description": "What the accounts with a broker history received and paid since their first operation, in\nthe reference currency. Informational: it doesn't add up to the market effect.",
+        "properties": {
+          "accounts": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Accounts",
+            "type": "array"
+          },
+          "fees": {
+            "description": "Fees, as a positive amount",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Fees",
+            "type": "string"
+          },
+          "income": {
+            "description": "Dividends and interest",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Income",
+            "type": "string"
+          },
+          "realized_gains": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Realized Gains",
+            "type": "string"
+          },
+          "since": {
+            "description": "The earliest first operation of these accounts",
+            "format": "date",
+            "title": "Since",
+            "type": "string"
+          },
+          "unconverted": {
+            "description": "Accounts left out: no exchange rate for their currency",
+            "items": {
+              "type": "integer"
+            },
+            "title": "Unconverted",
+            "type": "array"
+          }
+        },
+        "required": [
+          "since",
+          "income",
+          "realized_gains",
+          "fees",
+          "accounts",
+          "unconverted"
+        ],
+        "title": "OperationsSummaryRead",
+        "type": "object"
+      },
       "OutboundDataRead": {
         "properties": {
           "fields": {
@@ -5690,6 +5844,53 @@
           "year"
         ],
         "title": "PerRules",
+        "type": "object"
+      },
+      "PeriodRead": {
+        "description": "Income and costs over a period. Costs (fees, taxes) are positive amounts.",
+        "properties": {
+          "dividends": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Dividends",
+            "type": "string"
+          },
+          "fees": {
+            "description": "Fee operations plus the fees of buys and sales",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Fees",
+            "type": "string"
+          },
+          "interest": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Interest",
+            "type": "string"
+          },
+          "realized_gains": {
+            "description": "Sales' proceeds less their PRU, priced sales only",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Realized Gains",
+            "type": "string"
+          },
+          "taxes": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Taxes",
+            "type": "string"
+          },
+          "unpriced_sales": {
+            "description": "Sales of more than the ledger saw bought: left out of realized gains",
+            "title": "Unpriced Sales",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "dividends",
+          "interest",
+          "fees",
+          "taxes",
+          "realized_gains",
+          "unpriced_sales"
+        ],
+        "title": "PeriodRead",
         "type": "object"
       },
       "PositionCsvLayout": {
@@ -8951,6 +9152,49 @@
         ]
       }
     },
+    "/accounts/{account_id}/income-costs": {
+      "get": {
+        "description": "The account's dividends, interest, fees, taxes and realized gains, from its operations: over\nthe last 12 months and since its first operation.",
+        "operationId": "get_income_costs_accounts__account_id__income_costs_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "title": "Account Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IncomeCostsRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Income Costs",
+        "tags": [
+          "operations"
+        ]
+      }
+    },
     "/accounts/{account_id}/operation-imports": {
       "get": {
         "description": "The account's past operations imports, newest first, undone ones included.",
@@ -10782,7 +11026,7 @@
     },
     "/cashflow/accounts/{account_id}/contributions": {
       "get": {
-        "description": "What was paid into this investment account, apart from what it's worth.",
+        "description": "What was paid into this investment account, apart from what it's worth: its linked\ntransfers, then its broker history's deposits and withdrawals (see services/contributions.py).",
         "operationId": "account_contributions_cashflow_accounts__account_id__contributions_get",
         "parameters": [
           {
@@ -10800,7 +11044,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/LinkedTransactions"
+                  "$ref": "#/components/schemas/Contributions"
                 }
               }
             },
