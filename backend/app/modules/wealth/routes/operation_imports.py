@@ -32,6 +32,7 @@ from app.modules.wealth.schemas.operation_import import (
     TypeLabelRead,
 )
 from app.modules.wealth.services.accounts import require_broker_account
+from app.modules.wealth.services.derived_holdings import recompute_if_derived
 from app.modules.wealth.services.operation_import.csv import detect_operation_layout
 from app.modules.wealth.services.operation_import.importer import (
     OperationPlan,
@@ -200,10 +201,12 @@ def create_operation_import(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    """Add the file's new operations to the account's ledger. Rows already imported are skipped."""
+    """Add the file's new operations to the account's ledger. Rows already imported are skipped.
+    If the account's holdings are computed from its operations, they are recomputed."""
     layout = layout_from_form(OperationCsvLayout, csv_layout)
     account, plan = _plan(db, user, account_id, request, file, layout)
     record = commit_operations(db, account, plan, _file_name(file), layout if remember_layout else None)
+    recompute_if_derived(db, account)
     db.commit()
     db.refresh(record)
     return _import_read(record)
@@ -222,7 +225,8 @@ def undo_operation_import(
     account_id: int, import_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)
 ):
     """Undo an import: removes every operation it added. Only within 30 days. The import stays in
-    the history, marked undone."""
+    the history, marked undone. If the account's holdings are computed from its operations, they
+    are recomputed."""
     record = get_owned_or_404(db, OperationImport, import_id, user, "Import")
     if record.account_id != account_id:
         raise HTTPException(status_code=404, detail="Import not found")
@@ -231,6 +235,7 @@ def undo_operation_import(
     if not can_undo(record):
         raise HTTPException(status_code=409, detail="Imports can only be undone within 30 days.")
     undo_operations(db, record)
+    recompute_if_derived(db, require_broker_account(db, user, account_id))
     db.commit()
 
 

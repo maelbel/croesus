@@ -53,6 +53,9 @@ class Account(Owned, Base):
         Numeric(14, 2), default=None
     )
     notes: Mapped[str | None] = mapped_column(Text, default=None)
+    # Holdings computed from the operations ledger (#188): set only after reviewing them, through
+    # the derived-holdings routes, never by an account update.
+    holdings_from_operations: Mapped[bool] = mapped_column(Boolean, default=False)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
     updated_at: Mapped[datetime] = mapped_column(
         DateTime, default=datetime.utcnow, onupdate=datetime.utcnow

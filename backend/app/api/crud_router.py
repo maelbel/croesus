@@ -50,6 +50,7 @@ def make_crud_router(
     include_get_by_id: bool = False,
     include_list: bool = True,
     after_write: Callable[[Session, object, str], None] | None = None,
+    check_change: Callable[[Session, object, dict, str], None] | None = None,
 ) -> APIRouter:
     """CRUD routes over an owned model. Every route acts for the current user: lists only
     return their rows, create stamps them as owner, and get/update/delete on another owner's id
@@ -62,6 +63,10 @@ def make_crud_router(
     mutation is flushed (so it sees the change) but before the commit that persists it — so any
     writes it makes land in the same transaction. For "delete", `item` is still fully readable at
     that point (flush, unlike commit, doesn't expire ORM objects).
+
+    `check_change(db, item, fields, action)`, action being "update"/"delete", runs on the existing
+    row before it changes (`fields` are those being set; empty for "delete"), and may raise to
+    refuse the change.
 
     `link_type` names this model's rows in the links table (default: entity_name lowercased);
     deleting a row removes its links.
@@ -113,6 +118,8 @@ def make_crud_router(
         fields = payload.model_dump(exclude_unset=True)
         if validate_write is not None:
             validate_write(db, fields, user)
+        if check_change is not None:
+            check_change(db, item, fields, "update")
         for field, value in fields.items():
             setattr(item, field, value)
         db.flush()
@@ -129,6 +136,8 @@ def make_crud_router(
         user: User = Depends(get_current_user),
     ):
         item = get_owned_or_404(db, model, item_id, user, entity_name)
+        if check_change is not None:
+            check_change(db, item, {}, "delete")
         remove_links_of(db, user.id, (link_type, item.id))
         db.delete(item)
         db.flush()

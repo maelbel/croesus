@@ -12,10 +12,16 @@ import { hasLivePrice } from '../../lib/accounts'
 import { canImportBrokerFiles } from '../../lib/positionImport'
 import EllipsisMenu from '../EllipsisMenu.vue'
 import PositionImportsList from './positionImport/PositionImportsList.vue'
+import DerivedHoldingsModal from './DerivedHoldingsModal.vue'
+import { useConfirm } from '../../composables/useConfirm'
+import { errorMessage } from '../../lib/errors'
+import { useDerivedHoldingsStore } from '../../stores/derivedHoldings'
 
 // An account's holdings, edited at the end of its details (closed by default): add, edit, remove,
 // refresh prices, and for an investment account, import them from a broker's file (with that
-// account's past imports). The value they give the account is summarized above, as the artboard draws it.
+// account's past imports), or compute them from its operations ledger. While they're computed, only
+// a holding's name, symbol, ISIN and class can be edited. The value they give the account is
+// summarized above, as the artboard draws it.
 const props = defineProps<{ account: Account }>()
 
 const { t } = useI18n()
@@ -23,6 +29,20 @@ const toast = useToast()
 const assetsStore = useAssetsStore()
 
 const open = ref(false)
+const derivedStore = useDerivedHoldingsStore()
+const confirm = useConfirm()
+/** Holdings computed from the account's operations: their quantity, cost and existence are the ledger's. */
+const derived = computed(() => props.account.holdings_from_operations)
+const reviewing = ref(false)
+
+async function stopDeriving() {
+  if (!(await confirm(t('derivedHoldings.disableConfirm'), { confirmLabel: t('derivedHoldings.disable') }))) return
+  try {
+    await derivedStore.disable(props.account.id)
+  } catch (error) {
+    toast.add({ title: t('derivedHoldings.disableFailed'), description: errorMessage(error), color: 'rust' })
+  }
+}
 const assets = computed(() => assetsStore.forAccount(props.account.id))
 
 const costBasis = (asset: Asset) => Number(asset.quantity) * Number(asset.unit_cost)
@@ -66,8 +86,10 @@ watch(() => props.account.id, () => form.openCreate())
 
 const remove = useDeleteAction('holding')
 function menu(asset: Asset) {
+  const edit = { label: t('common.edit'), icon: 'i-lucide-pencil', onSelect: () => form.openEdit(asset) }
+  if (derived.value) return [edit]
   return [
-    { label: t('common.edit'), icon: 'i-lucide-pencil', onSelect: () => form.openEdit(asset) },
+    edit,
     {
       label: t('common.remove'),
       icon: 'i-lucide-trash-2',
@@ -112,19 +134,34 @@ const columns = computed<TableColumn<Asset>[]>(() => [
     </button>
 
     <div v-if="open" class="flex flex-col gap-3.5 pt-2">
-      <div v-if="canImportBrokerFiles(account)" class="flex flex-wrap items-center justify-between gap-2">
-        <p class="text-[13px] text-muted">{{ t('positionImport.entryHint') }}</p>
-        <UButton
-          :to="{ name: 'account-import-positions', params: { id: account.id } }"
-          variant="outline"
-          color="neutral"
-          icon="i-lucide-file-up"
-          class="min-h-11 rounded-full px-4 font-bold"
-        >
-          {{ t('positionImport.entry') }}
+      <div v-if="canImportBrokerFiles(account) && derived" class="flex flex-wrap items-center justify-between gap-2" data-derived>
+        <p class="text-[13px] text-muted">{{ t('derivedHoldings.onHint') }}</p>
+        <UButton variant="outline" color="neutral" icon="i-lucide-unlink" class="min-h-11 rounded-full px-4 font-bold" :loading="derivedStore.busy" @click="stopDeriving">
+          {{ t('derivedHoldings.disable') }}
         </UButton>
       </div>
-      <UForm class="neu-inset flex flex-wrap items-end gap-3 p-4" @submit="form.submit()">
+      <template v-else-if="canImportBrokerFiles(account)">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <p class="text-[13px] text-muted">{{ t('positionImport.entryHint') }}</p>
+          <UButton
+            :to="{ name: 'account-import-positions', params: { id: account.id } }"
+            variant="outline"
+            color="neutral"
+            icon="i-lucide-file-up"
+            class="min-h-11 rounded-full px-4 font-bold"
+          >
+            {{ t('positionImport.entry') }}
+          </UButton>
+        </div>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <p class="text-[13px] text-muted">{{ t('derivedHoldings.entryHint') }}</p>
+          <UButton variant="outline" color="neutral" icon="i-lucide-calculator" class="min-h-11 rounded-full px-4 font-bold" @click="reviewing = true">
+            {{ t('derivedHoldings.entry') }}
+          </UButton>
+        </div>
+        <DerivedHoldingsModal :account="account" :open="reviewing" @close="reviewing = false" />
+      </template>
+      <UForm v-if="!derived || form.state.isEditing" class="neu-inset flex flex-wrap items-end gap-3 p-4" @submit="form.submit()">
         <UFormField :label="t('accountDetail.fieldHoldingName')">
           <UInput v-model="form.state.form.name" :placeholder="t('accountDetail.fieldHoldingNamePlaceholder')" />
         </UFormField>
@@ -146,10 +183,10 @@ const columns = computed<TableColumn<Asset>[]>(() => [
           <USelect v-model="form.state.form.asset_class" :items="assetClassOptions" class="w-36" />
         </UFormField>
         <UFormField :label="t('accountDetail.fieldQuantity')">
-          <UInput v-model="form.state.form.quantity" type="number" :placeholder="t('accountDetail.fieldQuantityPlaceholder')" class="w-24" />
+          <UInput v-model="form.state.form.quantity" :disabled="derived" type="number" :placeholder="t('accountDetail.fieldQuantityPlaceholder')" class="w-24" />
         </UFormField>
         <UFormField :label="t('accountDetail.fieldUnitCost')">
-          <UInput v-model="form.state.form.unit_cost" type="number" :placeholder="t('accountDetail.fieldUnitCostPlaceholder')" class="w-28" />
+          <UInput v-model="form.state.form.unit_cost" :disabled="derived" type="number" :placeholder="t('accountDetail.fieldUnitCostPlaceholder')" class="w-28" />
         </UFormField>
         <UButton type="submit" :loading="form.state.submitting">{{ form.state.isEditing ? t('common.save') : t('common.add') }}</UButton>
         <UButton v-if="form.state.isEditing" variant="ghost" color="neutral" @click="form.openCreate()">{{ t('common.cancel') }}</UButton>
@@ -217,7 +254,7 @@ const columns = computed<TableColumn<Asset>[]>(() => [
       </div>
       <p v-else class="text-sm text-muted">{{ t('accountDetail.emptyHoldingsDescription') }}</p>
 
-      <PositionImportsList v-if="canImportBrokerFiles(account)" :account="account" />
+      <PositionImportsList v-if="canImportBrokerFiles(account) && !derived" :account="account" />
     </div>
   </section>
 </template>

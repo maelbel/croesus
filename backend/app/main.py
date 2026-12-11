@@ -58,6 +58,7 @@ from app.modules.wealth.routes import (
     accounts,
     assets,
     dashboard,
+    derived_holdings,
     fx,
     liabilities,
     operation_imports,
@@ -219,6 +220,7 @@ app.include_router(valuations.router)
 app.include_router(assets.router)
 app.include_router(position_imports.router)
 app.include_router(operation_imports.router)
+app.include_router(derived_holdings.router)
 app.include_router(liabilities.router)
 app.include_router(envelopes.router)
 app.include_router(budget_left_to_spend.router)

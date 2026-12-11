@@ -1,5 +1,6 @@
 """What an investment account's operations ledger says beyond its holdings (#188, rules 2 and 3):
-realized gains, and its income and costs.
+realized gains, and its income and costs. The same replay gives what is held of each security,
+from which holdings can be computed (rule 4, see derived_holdings.py).
 
 PRU (prix de revient unitaire) is replayed per security in date order, as the French rule has it:
 - a buy: PRU = (PRU × held + cost) / (held + quantity), the cost being what it took out of the
@@ -14,7 +15,7 @@ Amounts are taken from each operation's own `amount` (its cash effect, fees incl
 that rounds its totals is followed exactly.
 """
 
-from collections import defaultdict
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
@@ -39,21 +40,47 @@ def security_key(operation: InvestmentOperation) -> tuple[str, object] | None:
 
 
 @dataclass
-class _Position:
+class LedgerPosition:
+    """What the ledger says is held of one security after replaying it: the quantity, its PRU, how
+    the file names the security (the latest name, ISIN and symbol seen), the last trade price, and
+    its operations."""
+
     held: Decimal = Decimal(0)
     pru: Decimal = Decimal(0)
+    name: str | None = None
+    isin: str | None = None
+    symbol: str | None = None
+    last_price: Decimal | None = None
+    incomplete: bool = False  # a sale of more than the ledger saw bought: it starts mid-way
+    operations: list[InvestmentOperation] = field(default_factory=list)
+
+    def note(self, operation: InvestmentOperation) -> None:
+        self.operations.append(operation)
+        self.name = operation.name or self.name
+        self.isin = operation.isin or self.isin
+        self.symbol = operation.symbol or self.symbol
+        if operation.type in _TRADES and operation.quantity:
+            self.last_price = operation.price or abs(operation.amount) / operation.quantity
 
 
-def realized_gains(operations: list[InvestmentOperation]) -> dict[int, Decimal | None]:
-    """Each sale's realized gain, by operation id; None for a sale that can't be priced.
-    `operations` are one account's, in any order."""
-    positions: dict[tuple, _Position] = defaultdict(_Position)
-    gains: dict[int, Decimal | None] = {}
+@dataclass
+class Replay:
+    gains: dict[int, Decimal | None] = field(default_factory=dict)  # by sale id; None when unpriced
+    positions: dict[tuple, LedgerPosition] = field(default_factory=dict)  # by security_key()
+
+
+def replay(
+    operations: list[InvestmentOperation], key_of: Callable[[InvestmentOperation], tuple | None] = security_key
+) -> Replay:
+    """Replay one account's operations, in any order, in date order, each security being what
+    `key_of` says."""
+    result = Replay()
     for operation in sorted(operations, key=lambda o: (o.date, o.id)):
-        key = security_key(operation)
+        key = key_of(operation)
         if key is None:
             continue
-        position = positions[key]
+        position = result.positions.setdefault(key, LedgerPosition())
+        position.note(operation)
         if operation.type == OperationType.BUY and operation.quantity:
             cost = abs(operation.amount)
             held = position.held + operation.quantity
@@ -61,17 +88,25 @@ def realized_gains(operations: list[InvestmentOperation]) -> dict[int, Decimal |
             position.held = held
         elif operation.type == OperationType.SELL and operation.quantity:
             if operation.quantity > position.held + _EPSILON:
-                gains[operation.id] = None  # more sold than the ledger saw bought
-                position.held = Decimal(0)
+                result.gains[operation.id] = None  # more sold than the ledger saw bought
+                position.held, position.pru, position.incomplete = Decimal(0), Decimal(0), True
                 continue
-            gains[operation.id] = (operation.amount - position.pru * operation.quantity).quantize(CENT)
+            result.gains[operation.id] = (operation.amount - position.pru * operation.quantity).quantize(CENT)
             position.held -= operation.quantity
             if position.held <= _EPSILON:
                 position.held, position.pru = Decimal(0), Decimal(0)
         elif operation.type == OperationType.SPLIT and operation.split_ratio:
             position.held *= operation.split_ratio
             position.pru /= operation.split_ratio
-    return gains
+            if position.last_price is not None:
+                position.last_price /= operation.split_ratio
+    return result
+
+
+def realized_gains(operations: list[InvestmentOperation]) -> dict[int, Decimal | None]:
+    """Each sale's realized gain, by operation id; None for a sale that can't be priced.
+    `operations` are one account's, in any order."""
+    return replay(operations).gains
 
 
 @dataclass
