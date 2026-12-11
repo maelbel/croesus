@@ -11,6 +11,7 @@ instead of becoming 1250, and a value that would also read as thousands with the
 import csv
 import io
 import re
+from datetime import UTC, date, datetime
 from decimal import Decimal, InvalidOperation
 from typing import Literal
 
@@ -22,6 +23,17 @@ MAX_CELL_PREVIEW = 200
 
 Delimiter = Literal[";", ",", "\t", "|"]
 DecimalMark = Literal[",", "."]
+DateFormat = Literal["dd/mm/yyyy", "dd-mm-yyyy", "dd.mm.yyyy", "dd/mm/yy", "yyyy-mm-dd", "mm/dd/yyyy"]
+
+DATE_FORMATS: dict[str, str] = {
+    "dd/mm/yyyy": "%d/%m/%Y",
+    "dd-mm-yyyy": "%d-%m-%Y",
+    "dd.mm.yyyy": "%d.%m.%Y",
+    "dd/mm/yy": "%d/%m/%y",
+    "yyyy-mm-dd": "%Y-%m-%d",
+    "mm/dd/yyyy": "%m/%d/%Y",
+}
+DATE_RANGE_YEARS = 20
 
 _SPACES = "   "  # space, no-break space, narrow no-break space: thousands separators
 _CURRENCY = re.compile(r"^(?:[€$£]|EUR|USD|GBP|CHF)\s*|\s*(?:[€$£]|EUR|USD|GBP|CHF)$", re.IGNORECASE)
@@ -89,6 +101,21 @@ def parse_number(raw: str, decimal_mark: str, what: str = "amount") -> Decimal:
     if number >= Decimal("1e12"):
         raise ValueError(f"{raw.strip()!r} is out of range")
     return -number if negative else number
+
+
+
+def parse_date(raw: str, date_format: DateFormat, today: date | None = None) -> date:
+    """A date as the layout says it's written; a time after it is ignored. A date more than 20
+    years from today is refused: the format is most likely wrong."""
+    value = raw.strip().split(" ")[0].split("T")[0]
+    try:
+        parsed = datetime.strptime(value, DATE_FORMATS[date_format]).replace(tzinfo=UTC).date()
+    except ValueError:
+        raise ValueError(f"{raw.strip()!r} isn't a date in {date_format}") from None
+    today = today or datetime.now(UTC).date()
+    if abs(parsed.year - today.year) > DATE_RANGE_YEARS:
+        raise ValueError(f"{raw.strip()!r} is too far from today, check the date format")
+    return parsed
 
 
 def guess_delimiter(text: str) -> str:

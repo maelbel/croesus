@@ -55,6 +55,13 @@ export const routes: RouteRecordRaw[] = [
     props: true,
   },
   {
+    // An investment account's "Import operations": a broker's history file, in steps (#188).
+    path: '/accounts/:id/import-operations',
+    name: 'account-import-operations',
+    component: () => import('../pages/OperationImportPage.vue'),
+    props: true,
+  },
+  {
     // Each section is its own route; /cashflow (and an older ?tab= link) lands on one of them.
     path: '/cashflow',
     component: () => import('../pages/CashflowPage.vue'),

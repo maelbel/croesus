@@ -29,6 +29,7 @@ from app.modules.wealth.models import (
 from app.modules.wealth.schemas.position_import import (
     PositionCsvLayout as PositionCsvLayoutSettings,
 )
+from app.modules.wealth.services.holding_matcher import HoldingMatcher
 from app.modules.wealth.services.holdings_valuation import (
     sync_account_valuation_from_holdings,
 )
@@ -42,7 +43,6 @@ from app.modules.wealth.services.position_import.statement import (
 from app.platform.file_import.errors import ImportFileError
 from app.platform.file_import.ofx import is_ofx_file
 
-POSITION_ACCOUNT_TYPES = frozenset({AccountType.PEA, AccountType.BROKERAGE, AccountType.PER, AccountType.CRYPTO})
 UNDO_WINDOW = timedelta(days=30)
 
 
@@ -106,43 +106,14 @@ def parse_position_file(data: bytes, file_name: str, layout: PositionCsvLayoutSe
 # --- Planning ----------------------------------------------------------------------------------
 
 
-class _Holdings:
-    """The account's holdings, looked up by ISIN, symbol and name, each matched at most once."""
-
-    def __init__(self, assets: list[Asset]) -> None:
-        self.assets = assets
-        self.taken: set[int] = set()
-
-    def match(self, position: ParsedPosition) -> tuple[Asset, str] | tuple[None, None]:
-        rules = (
-            ("isin", position.isin, lambda asset: asset.isin),
-            ("symbol", position.symbol, lambda asset: (asset.symbol or "").upper() or None),
-            ("name", position.name, lambda asset: asset.name),
-        )
-        for how, wanted, key in rules:
-            if wanted is None:
-                continue
-            for asset in self.assets:
-                if asset.id in self.taken or key(asset) != wanted:
-                    continue
-                if position.isin and asset.isin and asset.isin != position.isin:
-                    continue  # same ticker or name, different security
-                self.taken.add(asset.id)
-                return asset, how
-        return None, None
-
-    def unmatched(self) -> list[Asset]:
-        return [asset for asset in self.assets if asset.id not in self.taken]
-
-
 def _new_asset_class(account: Account, position: ParsedPosition) -> AssetClass:
     if account.type == AccountType.CRYPTO:
         return AssetClass.CRYPTO
     return position.asset_class or AssetClass.OTHER
 
 
-def _plan_holding(account: Account, holdings: _Holdings, position: ParsedPosition) -> PlannedHolding:
-    asset, matched_by = holdings.match(position)
+def _plan_holding(account: Account, holdings: HoldingMatcher, position: ParsedPosition) -> PlannedHolding:
+    asset, matched_by = holdings.match(position.isin, position.symbol, position.name)
     if asset is None:
         return PlannedHolding(
             status="added",
@@ -176,7 +147,7 @@ def plan_positions(
         raise ImportFileError(
             f"The file is in {statement.currency.upper()} but the account is in {account.currency.value}."
         )
-    holdings = _Holdings(db.query(Asset).filter(Asset.account_id == account.id).order_by(Asset.id).all())
+    holdings = HoldingMatcher(db.query(Asset).filter(Asset.account_id == account.id).order_by(Asset.id).all(), once=True)
     plan = PositionPlan(statement=statement)
     plan.holdings = [_plan_holding(account, holdings, position) for position in merge_duplicates(statement.positions)]
     plan.missing = holdings.unmatched()

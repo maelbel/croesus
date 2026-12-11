@@ -8,7 +8,7 @@ import { usePulseStore } from '../src/stores/pulse'
 import { useValuationsStore } from '../src/stores/valuations'
 import { CASH_COLUMNS, emptyDraft } from '../src/lib/csvLayout'
 import {
-  canImportPositions,
+  canImportBrokerFiles,
   changeText,
   completePositionLayout,
   emptyPositionDraft,
@@ -173,9 +173,9 @@ describe('the review', () => {
 
   it('offers the import on investment accounts only', () => {
     const account = (type: Account['type']) => ({ type }) as Account
-    expect(['pea', 'brokerage', 'per', 'crypto'].map((type) => canImportPositions(account(type as Account['type'])))).toEqual([true, true, true, true])
-    expect(canImportPositions(account('checking'))).toBe(false)
-    expect(canImportPositions(account('life_insurance'))).toBe(false)
+    expect(['pea', 'brokerage', 'per', 'crypto'].map((type) => canImportBrokerFiles(account(type as Account['type'])))).toEqual([true, true, true, true])
+    expect(canImportBrokerFiles(account('checking'))).toBe(false)
+    expect(canImportBrokerFiles(account('life_insurance'))).toBe(false)
   })
 })
 

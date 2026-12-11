@@ -1,5 +1,4 @@
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
-from pydantic import ValidationError
 from sqlalchemy.orm import Session
 
 from app.core.current_user import get_current_user
@@ -17,9 +16,9 @@ from app.modules.wealth.schemas.position_import import (
     PositionImportRead,
     RejectedPosition,
 )
+from app.modules.wealth.services.accounts import require_broker_account
 from app.modules.wealth.services.position_import.csv import detect_position_layout
 from app.modules.wealth.services.position_import.importer import (
-    POSITION_ACCOUNT_TYPES,
     PlannedHolding,
     PositionPlan,
     can_undo,
@@ -34,6 +33,7 @@ from app.platform.file_import.errors import ImportFileError
 from app.platform.file_import.ofx import is_ofx_file
 from app.platform.file_import.uploads import (
     IMPORT_RATE_LIMIT,
+    layout_from_form,
     read_upload,
     upload_file_name,
 )
@@ -43,31 +43,10 @@ router = APIRouter(prefix="/accounts/{account_id}/position-imports", tags=["posi
 _LAYOUT_FIELD = Form(None, description="JSON PositionCsvLayout; required for a CSV file")
 
 
-def _investment_account(db: Session, user: User, account_id: int) -> Account:
-    account = scoped(db, Account, user).filter(Account.id == account_id).first()
-    if account is None:
-        raise HTTPException(status_code=404, detail="Account not found")
-    if account.type not in POSITION_ACCOUNT_TYPES:
-        raise HTTPException(
-            status_code=422, detail="Positions can only be imported into a PEA, brokerage, PER or crypto account."
-        )
-    return account
-
-
-def _layout(raw: str | None) -> PositionCsvLayout | None:
-    if not raw:
-        return None
-    try:
-        return PositionCsvLayout.model_validate_json(raw)
-    except ValidationError as exc:
-        reasons = "; ".join(error["msg"].removeprefix("Value error, ") for error in exc.errors())
-        raise HTTPException(status_code=422, detail=f"Invalid CSV settings: {reasons}") from None
-
-
 def _plan(
     db: Session, user: User, account_id: int, request: Request, file: UploadFile, layout: PositionCsvLayout | None
 ) -> tuple[Account, PositionPlan]:
-    account = _investment_account(db, user, account_id)
+    account = require_broker_account(db, user, account_id)
     data = read_upload(request, file)
     try:
         return account, plan_positions(db, account, data, upload_file_name(file, "positions"), layout)
@@ -141,7 +120,7 @@ def inspect_positions(
 ):
     """Whether the file is OFX or CSV. For CSV: its first lines split into cells, the settings
     Croesus guesses, and the layout saved for this account (if it still fits this file)."""
-    account = _investment_account(db, user, account_id)
+    account = require_broker_account(db, user, account_id)
     data = read_upload(request, file)
     if is_ofx_file(data, upload_file_name(file, "positions")):
         return PositionFileInspection(format="ofx")
@@ -177,7 +156,7 @@ def preview_positions(
     """What importing this positions file would change, without saving anything: holdings
     added, changed (quantity, unit cost) or unchanged, and those missing from the file. The file
     isn't kept: send it again to confirm."""
-    _, plan = _plan(db, user, account_id, request, file, _layout(csv_layout))
+    _, plan = _plan(db, user, account_id, request, file, layout_from_form(PositionCsvLayout, csv_layout))
     return _preview_read(plan)
 
 
@@ -197,7 +176,7 @@ def create_position_import(
 ):
     """Update the account's holdings from an OFX, QFX or CSV positions file. Holdings missing
     from the file are only removed when listed in remove_ids."""
-    layout = _layout(csv_layout)
+    layout = layout_from_form(PositionCsvLayout, csv_layout)
     account, plan = _plan(db, user, account_id, request, file, layout)
     try:
         record = commit_positions(
@@ -213,7 +192,7 @@ def create_position_import(
 @router.get("", response_model=list[PositionImportRead])
 def list_position_imports(account_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     """The account's past positions imports, newest first, undone ones included."""
-    _investment_account(db, user, account_id)
+    require_broker_account(db, user, account_id)
     query = scoped(db, PositionImport, user).filter(PositionImport.account_id == account_id)
     return [_import_read(r) for r in query.order_by(PositionImport.imported_at.desc(), PositionImport.id.desc())]
 

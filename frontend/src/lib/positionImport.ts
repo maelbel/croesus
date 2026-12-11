@@ -101,9 +101,9 @@ export function reviewOrder(holdings: HoldingChange[]): HoldingChange[] {
   return [...holdings].sort((a, b) => rank[a.status] - rank[b.status] || a.name.localeCompare(b.name))
 }
 
-/** The account types a broker's positions file can be imported into. */
-export const POSITION_ACCOUNT_TYPES: readonly AccountType[] = ['pea', 'brokerage', 'per', 'crypto']
+/** The account types a broker's file (positions, operations) can be imported into. */
+export const BROKER_ACCOUNT_TYPES: readonly AccountType[] = ['pea', 'brokerage', 'per', 'crypto']
 
-export function canImportPositions(account: Account): boolean {
-  return POSITION_ACCOUNT_TYPES.includes(account.type)
+export function canImportBrokerFiles(account: Account): boolean {
+  return BROKER_ACCOUNT_TYPES.includes(account.type)
 }

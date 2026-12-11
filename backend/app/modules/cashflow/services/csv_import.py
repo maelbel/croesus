@@ -12,10 +12,10 @@ is accepted ("10.000000", as some brokers write amounts) and rounded to the cent
 """
 
 import re
-from datetime import UTC, date, datetime
+from datetime import date
 from decimal import ROUND_HALF_UP, Decimal
 
-from app.modules.cashflow.schemas.csv import CsvLayout, CsvLayoutDraft, DateFormat
+from app.modules.cashflow.schemas.csv import CsvLayout, CsvLayoutDraft
 from app.modules.cashflow.services.ofx import (
     MAX_TRANSACTIONS,
     ParsedTransaction,
@@ -28,41 +28,18 @@ from app.platform.file_import.csv import (
     decode_csv,
     guess_delimiter,
     inspect_rows,
+    parse_date,
     parse_number,
     split_rows,
 )
 
 __all__ = ["CsvError", "decode_csv", "detect_layout", "inspect_rows", "parse_amount", "parse_date", "read_csv"]
 
-DATE_RANGE_YEARS = 20
-
-DATE_FORMATS: dict[str, str] = {
-    "dd/mm/yyyy": "%d/%m/%Y",
-    "dd-mm-yyyy": "%d-%m-%Y",
-    "dd.mm.yyyy": "%d.%m.%Y",
-    "dd/mm/yy": "%d/%m/%y",
-    "yyyy-mm-dd": "%Y-%m-%d",
-    "mm/dd/yyyy": "%m/%d/%Y",
-}
-
-
 # --- Values ------------------------------------------------------------------------------------
 
 
 def parse_amount(raw: str, decimal_mark: str) -> Decimal:
     return parse_number(raw, decimal_mark).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-
-
-def parse_date(raw: str, date_format: DateFormat, today: date | None = None) -> date:
-    value = raw.strip().split(" ")[0].split("T")[0]
-    try:
-        parsed = datetime.strptime(value, DATE_FORMATS[date_format]).replace(tzinfo=UTC).date()
-    except ValueError:
-        raise ValueError(f"{raw.strip()!r} isn't a date in {date_format}") from None
-    today = today or datetime.now(UTC).date()
-    if abs(parsed.year - today.year) > DATE_RANGE_YEARS:
-        raise ValueError(f"{raw.strip()!r} is too far from today, check the date format")
-    return parsed
 
 
 # --- Reading a statement -----------------------------------------------------------------------

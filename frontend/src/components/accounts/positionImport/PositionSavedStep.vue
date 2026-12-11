@@ -2,13 +2,15 @@
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
 import type { PositionImport } from '../../../api/types'
-import { usePositionImportUndo } from '../../../composables/usePositionImportUndo'
+import { useImportUndo } from '../../../composables/useImportUndo'
+import { usePositionImportStore } from '../../../stores/positionImport'
 
 // Step 4, Saved: what changed in the account's holdings, with Undo right there, and the way back.
 const props = defineProps<{ saved: PositionImport; accountName: string }>()
 
 const { t } = useI18n()
-const undoImport = usePositionImportUndo()
+const flow = usePositionImportStore()
+const undoImport = useImportUndo(flow.undo, (record) => t('positionImport.undoConfirm', { file: record.file_name }))
 
 const summary = computed(() =>
   [
