@@ -7,9 +7,8 @@ from app.core.ownership import get_owned_or_404, scoped
 from app.core.rate_limit import limiter
 from app.core.users import User
 from app.modules.wealth.models import Account, PositionImport
+from app.modules.wealth.routes.holding_review import holding_change, missing_holding
 from app.modules.wealth.schemas.position_import import (
-    HoldingChange,
-    MissingHolding,
     PositionCsvLayout,
     PositionFileInspection,
     PositionImportPreview,
@@ -17,9 +16,9 @@ from app.modules.wealth.schemas.position_import import (
     RejectedPosition,
 )
 from app.modules.wealth.services.accounts import require_broker_account
+from app.modules.wealth.services.derived_holdings import require_manual_holdings
 from app.modules.wealth.services.position_import.csv import detect_position_layout
 from app.modules.wealth.services.position_import.importer import (
-    PlannedHolding,
     PositionPlan,
     can_undo,
     commit_positions,
@@ -43,34 +42,22 @@ router = APIRouter(prefix="/accounts/{account_id}/position-imports", tags=["posi
 _LAYOUT_FIELD = Form(None, description="JSON PositionCsvLayout; required for a CSV file")
 
 
+def _manual_account(db: Session, user: User, account_id: int) -> Account:
+    """The account, whose holdings must not be computed from its operations."""
+    account = require_broker_account(db, user, account_id)
+    require_manual_holdings(account)
+    return account
+
+
 def _plan(
     db: Session, user: User, account_id: int, request: Request, file: UploadFile, layout: PositionCsvLayout | None
 ) -> tuple[Account, PositionPlan]:
-    account = require_broker_account(db, user, account_id)
+    account = _manual_account(db, user, account_id)
     data = read_upload(request, file)
     try:
         return account, plan_positions(db, account, data, upload_file_name(file, "positions"), layout)
     except ImportFileError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from None
-
-
-def _holding_read(holding: PlannedHolding) -> HoldingChange:
-    return HoldingChange(
-        status=holding.status,
-        asset_id=holding.asset.id if holding.asset is not None else None,
-        matched_by=holding.matched_by,
-        name=holding.asset.name if holding.asset is not None else holding.position.name,
-        isin=holding.isin,
-        symbol=holding.symbol,
-        asset_class=holding.asset_class,
-        quantity=holding.quantity,
-        unit_cost=holding.unit_cost,
-        unit_cost_from_price=holding.unit_cost_from_price,
-        price=holding.position.price,
-        previous_quantity=holding.previous_quantity,
-        previous_unit_cost=holding.previous_unit_cost,
-        unpriced=holding.unpriced,
-    )
 
 
 def _preview_read(plan: PositionPlan) -> PositionImportPreview:
@@ -82,11 +69,8 @@ def _preview_read(plan: PositionPlan) -> PositionImportPreview:
         changed_count=plan.count("changed"),
         unchanged_count=plan.count("unchanged"),
         rejected_count=len(plan.statement.rejected),
-        holdings=[_holding_read(holding) for holding in plan.holdings],
-        missing=[
-            MissingHolding(asset_id=a.id, name=a.name, isin=a.isin, symbol=a.symbol, quantity=a.quantity)
-            for a in plan.missing
-        ],
+        holdings=[holding_change(holding) for holding in plan.holdings],
+        missing=[missing_holding(asset) for asset in plan.missing],
         rejected=[RejectedPosition(reason=f"{row_word} {row.index}: {row.reason}") for row in plan.statement.rejected],
     )
 
@@ -120,7 +104,7 @@ def inspect_positions(
 ):
     """Whether the file is OFX or CSV. For CSV: its first lines split into cells, the settings
     Croesus guesses, and the layout saved for this account (if it still fits this file)."""
-    account = require_broker_account(db, user, account_id)
+    account = _manual_account(db, user, account_id)
     data = read_upload(request, file)
     if is_ofx_file(data, upload_file_name(file, "positions")):
         return PositionFileInspection(format="ofx")
@@ -210,6 +194,7 @@ def undo_position_import(
         raise HTTPException(status_code=409, detail="This import has already been undone.")
     if not can_undo(record):
         raise HTTPException(status_code=409, detail="Imports can only be undone within 30 days.")
+    require_manual_holdings(get_owned_or_404(db, Account, account_id, user, "Account"))
     if has_later_import(db, record):
         raise HTTPException(status_code=409, detail="Undo this account's more recent import first.")
     undo_positions(db, record)

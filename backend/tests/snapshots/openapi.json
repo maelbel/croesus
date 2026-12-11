@@ -109,6 +109,12 @@
             ],
             "title": "Emergency Fund Target"
           },
+          "holdings_from_operations": {
+            "default": false,
+            "description": "Holdings are computed from the operations ledger; set via /derived-holdings",
+            "title": "Holdings From Operations",
+            "type": "boolean"
+          },
           "id": {
             "title": "Id",
             "type": "integer"
@@ -2578,6 +2584,95 @@
           "widgets"
         ],
         "title": "DashboardLayoutUpdate",
+        "type": "object"
+      },
+      "DerivedHoldingsApplied": {
+        "properties": {
+          "added_count": {
+            "title": "Added Count",
+            "type": "integer"
+          },
+          "changed_count": {
+            "title": "Changed Count",
+            "type": "integer"
+          },
+          "removed_count": {
+            "title": "Removed Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "added_count",
+          "changed_count",
+          "removed_count"
+        ],
+        "title": "DerivedHoldingsApplied",
+        "type": "object"
+      },
+      "DerivedHoldingsPreview": {
+        "description": "The holdings the operations ledger gives, against the account's current ones. Nothing is\nsaved until derived mode is turned on.",
+        "properties": {
+          "added_count": {
+            "title": "Added Count",
+            "type": "integer"
+          },
+          "changed_count": {
+            "title": "Changed Count",
+            "type": "integer"
+          },
+          "enabled": {
+            "description": "Whether the account's holdings are already computed from its operations",
+            "title": "Enabled",
+            "type": "boolean"
+          },
+          "holdings": {
+            "items": {
+              "$ref": "#/components/schemas/HoldingChange"
+            },
+            "title": "Holdings",
+            "type": "array"
+          },
+          "incomplete": {
+            "description": "Securities sold beyond what the ledger saw bought: it starts after their first buys, so their quantity may be wrong",
+            "items": {
+              "type": "string"
+            },
+            "title": "Incomplete",
+            "type": "array"
+          },
+          "missing": {
+            "items": {
+              "$ref": "#/components/schemas/MissingHolding"
+            },
+            "title": "Missing",
+            "type": "array"
+          },
+          "operation_count": {
+            "title": "Operation Count",
+            "type": "integer"
+          },
+          "removed_count": {
+            "description": "Holdings the ledger doesn't hold: turning it on removes them",
+            "title": "Removed Count",
+            "type": "integer"
+          },
+          "unchanged_count": {
+            "title": "Unchanged Count",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "enabled",
+          "operation_count",
+          "added_count",
+          "changed_count",
+          "unchanged_count",
+          "removed_count",
+          "holdings",
+          "missing",
+          "incomplete"
+        ],
+        "title": "DerivedHoldingsPreview",
         "type": "object"
       },
       "EnvelopeCreate": {
@@ -9152,6 +9247,124 @@
         ]
       }
     },
+    "/accounts/{account_id}/derived-holdings": {
+      "delete": {
+        "description": "Turn derived mode off. The holdings stay as they are, and can be edited by hand again.",
+        "operationId": "disable_derived_holdings_accounts__account_id__derived_holdings_delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "title": "Account Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Disable Derived Holdings",
+        "tags": [
+          "operations"
+        ]
+      },
+      "get": {
+        "description": "The holdings the account's operations give, against its current ones. Saves nothing.",
+        "operationId": "preview_derived_holdings_accounts__account_id__derived_holdings_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "title": "Account Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DerivedHoldingsPreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Derived Holdings",
+        "tags": [
+          "operations"
+        ]
+      },
+      "post": {
+        "description": "Turn derived mode on: the holdings become what the preview shows (holdings the ledger\ndoesn't hold are removed), and every later operations import or undo recomputes them.",
+        "operationId": "enable_derived_holdings_accounts__account_id__derived_holdings_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "account_id",
+            "required": true,
+            "schema": {
+              "title": "Account Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DerivedHoldingsApplied"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Enable Derived Holdings",
+        "tags": [
+          "operations"
+        ]
+      }
+    },
     "/accounts/{account_id}/income-costs": {
       "get": {
         "description": "The account's dividends, interest, fees, taxes and realized gains, from its operations: over\nthe last 12 months and since its first operation.",
@@ -9242,7 +9455,7 @@
         ]
       },
       "post": {
-        "description": "Add the file's new operations to the account's ledger. Rows already imported are skipped.",
+        "description": "Add the file's new operations to the account's ledger. Rows already imported are skipped.\nIf the account's holdings are computed from its operations, they are recomputed.",
         "operationId": "create_operation_import_accounts__account_id__operation_imports_post",
         "parameters": [
           {
@@ -9401,7 +9614,7 @@
     },
     "/accounts/{account_id}/operation-imports/{import_id}": {
       "delete": {
-        "description": "Undo an import: removes every operation it added. Only within 30 days. The import stays in\nthe history, marked undone.",
+        "description": "Undo an import: removes every operation it added. Only within 30 days. The import stays in\nthe history, marked undone. If the account's holdings are computed from its operations, they\nare recomputed.",
         "operationId": "undo_operation_import_accounts__account_id__operation_imports__import_id__delete",
         "parameters": [
           {

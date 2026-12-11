@@ -34,6 +34,8 @@ export interface Account {
   is_emergency_fund: boolean
   emergency_fund_target: string | null
   notes: string | null
+  /** Holdings computed from the operations ledger (#188); changed only through /derived-holdings. */
+  holdings_from_operations: boolean
   created_at: string
   updated_at: string
 }
@@ -41,7 +43,7 @@ export interface Account {
 export const SAVINGS_KINDS = ['livret_a', 'ldds', 'lep', 'other'] as const
 export type SavingsKind = (typeof SAVINGS_KINDS)[number]
 
-export type AccountCreate = Omit<Account, 'id' | 'created_at' | 'updated_at'>
+export type AccountCreate = Omit<Account, 'id' | 'holdings_from_operations' | 'created_at' | 'updated_at'>
 export type AccountUpdate = Partial<AccountCreate>
 
 export interface Valuation {
@@ -456,6 +458,27 @@ export interface PositionImportPreview {
   holdings: HoldingChange[]
   missing: MissingHolding[]
   rejected: { reason: string }[]
+}
+
+/** The holdings an account's operations give, against its current ones (nothing saved yet). */
+export interface DerivedHoldingsPreview {
+  enabled: boolean
+  operation_count: number
+  added_count: number
+  changed_count: number
+  unchanged_count: number
+  /** Holdings the ledger doesn't hold: turning it on removes them. */
+  removed_count: number
+  holdings: HoldingChange[]
+  missing: MissingHolding[]
+  /** Securities sold beyond what the ledger saw bought: their quantity may be wrong. */
+  incomplete: string[]
+}
+
+export interface DerivedHoldingsApplied {
+  added_count: number
+  changed_count: number
+  removed_count: number
 }
 
 export interface PositionImport {

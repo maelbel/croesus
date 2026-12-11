@@ -1,7 +1,7 @@
 from datetime import date, datetime
 from decimal import Decimal
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.modules.wealth.models.account import AccountType, SavingsKind
 from app.modules.wealth.models.currency import Currency
@@ -39,5 +39,8 @@ class AccountRead(AccountBase):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
+    holdings_from_operations: bool = Field(
+        False, description="Holdings are computed from the operations ledger; set via /derived-holdings"
+    )
     created_at: datetime
     updated_at: datetime

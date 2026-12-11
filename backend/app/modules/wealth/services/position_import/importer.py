@@ -114,6 +114,11 @@ def _new_asset_class(account: Account, position: ParsedPosition) -> AssetClass:
 
 def _plan_holding(account: Account, holdings: HoldingMatcher, position: ParsedPosition) -> PlannedHolding:
     asset, matched_by = holdings.match(position.isin, position.symbol, position.name)
+    return planned_holding(account, position, asset, matched_by)
+
+
+def planned_holding(account: Account, position: ParsedPosition, asset: Asset | None, matched_by: str | None) -> PlannedHolding:
+    """What saving `position` does to `asset`, the holding it matched (None: it is added)."""
     if asset is None:
         return PlannedHolding(
             status="added",
@@ -205,6 +210,33 @@ def _apply(holding: PlannedHolding, asset: Asset) -> None:
         asset.current_price = position.price
 
 
+def apply_holdings(db: Session, account: Account, holdings: list[PlannedHolding], removed: list[Asset]) -> list[Asset]:
+    """Update the matched holdings, add the others and delete `removed`; returns the added ones."""
+    for holding in holdings:
+        if holding.asset is not None:
+            _apply(holding, holding.asset)
+    added = [
+        Asset(
+            user_id=account.user_id,
+            account_id=account.id,
+            name=holding.position.name,
+            symbol=holding.position.symbol,
+            isin=holding.position.isin,
+            asset_class=holding.asset_class,
+            quantity=holding.quantity,
+            unit_cost=holding.unit_cost,
+            current_price=holding.position.price,
+        )
+        for holding in holdings
+        if holding.asset is None
+    ]
+    db.add_all(added)
+    for asset in removed:
+        db.delete(asset)
+    db.flush()
+    return added
+
+
 def commit_positions(
     db: Session,
     account: Account,
@@ -222,27 +254,7 @@ def commit_positions(
     matched = [holding for holding in plan.holdings if holding.asset is not None]
     before = [_snapshot(asset) for asset in (*(h.asset for h in matched), *removed)]
 
-    for holding in matched:
-        _apply(holding, holding.asset)
-    added = [
-        Asset(
-            user_id=account.user_id,
-            account_id=account.id,
-            name=holding.position.name,
-            symbol=holding.position.symbol,
-            isin=holding.position.isin,
-            asset_class=holding.asset_class,
-            quantity=holding.quantity,
-            unit_cost=holding.unit_cost,
-            current_price=holding.position.price,
-        )
-        for holding in plan.holdings
-        if holding.asset is None
-    ]
-    db.add_all(added)
-    for asset in removed:
-        db.delete(asset)
-    db.flush()
+    added = apply_holdings(db, account, plan.holdings, removed)
 
     if plan.statement.format == "csv" and layout is not None:
         save_position_layout(db, account, layout)

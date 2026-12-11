@@ -5,6 +5,7 @@ from app.api.crud_router import make_crud_router
 from app.core.current_user import get_current_user
 from app.core.database import get_db
 from app.core.users import User
+from app.modules.wealth.models.account import Account
 from app.modules.wealth.models.asset import Asset
 from app.modules.wealth.schemas.asset import (
     AssetCreate,
@@ -13,6 +14,7 @@ from app.modules.wealth.schemas.asset import (
     PriceRefreshResult,
 )
 from app.modules.wealth.services.accounts import require_owned_account
+from app.modules.wealth.services.derived_holdings import require_manual_holdings
 from app.modules.wealth.services.holdings_valuation import (
     sync_account_valuation_from_holdings,
 )
@@ -26,6 +28,22 @@ def _sync_valuation(db: Session, item: Asset, action: str) -> None:
     sync_account_valuation_from_holdings(db, item.account_id)
 
 
+_DERIVED_FIELDS = ("quantity", "unit_cost")  # what the ledger sets while holdings are derived
+
+
+def _check_account(db: Session, fields: dict, user: User) -> None:
+    require_owned_account(db, fields, user)
+    if "account_id" in fields:  # a new holding
+        require_manual_holdings(db.get(Account, fields["account_id"]))
+
+
+def _check_change(db: Session, item: Asset, fields: dict, action: str) -> None:
+    """A derived holding keeps its name, symbol, ISIN and class editable, so prices can be
+    fetched; its quantity and unit cost, and whether it exists, come from the ledger."""
+    if action == "delete" or any(name in fields and fields[name] != getattr(item, name) for name in _DERIVED_FIELDS):
+        require_manual_holdings(item.account)
+
+
 router = make_crud_router(
     prefix="/assets",
     tag="assets",
@@ -36,7 +54,8 @@ router = make_crud_router(
     entity_name="Asset",
     order_by=Asset.name,
     filter_column=Asset.account_id,
-    validate_write=require_owned_account,
+    validate_write=_check_account,
+    check_change=_check_change,
     after_write=_sync_valuation,
 )
 

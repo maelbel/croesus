@@ -1,25 +1,24 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { useI18n } from 'vue-i18n'
-import type { Account, HoldingChange } from '../../../api/types'
-import { formatCurrency } from '../../../lib/format'
+import type { Account } from '../../../api/types'
 import { formatLabel } from '../../../lib/imports'
 import { fileSize } from '../../../lib/importFlow'
-import { changeText, reviewOrder, trimNumber } from '../../../lib/positionImport'
+import { trimNumber } from '../../../lib/positionImport'
 import { usePositionImportStore } from '../../../stores/positionImport'
+import HoldingChangesTable from './HoldingChangesTable.vue'
 
 // Step 3, Review: every holding in the file and what saving does to it (added, or its quantity and
 // unit cost before → after), then the account's holdings that aren't in the file. Those are kept
 // unless ticked: nothing is removed by default. What's shown is what Save does, as the server
 // plans both the same way.
-const props = defineProps<{ account: Account }>()
+defineProps<{ account: Account }>()
 const emit = defineEmits<{ cancel: [] }>()
 
 const { t } = useI18n()
 const flow = usePositionImportStore()
 
 const review = computed(() => flow.review)
-const money = (value: string) => formatCurrency(value, props.account.currency)
 
 const fileLine = computed(() => {
   const preview = review.value
@@ -47,20 +46,6 @@ const cards = computed(() => {
     },
   ]
 })
-
-const STATUS_CHIP = {
-  added: 'border-primary/50 text-primary',
-  changed: 'border-warning/50 text-warning',
-  unchanged: 'border-accented text-muted',
-} as const
-
-const rows = computed(() =>
-  reviewOrder(review.value?.holdings ?? []).map((holding: HoldingChange) => ({
-    holding,
-    quantity: changeText(holding.previous_quantity, holding.quantity),
-    unitCost: changeText(holding.previous_unit_cost, holding.unit_cost, money),
-  })),
-)
 
 const changes = computed(() => (review.value ? review.value.added_count + review.value.changed_count + flow.removeIds.length : 0))
 </script>
@@ -98,55 +83,7 @@ const changes = computed(() => (review.value ? review.value.added_count + review
 
     <section aria-labelledby="positions-holdings-title" class="neu-surface overflow-hidden bg-default">
       <h2 id="positions-holdings-title" class="border-b border-default px-5 py-4 text-lg font-extrabold">{{ t('positionImport.holdingsTitle') }}</h2>
-      <div class="overflow-x-auto">
-        <table class="w-full min-w-190 border-collapse text-sm">
-          <thead>
-            <tr class="text-left text-xs text-muted">
-              <th scope="col" class="px-5 py-2.5 font-bold">{{ t('importFlow.columnStatus') }}</th>
-              <th scope="col" class="px-3 py-2.5 font-bold">{{ t('positionImport.columnHolding') }}</th>
-              <th scope="col" class="px-3 py-2.5 text-right font-bold">{{ t('positionImport.columnQuantity') }}</th>
-              <th scope="col" class="px-5 py-2.5 text-right font-bold">{{ t('positionImport.columnUnitCost') }}</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr
-              v-for="({ holding, quantity, unitCost }, index) in rows"
-              :key="index"
-              :data-status="holding.status"
-              class="border-t border-default"
-              :class="holding.status === 'unchanged' ? 'text-muted' : ''"
-            >
-              <td class="px-5 py-3">
-                <span class="inline-block rounded-full border px-2.5 py-0.5 text-xs font-extrabold whitespace-nowrap" :class="STATUS_CHIP[holding.status]">
-                  {{ t(`positionImport.status_${holding.status}`) }}
-                </span>
-              </td>
-              <td class="px-3 py-3">
-                <p class="font-semibold">{{ holding.name }}</p>
-                <p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
-                  <span v-if="holding.isin" class="font-mono">{{ holding.isin }}</span>
-                  <span v-if="holding.symbol" class="font-mono">{{ holding.symbol }}</span>
-                  <span v-if="holding.matched_by">{{ t(`positionImport.matchedBy_${holding.matched_by}`) }}</span>
-                  <span v-if="holding.unpriced" class="font-bold text-warning">{{ t('positionImport.unpriced') }}</span>
-                </p>
-              </td>
-              <td class="px-3 py-3 text-right whitespace-nowrap">
-                <template v-if="quantity.before !== null">
-                  <span class="text-muted line-through">{{ quantity.before }}</span> →
-                </template>
-                <span :class="quantity.before !== null ? 'font-extrabold' : ''">{{ quantity.after }}</span>
-              </td>
-              <td class="px-5 py-3 text-right whitespace-nowrap">
-                <template v-if="unitCost.before !== null">
-                  <span class="text-muted line-through">{{ unitCost.before }}</span> →
-                </template>
-                <span :class="unitCost.before !== null ? 'font-extrabold' : ''">{{ unitCost.after }}</span>
-                <p v-if="holding.unit_cost_from_price" class="text-xs text-muted">{{ t('positionImport.costFromPrice') }}</p>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
+      <HoldingChangesTable :holdings="review.holdings" :currency="account.currency" />
     </section>
 
     <section v-if="review.missing.length" aria-labelledby="positions-missing-title" class="neu-surface bg-default px-6 py-5">

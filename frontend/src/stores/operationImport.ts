@@ -14,6 +14,8 @@ import type {
 } from '../api/types'
 import { createFileImportFlow } from '../lib/fileImportFlow'
 import { completeOperationLayout, initialOperationDraft, withGuessesConfirmed, withTypeLabel } from '../lib/operationImport'
+import { useAccountsStore } from './accounts'
+import { useDerivedHoldingsStore } from './derivedHoldings'
 
 /** How many operations a page of the account's list shows. */
 export const OPERATIONS_PAGE = 20
@@ -50,8 +52,15 @@ export const useOperationImportStore = defineStore('operationImport', () => {
     if (flow.draft.value) flow.draft.value = withTypeLabel(flow.draft.value, label, choice)
   }
 
+  /** What an import or undo changes: the ledger, and the holdings when they come from it. */
   async function refreshAfterChange(account: number) {
-    await Promise.all([fetchHistory(account), fetchOperations(account, lists.value[account]?.types ?? []), fetchIncomeCosts(account)])
+    const derived = useAccountsStore().accounts.find((a) => a.id === account)?.holdings_from_operations
+    await Promise.all([
+      fetchHistory(account),
+      fetchOperations(account, lists.value[account]?.types ?? []),
+      fetchIncomeCosts(account),
+      derived ? useDerivedHoldingsStore().refreshHoldings() : null,
+    ])
   }
 
   async function save() {
