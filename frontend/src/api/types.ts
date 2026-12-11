@@ -802,6 +802,8 @@ export interface Recurring {
   payee_id: number
   payee_name: string
   kind: RecurringKind
+  /** Money moved to your own accounts (a transfer or a contribution), not a bill. */
+  savings: boolean
   status: RecurringStatus
   interval: RecurringInterval
   /** Weekday (0 = Monday) when weekly, else day of the month (1-31). */
@@ -897,6 +899,62 @@ export interface LeftToSpend {
   /** Share of the month gone, 0-1: the even-spending pace. */
   month_elapsed: string
   lines: BudgetLine[]
+}
+
+/** A confirmed recurring payment due in a month: done once paid, due until then. */
+export interface ScheduledPayment {
+  recurring_id: number
+  payee_name: string
+  due: string
+  /** Positive: what was paid when done, what's expected while due. */
+  amount: string
+  done: boolean
+  paid_on: string | null
+}
+
+export interface BudgetMonthLine {
+  /** null: the "everything else" budget. */
+  envelope_id: number | null
+  name: string
+  /** null: "everything else" isn't budgeted this month. */
+  planned: string | null
+  spent: string
+  left: string
+  /** null once the month is over. */
+  left_per_day: string | null
+}
+
+/** GET /budget/months/{YYYY-MM}: expected income − fixed bills − planned savings = free to spend,
+ * shared out between the spending budgets; what's left is not planned yet. */
+export interface BudgetMonth {
+  /** The month's first day. */
+  month: string
+  today: string
+  currency: Currency
+  timing: 'past' | 'current' | 'future'
+  /** Only the current and the next month can be planned. */
+  editable: boolean
+  expected_income: string
+  fixed_bills: string
+  planned_savings: string
+  free: string
+  planned_total: string
+  /** Negative: the budgets add up to more than the month can pay for. */
+  not_planned: string
+  spent: string
+  /** Days still to spend in, today included; 0 for a past month. */
+  days_left: number
+  /** Share of the month gone, 0-1: the even-spending pace. */
+  month_elapsed: string
+  lines: BudgetMonthLine[]
+  income: ScheduledPayment[]
+  bills: ScheduledPayment[]
+  savings: ScheduledPayment[]
+}
+
+export interface PlannedLine {
+  envelope_id: number | null
+  planned: string | null
 }
 
 /** GET /cashflow/settings. */

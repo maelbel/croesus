@@ -112,7 +112,7 @@ def recurring_suggestions(db: Session, user_id: int) -> list[PulseItem]:
 
 
 def price_increases(db: Session, user_id: int, on: date, accounts: list[Account]) -> list[PulseItem]:
-    """A confirmed bill whose amount went up in the last 60 days."""
+    """A confirmed bill whose amount went up in the last 60 days (saving more isn't a price rise)."""
     currencies = {account.id: account.currency.value for account in accounts}
     recurrings = (
         db.query(Recurring)
@@ -126,7 +126,7 @@ def price_increases(db: Session, user_id: int, on: date, accounts: list[Account]
     items = []
     for view in recurring_views(db, user_id, recurrings):
         change = view.last_price_change
-        if change is None or not change.went_up or change.date < on - PRICE_CHANGE_RECENT:
+        if view.savings or change is None or not change.went_up or change.date < on - PRICE_CHANGE_RECENT:
             continue
         recurring = view.recurring
         items.append(

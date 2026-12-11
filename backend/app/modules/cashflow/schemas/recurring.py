@@ -25,6 +25,7 @@ class RecurringRead(BaseModel):
     payee_id: int
     payee_name: str
     kind: RecurringKind
+    savings: bool = Field(description="Money moved to your own accounts (a transfer or a contribution), not a bill")
     status: RecurringStatus
     interval: RecurringInterval
     anchor_day: int = Field(description="Weekday (0 = Monday) when weekly, else day of the month (1-31)")

@@ -1557,6 +1557,220 @@
         "title": "BudgetLineRead",
         "type": "object"
       },
+      "BudgetMonthLineRead": {
+        "properties": {
+          "envelope_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: the \"everything else\" budget",
+            "title": "Envelope Id"
+          },
+          "left": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Left",
+            "type": "string"
+          },
+          "left_per_day": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null once the month is over",
+            "title": "Left Per Day"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "planned": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: \"everything else\" isn't budgeted this month",
+            "title": "Planned"
+          },
+          "spent": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Spent",
+            "type": "string"
+          }
+        },
+        "required": [
+          "envelope_id",
+          "name",
+          "planned",
+          "spent",
+          "left",
+          "left_per_day"
+        ],
+        "title": "BudgetMonthLineRead",
+        "type": "object"
+      },
+      "BudgetMonthRead": {
+        "description": "Where a month's money goes: expected income \u2212 fixed bills \u2212 planned savings = free to\nspend, shared out between the spending budgets; what's left is not planned yet.",
+        "properties": {
+          "bills": {
+            "items": {
+              "$ref": "#/components/schemas/ScheduledPaymentRead"
+            },
+            "title": "Bills",
+            "type": "array"
+          },
+          "currency": {
+            "title": "Currency",
+            "type": "string"
+          },
+          "days_left": {
+            "description": "Days still to spend in, today included; 0 for a past month",
+            "title": "Days Left",
+            "type": "integer"
+          },
+          "editable": {
+            "description": "Only the current and the next month can be planned",
+            "title": "Editable",
+            "type": "boolean"
+          },
+          "expected_income": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Expected Income",
+            "type": "string"
+          },
+          "fixed_bills": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Fixed Bills",
+            "type": "string"
+          },
+          "free": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Free",
+            "type": "string"
+          },
+          "income": {
+            "items": {
+              "$ref": "#/components/schemas/ScheduledPaymentRead"
+            },
+            "title": "Income",
+            "type": "array"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/BudgetMonthLineRead"
+            },
+            "title": "Lines",
+            "type": "array"
+          },
+          "month": {
+            "description": "The month's first day",
+            "format": "date",
+            "title": "Month",
+            "type": "string"
+          },
+          "month_elapsed": {
+            "description": "Share of the month gone, 0-1: the even-spending pace",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Month Elapsed",
+            "type": "string"
+          },
+          "not_planned": {
+            "description": "Negative: the budgets add up to more than the month can pay for",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Not Planned",
+            "type": "string"
+          },
+          "planned_savings": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Planned Savings",
+            "type": "string"
+          },
+          "planned_total": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Planned Total",
+            "type": "string"
+          },
+          "savings": {
+            "items": {
+              "$ref": "#/components/schemas/ScheduledPaymentRead"
+            },
+            "title": "Savings",
+            "type": "array"
+          },
+          "spent": {
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Spent",
+            "type": "string"
+          },
+          "timing": {
+            "enum": [
+              "past",
+              "current",
+              "future"
+            ],
+            "title": "Timing",
+            "type": "string"
+          },
+          "today": {
+            "format": "date",
+            "title": "Today",
+            "type": "string"
+          }
+        },
+        "required": [
+          "month",
+          "today",
+          "currency",
+          "timing",
+          "editable",
+          "expected_income",
+          "fixed_bills",
+          "planned_savings",
+          "free",
+          "planned_total",
+          "not_planned",
+          "spent",
+          "days_left",
+          "month_elapsed",
+          "lines",
+          "income",
+          "bills",
+          "savings"
+        ],
+        "title": "BudgetMonthRead",
+        "type": "object"
+      },
+      "BudgetMonthUpdate": {
+        "properties": {
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/PlannedLineUpdate"
+            },
+            "minItems": 1,
+            "title": "Lines",
+            "type": "array"
+          }
+        },
+        "required": [
+          "lines"
+        ],
+        "title": "BudgetMonthUpdate",
+        "type": "object"
+      },
       "BudgetSettingsRead": {
         "properties": {
           "everything_else_monthly": {
@@ -5988,6 +6202,45 @@
         "title": "PeriodRead",
         "type": "object"
       },
+      "PlannedLineUpdate": {
+        "properties": {
+          "envelope_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: the \"everything else\" budget",
+            "title": "Envelope Id"
+          },
+          "planned": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*(?:\\d{0,12}|(?=[\\d.]{1,15}0*$)\\d{0,12}\\.\\d{0,2}0*$)",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "null: don't budget everything else",
+            "title": "Planned"
+          }
+        },
+        "required": [
+          "envelope_id",
+          "planned"
+        ],
+        "title": "PlannedLineUpdate",
+        "type": "object"
+      },
       "PositionCsvLayout": {
         "description": "How to read one broker's CSV positions export. Columns are 0-based positions. A holding is\nidentified by its ISIN, its symbol or its name (in that order when matching), so the name is\nalways needed and an ISIN or symbol column is optional.",
         "properties": {
@@ -7239,6 +7492,11 @@
             "title": "Payment Dates",
             "type": "array"
           },
+          "savings": {
+            "description": "Money moved to your own accounts (a transfer or a contribution), not a bill",
+            "title": "Savings",
+            "type": "boolean"
+          },
           "status": {
             "$ref": "#/components/schemas/RecurringStatus"
           },
@@ -7255,6 +7513,7 @@
           "payee_id",
           "payee_name",
           "kind",
+          "savings",
           "status",
           "interval",
           "anchor_day",
@@ -8008,6 +8267,55 @@
         ],
         "title": "SavingsKind",
         "type": "string"
+      },
+      "ScheduledPaymentRead": {
+        "properties": {
+          "amount": {
+            "description": "Positive: what was paid when done, what's expected while due",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Amount",
+            "type": "string"
+          },
+          "done": {
+            "title": "Done",
+            "type": "boolean"
+          },
+          "due": {
+            "format": "date",
+            "title": "Due",
+            "type": "string"
+          },
+          "paid_on": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid On"
+          },
+          "payee_name": {
+            "title": "Payee Name",
+            "type": "string"
+          },
+          "recurring_id": {
+            "title": "Recurring Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "recurring_id",
+          "payee_name",
+          "due",
+          "amount",
+          "done",
+          "paid_on"
+        ],
+        "title": "ScheduledPaymentRead",
+        "type": "object"
       },
       "SettingsRead": {
         "properties": {
@@ -11177,6 +11485,260 @@
         ]
       }
     },
+    "/budget/months/{month}": {
+      "get": {
+        "operationId": "get_budget_month_budget_months__month__get",
+        "parameters": [
+          {
+            "description": "YYYY-MM",
+            "in": "path",
+            "name": "month",
+            "required": true,
+            "schema": {
+              "description": "YYYY-MM",
+              "examples": [
+                "2026-12"
+              ],
+              "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+              "title": "Month",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetMonthRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Get Budget Month",
+        "tags": [
+          "budget"
+        ]
+      }
+    },
+    "/budget/months/{month}/copy-previous": {
+      "post": {
+        "description": "Plan every line as last month did.",
+        "operationId": "copy_previous_month_budget_months__month__copy_previous_post",
+        "parameters": [
+          {
+            "description": "YYYY-MM",
+            "in": "path",
+            "name": "month",
+            "required": true,
+            "schema": {
+              "description": "YYYY-MM",
+              "examples": [
+                "2026-12"
+              ],
+              "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+              "title": "Month",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetMonthRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Copy Previous Month",
+        "tags": [
+          "budget"
+        ]
+      }
+    },
+    "/budget/months/{month}/lines": {
+      "put": {
+        "description": "Set planned amounts; lines left out keep theirs.",
+        "operationId": "plan_budget_lines_budget_months__month__lines_put",
+        "parameters": [
+          {
+            "description": "YYYY-MM",
+            "in": "path",
+            "name": "month",
+            "required": true,
+            "schema": {
+              "description": "YYYY-MM",
+              "examples": [
+                "2026-12"
+              ],
+              "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+              "title": "Month",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BudgetMonthUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetMonthRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Plan Budget Lines",
+        "tags": [
+          "budget"
+        ]
+      }
+    },
+    "/budget/months/{month}/rest-to-everything-else": {
+      "post": {
+        "description": "Put what's not planned yet into \"everything else\".",
+        "operationId": "put_rest_in_everything_else_budget_months__month__rest_to_everything_else_post",
+        "parameters": [
+          {
+            "description": "YYYY-MM",
+            "in": "path",
+            "name": "month",
+            "required": true,
+            "schema": {
+              "description": "YYYY-MM",
+              "examples": [
+                "2026-12"
+              ],
+              "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+              "title": "Month",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetMonthRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Put Rest In Everything Else",
+        "tags": [
+          "budget"
+        ]
+      }
+    },
+    "/budget/months/{month}/use-last-spending": {
+      "post": {
+        "description": "Plan every line at what it spent last month.",
+        "operationId": "use_last_spending_budget_months__month__use_last_spending_post",
+        "parameters": [
+          {
+            "description": "YYYY-MM",
+            "in": "path",
+            "name": "month",
+            "required": true,
+            "schema": {
+              "description": "YYYY-MM",
+              "examples": [
+                "2026-12"
+              ],
+              "pattern": "^\\d{4}-(0[1-9]|1[0-2])$",
+              "title": "Month",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BudgetMonthRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Use Last Spending",
+        "tags": [
+          "budget"
+        ]
+      }
+    },
     "/budget/settings": {
       "get": {
         "operationId": "get_budget_settings_budget_settings_get",
@@ -11198,6 +11760,7 @@
         ]
       },
       "put": {
+        "description": "The \"everything else\" amount is this month's plan for it.",
         "operationId": "update_budget_settings_budget_settings_put",
         "requestBody": {
           "content": {
@@ -12238,7 +12801,7 @@
     },
     "/cashflow/recurring/subscriptions": {
       "get": {
-        "description": "Every confirmed recurring expense, with its yearly cost and last price change.",
+        "description": "Every confirmed recurring expense but savings, with its yearly cost and last price change.",
         "operationId": "subscriptions_cashflow_recurring_subscriptions_get",
         "responses": {
           "200": {

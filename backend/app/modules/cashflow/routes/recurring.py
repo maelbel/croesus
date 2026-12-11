@@ -46,6 +46,7 @@ def _read(view: RecurringView) -> RecurringRead:
         payee_id=recurring.payee_id,
         payee_name=view.payee_name,
         kind=recurring.kind,
+        savings=view.savings,
         status=recurring.status,
         interval=recurring.interval,
         anchor_day=recurring.anchor_day,
@@ -103,14 +104,18 @@ def detect(db: Session = Depends(get_db), user: User = Depends(get_current_user)
 
 @router.get("/recurring/subscriptions", response_model=Subscriptions)
 def subscriptions(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    """Every confirmed recurring expense, with its yearly cost and last price change."""
-    items = _read_all(
-        db,
-        user,
-        scoped(db, Recurring, user).filter(
-            Recurring.status == RecurringStatus.CONFIRMED, Recurring.kind == RecurringKind.EXPENSE
-        ).all(),
-    )
+    """Every confirmed recurring expense but savings, with its yearly cost and last price change."""
+    items = [
+        item
+        for item in _read_all(
+            db,
+            user,
+            scoped(db, Recurring, user).filter(
+                Recurring.status == RecurringStatus.CONFIRMED, Recurring.kind == RecurringKind.EXPENSE
+            ).all(),
+        )
+        if not item.savings
+    ]
     return Subscriptions(
         items=items,
         monthly_total=sum((item.monthly_amount for item in items), start=Decimal(0)),

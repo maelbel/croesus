@@ -12,6 +12,7 @@ import { resetPageChromeOnPageChange } from '../lib/pageChrome'
 
 const CASHFLOW_TAB_PAGES: Record<CashflowTab, RouteRecordSingleView['component']> = {
   transactions: () => import('../components/cashflow/tabs/TransactionsTab.vue'),
+  budget: () => import('../components/cashflow/tabs/BudgetTab.vue'),
   upcoming: () => import('../components/cashflow/tabs/UpcomingTab.vue'),
   payees: () => import('../components/cashflow/tabs/PayeesTab.vue'),
   categories: () => import('../components/cashflow/tabs/CategoriesTab.vue'),

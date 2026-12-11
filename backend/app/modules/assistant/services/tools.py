@@ -405,7 +405,7 @@ def _envelope_status(ctx: ToolContext, _args: _NoArgs) -> ToolResult:
             "envelopes": [
                 {
                     "name": redact(view.envelope.name),
-                    "target": view.envelope.target_amount,
+                    "target": view.target,
                     "available": view.current_amount,
                     "spent_this_month": view.spent_this_month,
                 }
