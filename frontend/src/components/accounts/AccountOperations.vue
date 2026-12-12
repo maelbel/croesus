@@ -6,6 +6,7 @@ import { useImportUndo } from '../../composables/useImportUndo'
 import { formatDate } from '../../lib/format'
 import { formatLabel } from '../../lib/imports'
 import { importPage } from '../../lib/importHub'
+import { canChange } from '../../lib/sharing'
 import { useOperationImportStore } from '../../stores/operationImport'
 import OperationsTable from './operationImport/OperationsTable.vue'
 
@@ -22,9 +23,12 @@ const types = ref<OperationType[]>([])
 const list = computed(() => store.lists[props.account.id] ?? null)
 const history = computed(() => store.history[props.account.id] ?? [])
 
+// Another member's shared account (#206): its operations, without importing or its import history.
+const editable = computed(() => canChange(props.account))
+
 function load() {
   void store.fetchOperations(props.account.id, types.value).catch(() => undefined)
-  void store.fetchHistory(props.account.id).catch(() => undefined)
+  if (editable.value) void store.fetchHistory(props.account.id).catch(() => undefined)
 }
 watch(
   () => props.account.id,
@@ -71,6 +75,7 @@ const imports = computed(() =>
           class="w-56"
         />
         <UButton
+          v-if="editable"
           :to="importPage({ account: account.id, kind: 'operations' })"
           variant="outline"
           color="neutral"
@@ -98,7 +103,7 @@ const imports = computed(() =>
         {{ types.length ? t('operationImport.noneOfType') : t('operationImport.empty') }}
       </p>
 
-      <section v-if="imports.length" aria-labelledby="operation-imports-title" class="flex flex-col gap-1">
+      <section v-if="editable && imports.length" aria-labelledby="operation-imports-title" class="flex flex-col gap-1">
         <h3 id="operation-imports-title" class="text-sm font-extrabold">{{ t('operationImport.historyTitle') }}</h3>
         <ul class="m-0 list-none p-0">
           <li

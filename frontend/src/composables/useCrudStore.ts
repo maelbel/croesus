@@ -1,7 +1,9 @@
 import { ref, type Ref } from 'vue'
 import { api } from '../api/client'
 
-export function createCrudStore<TEntity extends { id: number }, TCreate, TUpdate>(endpoint: string) {
+/** `listQuery` is added to the list's URL only, e.g. `scope=household` to also list what other
+ * household members share (#206). */
+export function createCrudStore<TEntity extends { id: number }, TCreate, TUpdate>(endpoint: string, listQuery = '') {
   const items = ref([]) as Ref<TEntity[]>
   const loading = ref(false)
   // Guards against two overlapping fetchAll() calls resolving out of order
@@ -13,7 +15,7 @@ export function createCrudStore<TEntity extends { id: number }, TCreate, TUpdate
     const seq = ++fetchSeq
     loading.value = true
     try {
-      const result = await api.get<TEntity[]>(endpoint)
+      const result = await api.get<TEntity[]>(listQuery ? `${endpoint}?${listQuery}` : endpoint)
       if (seq === fetchSeq) items.value = result
     } finally {
       if (seq === fetchSeq) loading.value = false

@@ -1172,7 +1172,7 @@ export default {
   },
   household: {
     title: 'Household',
-    description: 'People who use this server with their own login. Each of you keeps your own data: nothing is shared by joining.',
+    description: 'People who use this server with their own login. Each of you keeps your own data: the others see only the accounts and loans you mark as shared, read-only.',
     defaultName: 'Household',
     nameLabel: 'Name',
     you: 'You',
@@ -1197,6 +1197,18 @@ export default {
     loadFailed: "Couldn't load your household",
     inviteFailed: "Couldn't create the invite",
     actionFailed: "That didn't work: try again",
+  },
+  scope: {
+    label: 'Whose money to show',
+    mine: 'Mine',
+    household: 'Household',
+  },
+  sharing: {
+    sharedLabel: 'Shared with household',
+    sharedHelp: 'The other members see it, read-only, in their Household view.',
+    noHousehold: 'Invite someone in Settings › Household to share it.',
+    ownedBy: 'Owned by {name}',
+    shared: 'Shared',
   },
   join: {
     invitedBy: '{name} invites you to {household}.',
@@ -1249,6 +1261,11 @@ export default {
     todaysPayment: "today's payment",
   },
   insights: {
+    perPerson: {
+      title: 'Per person',
+      body: "Tax wrappers, their ceilings and the emergency fund are each person's own, so the Household view leaves them out.",
+      switch: 'Switch to Mine to see yours',
+    },
     operationsSince: "Since {date}, from broker histories: dividends and interest {income} · realized gains {gains} · fees {fees}",
     notAdvice: 'Observations from your data, not advice.',
     loadFailed: "Couldn't load Insights",

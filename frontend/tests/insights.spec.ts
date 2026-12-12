@@ -105,7 +105,7 @@ describe('insights store', () => {
     vi.mocked(api.get).mockResolvedValue({ investments: { accounts: [] }, ceilings: [] })
     const store = useInsightsStore()
     await store.fetch()
-    expect(api.get).toHaveBeenCalledWith('/insights')
+    expect(api.get).toHaveBeenCalledWith('/insights?scope=mine')
     expect(store.insights?.ceilings).toEqual([])
   })
 })

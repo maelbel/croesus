@@ -9,7 +9,7 @@ export const useAssetsStore = defineStore('assets', () => {
     Asset,
     AssetCreate,
     AssetUpdate
-  >('/assets')
+  >('/assets', 'scope=household') // yours and the shared accounts' (#206): looked up by account
 
   const refreshingPrices = ref(false)
 

@@ -11,6 +11,7 @@ import { deltaColorClass, formatCurrency, formatDate, formatSignedCurrency } fro
 import { hasLivePrice } from '../../lib/accounts'
 import { canImportBrokerFiles } from '../../lib/positionImport'
 import { importPage } from '../../lib/importHub'
+import { canChange } from '../../lib/sharing'
 import EllipsisMenu from '../EllipsisMenu.vue'
 import PositionImportsList from './positionImport/PositionImportsList.vue'
 import DerivedHoldingsModal from './DerivedHoldingsModal.vue'
@@ -34,6 +35,8 @@ const derivedStore = useDerivedHoldingsStore()
 const confirm = useConfirm()
 /** Holdings computed from the account's operations: their quantity, cost and existence are the ledger's. */
 const derived = computed(() => props.account.holdings_from_operations)
+/** Another member's shared account (#206) is only read: no form, menu, import or price refresh. */
+const editable = computed(() => canChange(props.account))
 const reviewing = ref(false)
 
 async function stopDeriving() {
@@ -135,13 +138,13 @@ const columns = computed<TableColumn<Asset>[]>(() => [
     </button>
 
     <div v-if="open" class="flex flex-col gap-3.5 pt-2">
-      <div v-if="canImportBrokerFiles(account) && derived" class="flex flex-wrap items-center justify-between gap-2" data-derived>
+      <div v-if="editable && canImportBrokerFiles(account) && derived" class="flex flex-wrap items-center justify-between gap-2" data-derived>
         <p class="text-[13px] text-muted">{{ t('derivedHoldings.onHint') }}</p>
         <UButton variant="outline" color="neutral" icon="i-lucide-unlink" class="min-h-11 rounded-full px-4 font-bold" :loading="derivedStore.busy" @click="stopDeriving">
           {{ t('derivedHoldings.disable') }}
         </UButton>
       </div>
-      <template v-else-if="canImportBrokerFiles(account)">
+      <template v-else-if="editable && canImportBrokerFiles(account)">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <p class="text-[13px] text-muted">{{ t('positionImport.entryHint') }}</p>
           <UButton
@@ -162,7 +165,7 @@ const columns = computed<TableColumn<Asset>[]>(() => [
         </div>
         <DerivedHoldingsModal :account="account" :open="reviewing" @close="reviewing = false" />
       </template>
-      <UForm v-if="!derived || form.state.isEditing" class="neu-inset flex flex-wrap items-end gap-3 p-4" @submit="form.submit()">
+      <UForm v-if="editable && (!derived || form.state.isEditing)" class="neu-inset flex flex-wrap items-end gap-3 p-4" @submit="form.submit()">
         <UFormField :label="t('accountDetail.fieldHoldingName')">
           <UInput v-model="form.state.form.name" :placeholder="t('accountDetail.fieldHoldingNamePlaceholder')" />
         </UFormField>
@@ -234,7 +237,7 @@ const columns = computed<TableColumn<Asset>[]>(() => [
             <span class="text-sm font-semibold whitespace-nowrap">{{ formatCurrency(totalMarketValue, account.currency) }}</span>
           </template>
           <template #actions-header>
-            <div v-if="assets.some((asset) => asset.symbol)" class="flex justify-end">
+            <div v-if="editable && assets.some((asset) => asset.symbol)" class="flex justify-end">
               <UButton
                 variant="ghost"
                 color="neutral"
@@ -249,13 +252,13 @@ const columns = computed<TableColumn<Asset>[]>(() => [
             </div>
           </template>
           <template #actions-cell="{ row }: { row: TableRow<Asset> }">
-            <EllipsisMenu :items="menu(row.original)" size="xs" />
+            <EllipsisMenu v-if="editable" :items="menu(row.original)" size="xs" />
           </template>
         </UTable>
       </div>
       <p v-else class="text-sm text-muted">{{ t('accountDetail.emptyHoldingsDescription') }}</p>
 
-      <PositionImportsList v-if="canImportBrokerFiles(account) && !derived" :account="account" />
+      <PositionImportsList v-if="editable && canImportBrokerFiles(account) && !derived" :account="account" />
     </div>
   </section>
 </template>

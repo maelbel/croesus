@@ -8,7 +8,7 @@ import { payoffScenario, quickPicks } from '../../lib/liabilityMath'
 // "What if I paid more each month?", as designed: an extra amount (quick picks, a field and a
 // slider, kept in step) and what it changes — the debt-free date, the interest saved, the new
 // monthly total. A what-if: nothing is saved, it starts at €0 for each loan.
-const props = defineProps<{ liability: Liability; month: string }>()
+const props = defineProps<{ liability: Liability; month: string; editable?: boolean }>()
 const emit = defineEmits<{ edit: [] }>()
 
 const { t } = useI18n()
@@ -47,7 +47,7 @@ const scenario = computed(() => payoffScenario(props.liability, extra.value, pro
 
     <div v-if="scenario.kind === 'unknown'" class="mt-3 text-sm text-muted">
       <p>{{ t('payoff.unknown') }}</p>
-      <UButton variant="link" class="mt-1 p-0 text-sm font-bold" @click="emit('edit')">{{ t('payoff.editLoan') }}</UButton>
+      <UButton v-if="editable !== false" variant="link" class="mt-1 p-0 text-sm font-bold" @click="emit('edit')">{{ t('payoff.editLoan') }}</UButton>
     </div>
 
     <template v-else>

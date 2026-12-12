@@ -18,7 +18,7 @@ const rows = computed<Row[]>(() => {
   if (props.source === 'debt_payoff') {
     // Every bar is accent-colored here — unlike envelope allocation below, the design doesn't
     // single out one liability as "the" bar to highlight.
-    return liabilitiesStore.liabilities.map((l) => {
+    return liabilitiesStore.visibleLiabilities.map((l) => {
       const pct = paidRatio(l)
       const pctLabel = `${Math.round(pct * 100)}`
       return {
@@ -52,7 +52,7 @@ const rows = computed<Row[]>(() => {
 // guess, since that's real data we already have (see the per-row note above, same field).
 const debtFreeNote = computed(() => {
   if (props.source !== 'debt_payoff') return null
-  const dates = liabilitiesStore.liabilities.map((l) => l.end_date).filter((d): d is string => !!d)
+  const dates = liabilitiesStore.visibleLiabilities.map((l) => l.end_date).filter((d): d is string => !!d)
   if (dates.length === 0) return null
   const latest = dates.reduce((max, d) => (d > max ? d : max))
   return t('dashboardGrid.payoffProjection', { date: formatDate(latest) })

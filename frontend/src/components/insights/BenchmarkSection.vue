@@ -2,6 +2,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useToast } from '@nuxt/ui/composables'
+import { useScopeStore } from '../../stores/scope'
 import { useInsightsStore } from '../../stores/insights'
 import { BENCHMARK_INDEXES, benchmarkRows, benchmarkTicks, formatReturn, gapPoints } from '../../lib/benchmark'
 import { benchmarkDefinition } from '../../lib/chartDefinitions'
@@ -20,7 +21,11 @@ const comparison = computed(() => store.benchmark)
 const currency = computed(() => comparison.value?.currency)
 const money = (value: number | string) => formatCurrency(value, currency.value)
 
-onMounted(() => store.fetchBenchmark().catch((error) => toast.add({ title: t('insights.loadFailed'), description: errorMessage(error), color: 'rust' })))
+const scopeStore = useScopeStore()
+const load = () => store.fetchBenchmark().catch((error) => toast.add({ title: t('insights.loadFailed'), description: errorMessage(error), color: 'rust' }))
+onMounted(load)
+// Mine / Household (#206): back to all accounts, as the one chosen may not be in the other scope.
+watch(() => scopeStore.scope, load)
 
 // The benchmark's name: an index's, the symbol, or "5.0% expected".
 const name = computed(() => {
