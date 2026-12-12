@@ -63,14 +63,14 @@ class AppPulseItem:
     item: PulseItem
 
 
-def pulse_items(db: Session, user_id: int, on: date) -> list[AppPulseItem]:
-    """Every visible app's items, most urgent first; within a level, apps keep their
-    registration order and each app its own order."""
+def pulse_items(db: Session, user_id: int, on: date, apps: set[str] | None = None) -> list[AppPulseItem]:
+    """Every visible app's items (or only those of `apps`), most urgent first; within a level,
+    apps keep their registration order and each app its own order."""
     hidden = disabled_app_ids(db, user_id)
     items = [
         AppPulseItem(registration.app_id, item)
         for registration in _providers
-        if registration.app_id not in hidden
+        if registration.app_id not in hidden and (apps is None or registration.app_id in apps)
         for item in registration.provider(db, user_id, on)
     ]
     return sorted(items, key=lambda entry: LEVEL_ORDER[entry.item.level])

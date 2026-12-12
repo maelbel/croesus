@@ -11,7 +11,7 @@ from app.core.database import get_db
 from app.core.users import User
 from app.modules.insights import benchmark, service, wrappers
 from app.modules.insights.models import BenchmarkKind, InsightsSettings
-from app.modules.insights.pulse import insights_pulse
+from app.modules.insights.pulse import APP_ID
 from app.modules.insights.schemas import (
     BenchmarkAccountRead,
     BenchmarkChoice,
@@ -36,6 +36,7 @@ from app.modules.wealth.services.price_history import (
     UnknownSymbolError,
     daily_closes,
 )
+from app.platform.pulse import pulse_items
 
 router = APIRouter(prefix="/insights", tags=["insights"])
 
@@ -100,15 +101,19 @@ def _param(value):
     return value
 
 
-LEVEL_ORDER = {"alert": 0, "warning": 1, "hint": 2}
+# What Checks lists besides Insights' own items: other apps' observations about the same practices.
+OTHER_CHECKS = {"accounts": {"stale_valuation"}, "envelopes": {"envelope_overspent"}}
 
 
 def _checks(db: Session, user: User) -> list[CheckRead]:
-    items = insights_pulse(db, user.id, datetime.now(UTC).date())
-    return sorted(
-        (CheckRead(id=i.id, kind=i.kind, level=i.level.value, params={k: _param(v) for k, v in i.params.items()}) for i in items),
-        key=lambda c: LEVEL_ORDER[c.level],
-    )
+    """Every visible app's practice checks, warnings first, as Pulse ranks them."""
+    items = pulse_items(db, user.id, datetime.now(UTC).date(), {APP_ID, *OTHER_CHECKS})
+    return [
+        CheckRead(app=i.app, id=i.item.id, kind=i.item.kind, level=i.item.level.value,
+                  params={k: _param(v) for k, v in i.item.params.items()})
+        for i in items
+        if i.app == APP_ID or i.item.kind in OTHER_CHECKS[i.app]
+    ]
 
 
 def _wrappers(db: Session, user: User) -> WrappersRead:

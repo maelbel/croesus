@@ -3,6 +3,7 @@
 - Concentration: one holding (a share, fund or coin, at its latest price) over a third of total assets
 - Oversized emergency fund: the accounts marked as emergency fund cover over 12 months of spending
 - Mortgage vs your return: a mortgage's rate above your investments' yearly return
+- Behind the benchmark: your investments' yearly return over 2 points behind the chosen benchmark's
 """
 
 from dataclasses import dataclass
@@ -14,6 +15,7 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.modules.cashflow.services.stats import monthly_stats
 from app.modules.insights import benchmark
+from app.modules.insights.models import InsightsSettings
 from app.modules.wealth.models import (
     Account,
     Asset,
@@ -28,6 +30,7 @@ from app.modules.wealth.services.networth import (
 )
 
 CONCENTRATION_SHARE = Decimal(1) / 3
+BENCHMARK_GAP = Decimal("0.02")  # two percentage points a year: below that, mostly noise and fees
 EMERGENCY_FUND_MONTHS = Decimal(12)
 HOLDING_CLASSES = (AssetClass.STOCK, AssetClass.ETF, AssetClass.FUND, AssetClass.CRYPTO)
 SPENDING_MONTHS = 6
@@ -150,3 +153,28 @@ def mortgages_above_return(db: Session, user_id: int, on: date) -> list[Mortgage
         for m in mortgages
         if m.interest_rate / 100 > yours
     ]
+
+
+@dataclass
+class BehindBenchmark:
+    benchmark: benchmark.Benchmark
+    yours: Decimal  # your investments' yearly return, 0.041 for 4.1%
+    theirs: Decimal  # the benchmark's, on the same money paid in on the same days
+    since: date
+
+    @property
+    def gap(self) -> Decimal:
+        return self.theirs - self.yours
+
+
+def behind_benchmark(db: Session, user_id: int, on: date) -> BehindBenchmark | None:
+    """Your investments, when their yearly return is more than 2 points behind the chosen
+    benchmark's (Performance vs index). Only with a year or more of history, and the benchmark's
+    prices at hand."""
+    settings = db.query(InsightsSettings).filter(InsightsSettings.user_id == user_id).first()
+    result = benchmark.compare(db, user_id, settings, today=on)
+    if not result.yearly or result.yours is None or result.theirs is None or result.since is None:
+        return None
+    behind = BehindBenchmark(result.benchmark, Decimal(str(round(result.yours, 4))), Decimal(str(round(result.theirs, 4))),
+                             result.since)
+    return behind if behind.gap > BENCHMARK_GAP else None

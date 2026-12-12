@@ -94,6 +94,7 @@ class ProjectionRead(ProjectionChoices):
 
 
 class CheckRead(BaseModel):
+    app: str = Field(description="The app that raised it: insights, accounts or envelopes")
     id: str
     kind: str = Field(description="As in Pulse: holding_concentration, ceiling_near, emergency_fund_large…")
     level: str = Field(description="alert, warning or hint")
@@ -105,7 +106,7 @@ class InsightsRead(BaseModel):
     ceilings: list[CeilingRead]
     wrappers: WrappersRead
     projection: ProjectionRead
-    checks: list[CheckRead] = Field(description="The practice checks that apply, warnings first: Insights' Pulse items")
+    checks: list[CheckRead] = Field(description="The practice checks that apply, warnings first: Insights' Pulse items, stale valuations and overspent envelopes")
 
 
 class BenchmarkChoice(BaseModel):

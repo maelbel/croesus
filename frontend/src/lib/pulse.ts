@@ -2,7 +2,7 @@ import type { RouteLocationRaw } from 'vue-router'
 import type { Currency, PulseItem } from '../api/types'
 import { i18n } from '../i18n'
 import { formatCurrency, formatDate, formatMonth, formatMonthYear, formatRate, formatShare } from './format'
-import { formatReturn } from './benchmark'
+import { formatReturn, gapPoints } from './benchmark'
 import { cashflowTab } from './cashflowTabs'
 
 /** A Pulse item as the feed shows it: worded in the user's language, with a link to the page
@@ -134,6 +134,17 @@ const KINDS: Record<string, Describe> = {
     action: t('pulse.action.openLoan'),
     to: liability(p),
   }),
+  benchmark_behind: (p) => {
+    const rate = p.benchmark_kind === 'rate'
+    const benchmark = rate ? t('pulse.benchmarkBehind.expected') : String(p.benchmark)
+    const since = formatMonthYear(`${String(p.since).slice(0, 7)}-01`)
+    return {
+      title: t('pulse.benchmarkBehind.title', { yours: formatReturn(Number(p.yours) / 100), gap: gapPoints(Number(p.gap) / 100).points, benchmark }),
+      detail: t(rate ? 'pulse.benchmarkBehind.detailRate' : 'pulse.benchmarkBehind.detail', { benchmark, theirs: formatReturn(Number(p.theirs) / 100), since }),
+      action: t('pulse.action.seeInsights'),
+      to: { name: 'insights' },
+    }
+  },
   wrapper_unused: (p) => ({
     title: t(p.status === 'empty' ? 'pulse.wrapperUnused.empty' : 'pulse.wrapperUnused.missing', { wrapper: t(`insights.wrappers.name.${p.wrapper}`) }),
     detail: t(`pulse.wrapperUnused.detail.${p.wrapper === 'lep' ? 'lep' : 'other'}`, { ceiling: money(p, 'ceiling') }),

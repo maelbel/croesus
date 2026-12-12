@@ -1,12 +1,15 @@
 """Insights: practice checks — concentration, an oversized emergency fund, a mortgage costing more
-than your investments return — in Pulse and on Insights, each on both sides of its threshold."""
+than your investments return, investments behind the benchmark — in Pulse and on Insights, each on
+both sides of its threshold; and Checks listing the other apps' observations."""
 
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 
 import pytest
 
+from app.modules.insights import benchmark
 from app.modules.wealth.models import Asset, AssetClass
+from app.modules.wealth.services.price_history import Closes
 
 TODAY = datetime.now(UTC).date()
 TWO_YEARS_AGO = TODAY - timedelta(days=730)
@@ -116,13 +119,16 @@ class TestEmergencyFund:
         assert _pulse(client, "emergency_fund_large") == []
 
 
+def _invest(client, since=TWO_YEARS_AGO) -> None:
+    """1,000 paid into a PEA on `since`, worth 1,210 today: 10% a year from two years ago."""
+    checking = _account(client, "checking", "Compte")
+    pea = _account(client, "pea", "PEA", "1210.00")
+    tx = client.post("/cashflow/transactions", json={"account_id": checking, "date": since.isoformat(),
+                                                     "amount": "-1000.00", "label": "VIR PEA"}).json()
+    client.post(f"/cashflow/transactions/{tx['id']}/contribution", json={"account_id": pea})
+
+
 class TestMortgageAboveReturn:
-    def _invest(self, client, since=TWO_YEARS_AGO) -> None:
-        checking = _account(client, "checking", "Compte")
-        pea = _account(client, "pea", "PEA", "1210.00")  # 1,000 paid in two years ago: 10% a year
-        tx = client.post("/cashflow/transactions", json={"account_id": checking, "date": since.isoformat(),
-                                                         "amount": "-1000.00", "label": "VIR PEA"}).json()
-        client.post(f"/cashflow/transactions/{tx['id']}/contribution", json={"account_id": pea})
 
     def _loan(self, client, rate: str, type_="mortgage") -> int:
         response = client.post("/liabilities", json={"name": "Prêt immo", "type": type_, "initial_amount": "200000",
@@ -132,7 +138,7 @@ class TestMortgageAboveReturn:
 
     def test_a_mortgage_costing_more_than_your_investments_return(self, alice):
         client = alice[2]
-        self._invest(client)
+        _invest(client)
         loan = self._loan(client, "12.000")
         [item] = _pulse(client, "mortgage_above_return")
         assert item["level"] == "hint"
@@ -143,21 +149,71 @@ class TestMortgageAboveReturn:
 
     def test_none_when_the_rate_is_below(self, alice):
         client = alice[2]
-        self._invest(client)
+        _invest(client)
         self._loan(client, "3.000")
         assert _pulse(client, "mortgage_above_return") == []
 
     def test_only_mortgages(self, alice):
         client = alice[2]
-        self._invest(client)
+        _invest(client)
         self._loan(client, "12.000", "consumer_loan")
         assert _pulse(client, "mortgage_above_return") == []
 
     def test_none_under_a_year_of_history(self, alice):
         client = alice[2]
-        self._invest(client, TODAY - timedelta(days=200))
+        _invest(client, TODAY - timedelta(days=200))
         self._loan(client, "12.000")
         assert _pulse(client, "mortgage_above_return") == []
+
+
+class TestBehindBenchmark:
+    def _expect(self, client, rate: str) -> None:
+        assert client.put("/insights/benchmark", json={"kind": "rate", "rate": rate}).status_code == 200
+
+    def test_over_2_points_a_year_behind(self, alice):
+        client = alice[2]
+        _invest(client)
+        self._expect(client, "0.121")
+        [item] = _pulse(client, "benchmark_behind")
+        assert item["level"] == "hint"
+        assert item["params"]["benchmark_kind"] == "rate"
+        assert Decimal(item["params"]["yours"]) == Decimal("10.00")
+        assert Decimal(item["params"]["theirs"]) == Decimal("12.10")
+        assert Decimal(item["params"]["gap"]) == Decimal("2.10")
+        assert item["params"]["since"] == TWO_YEARS_AGO.isoformat()
+
+    def test_none_at_or_under_2_points(self, alice):
+        client = alice[2]
+        _invest(client)
+        self._expect(client, "0.119")
+        assert _pulse(client, "benchmark_behind") == []
+
+    def test_none_when_ahead(self, alice):
+        client = alice[2]
+        _invest(client)
+        self._expect(client, "0.03")
+        assert _pulse(client, "benchmark_behind") == []
+
+    def test_behind_an_index(self, alice, monkeypatch):
+        client = alice[2]
+        _invest(client)
+        days = [TWO_YEARS_AGO - timedelta(days=1), TODAY]
+        fixed = Closes("EUR", days, [Decimal(100), Decimal(144)])  # 20% a year
+        monkeypatch.setattr(benchmark, "closes_in", lambda db, symbol, start, currency, today=None: fixed)
+        [item] = _pulse(client, "benchmark_behind")
+        assert (item["params"]["benchmark_kind"], item["params"]["benchmark"]) == ("index", "MSCI World")
+        assert Decimal(item["params"]["theirs"]) == Decimal("20.00")
+
+    def test_none_without_the_index_prices(self, alice):
+        client = alice[2]
+        _invest(client)  # the index is the default benchmark, and prices are offline in tests
+        assert _pulse(client, "benchmark_behind") == []
+
+    def test_none_under_a_year_of_history(self, alice):
+        client = alice[2]
+        _invest(client, TODAY - timedelta(days=200))
+        self._expect(client, "0.5")
+        assert _pulse(client, "benchmark_behind") == []
 
 
 class TestOnInsights:
@@ -177,3 +233,43 @@ class TestOnInsights:
         _holding(api, user, pea, "Air Liquide", "AI.PA", 100, 500, AssetClass.STOCK)
         client.patch("/apps/insights", json={"enabled": False})
         assert _pulse(client, "holding_concentration") == []
+
+    def _other_apps(self, client) -> int:
+        """An account last valued 60 days ago, and an envelope overspent this month; returns the
+        checking account spent from."""
+        savings = _account(client, "regulated_savings", "Livret A", savings_kind="livret_a")
+        client.post("/valuations", json={"account_id": savings, "date": (TODAY - timedelta(days=60)).isoformat(), "value": "500"})
+        account = _account(client, "checking", "Compte")
+        categories = {c["key"]: c["id"] for c in client.get("/cashflow/categories").json()}
+        client.post("/envelopes", json={"name": "Restaurants", "target_amount": "150.00",
+                                                   "category_ids": [categories["food.restaurants"]]})
+        client.post("/cashflow/transactions", json={"account_id": account, "date": TODAY.isoformat(), "amount": "-192.10",
+                                                    "label": "CB CHEZ PAULETTE", "category_id": categories["food.restaurants"]})
+        return account
+
+    def test_lists_other_apps_observations_warnings_first(self, alice):
+        client = alice[2]
+        self._other_apps(client)
+        client.put("/insights/wrappers", json={"lep_eligible": True})
+        checks = [(c["app"], c["kind"], c["level"]) for c in _checks(client)]
+        assert checks[0] == ("envelopes", "envelope_overspent", "warning")
+        assert set(checks[1:]) == {("accounts", "stale_valuation", "hint"), ("insights", "wrapper_unused", "hint")}
+
+    def test_only_the_practice_observations_of_other_apps(self, alice):
+        client = alice[2]
+        account = self._other_apps(client)
+        client.post("/cashflow/transactions", json={"account_id": account, "date": TODAY.isoformat(), "amount": "-12.00",
+                                                    "label": "CB DIVERS"})
+        kinds = {c["kind"] for c in _checks(client)}
+        assert kinds == {"envelope_overspent", "stale_valuation"}  # not uncategorized, low balance...
+        assert "uncategorized" in {i["kind"] for i in client.get("/pulse").json()["items"]}
+
+    def test_hiding_an_app_hides_its_checks(self, alice):
+        client = alice[2]
+        self._other_apps(client)
+        client.patch("/apps/envelopes", json={"enabled": False})
+        assert [c["kind"] for c in _checks(client)] == ["stale_valuation"]
+        client.put("/insights/wrappers", json={"lep_eligible": True})
+        assert "wrapper_unused" in {c["kind"] for c in _checks(client)}
+        client.patch("/apps/insights", json={"enabled": False})
+        assert [c["kind"] for c in _checks(client)] == ["stale_valuation"]  # Accounts can't be hidden

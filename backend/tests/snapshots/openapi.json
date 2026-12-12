@@ -2259,6 +2259,11 @@
       },
       "CheckRead": {
         "properties": {
+          "app": {
+            "description": "The app that raised it: insights, accounts or envelopes",
+            "title": "App",
+            "type": "string"
+          },
           "id": {
             "title": "Id",
             "type": "string"
@@ -2293,6 +2298,7 @@
           }
         },
         "required": [
+          "app",
           "id",
           "kind",
           "level",
@@ -3741,7 +3747,7 @@
             "type": "array"
           },
           "checks": {
-            "description": "The practice checks that apply, warnings first: Insights' Pulse items",
+            "description": "The practice checks that apply, warnings first: Insights' Pulse items, stale valuations and overspent envelopes",
             "items": {
               "$ref": "#/components/schemas/CheckRead"
             },

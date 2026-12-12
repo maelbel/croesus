@@ -1269,13 +1269,16 @@ export default {
       title: 'Constats · {count}',
       hint: "D'après des règles, sur vos données · des constats, pas des conseils",
       allClear: 'Rien à signaler',
-      allClearDetail: "Aucune ligne au-dessus d'un tiers de vos actifs, une épargne de précaution sous 12 mois de dépenses, aucun prêt immobilier plus cher que ce que rapportent vos placements, aucune enveloppe près de son plafond.",
+      allClearDetail: "Aucune ligne au-dessus d'un tiers de vos actifs, une épargne de précaution sous 12 mois de dépenses, aucun prêt immobilier plus cher que ce que rapportent vos placements, des placements à moins de 2 points de votre référence, aucune enveloppe près de son plafond, des valorisations récentes et des budgets respectés.",
       rule: {
         holding_concentration: "plus d'un tiers",
         ceiling_near: 'plus de 95 %',
         ceiling_reached: 'au plafond',
         emergency_fund_large: 'plus de 12 mois',
         mortgage_above_return: 'taux au-dessus du rendement',
+        benchmark_behind: "plus de 2 points d'écart",
+        stale_valuation: 'plus de 45 jours',
+        envelope_overspent: 'budget dépassé',
         wrapper_unused: 'vous y êtes éligible',
       },
     },
@@ -1578,6 +1581,12 @@ export default {
     emergencyFundLarge: {
       title: 'Votre épargne de précaution couvre 1 mois de dépenses | Votre épargne de précaution couvre {count} mois de dépenses',
       detail: "{balance} sur {accounts}, pour {spending} de dépenses par mois : l'usage est de 3 à 6.",
+    },
+    benchmarkBehind: {
+      title: 'Vos placements rapportent {yours} par an, {gap} points de moins que {benchmark}',
+      expected: 'le rendement attendu',
+      detail: '{benchmark} a rapporté {theirs} par an sur les mêmes sommes, versées aux mêmes dates depuis {since}.',
+      detailRate: 'Vous attendez {theirs} par an ; le vôtre est pondéré par les montants, depuis {since}.',
     },
     mortgageAboveReturn: {
       title: '{loan} coûte {rate} par an, plus que ce que vos placements ont rapporté',

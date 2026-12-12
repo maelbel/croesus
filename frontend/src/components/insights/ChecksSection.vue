@@ -4,15 +4,16 @@ import { useI18n } from 'vue-i18n'
 import type { Insights } from '../../api/types'
 import { PULSE_LEVEL_STYLE, pulseEntries } from '../../lib/pulse'
 
-// Checks, as designed: every rule-based observation that applies, warnings first — the same items
-// (and the same words) as in Pulse, each with the rule that raised it and a link to resolve it.
+// Checks, as designed: every rule-based observation that applies, warnings first — Insights' own and
+// the other apps' stale valuations and overspent envelopes, with the same words as in Pulse, each
+// with the rule that raised it and a link to resolve it.
 const props = defineProps<{ checks: Insights['checks'] }>()
 
 const { t, te } = useI18n()
 
 const entries = computed(() => {
   const kinds = new Map(props.checks.map((check) => [check.id, check.kind]))
-  return pulseEntries(props.checks.map((check) => ({ ...check, app: 'insights' }))).map((entry) => ({
+  return pulseEntries(props.checks).map((entry) => ({
     ...entry,
     rule: te(`insights.checks.rule.${kinds.get(entry.id)}`) ? t(`insights.checks.rule.${kinds.get(entry.id)}`) : '',
   }))
