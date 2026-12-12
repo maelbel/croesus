@@ -15,7 +15,7 @@ Amounts are taken from each operation's own `amount` (its cash effect, fees incl
 that rounds its totals is followed exactly.
 """
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from datetime import date
 from decimal import Decimal
@@ -181,8 +181,9 @@ def income_costs(db: Session, account_id: int, today: date) -> IncomeCosts:
     return result
 
 
-def accounts_with_operations(db: Session, user_id: int) -> list[int]:
+def accounts_with_operations(db: Session, account_ids: Iterable[int]) -> list[int]:
+    """Those of `account_ids` that have at least one operation."""
     return [account_id for (account_id,) in db.query(InvestmentOperation.account_id).filter(
-        InvestmentOperation.user_id == user_id
+        InvestmentOperation.account_id.in_(tuple(account_ids))
     ).distinct()]
 

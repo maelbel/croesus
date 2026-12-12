@@ -31,6 +31,7 @@ from app.modules.insights.schemas import (
     WrappersRead,
 )
 from app.modules.wealth.models import AccountType
+from app.modules.wealth.services.holdings import holdings_for
 from app.modules.wealth.services.price_history import (
     PriceHistoryUnavailableError,
     UnknownSymbolError,
@@ -49,7 +50,8 @@ def _operations_read(summary: service.OperationsSummary | None) -> OperationsSum
 def get_insights(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     """Contributions vs performance across investment accounts, and each tax wrapper against its
     deposit ceiling."""
-    items = service.investments(db, user.id)
+    holdings = holdings_for(db, user.id)
+    items = service.investments(db, holdings)
     value, paid_in, unconverted = service.investment_totals(db, items)
     investments = InvestmentsRead(
         currency=get_settings().reference_currency,
@@ -70,7 +72,7 @@ def get_insights(db: Session = Depends(get_db), user: User = Depends(get_current
             )
             for i in items
         ],
-        operations=_operations_read(service.operations_summary(db, user.id, datetime.now(UTC).date())),
+        operations=_operations_read(service.operations_summary(db, holdings, datetime.now(UTC).date())),
     )
     ceilings = [
         CeilingRead(
@@ -87,7 +89,7 @@ def get_insights(db: Session = Depends(get_db), user: User = Depends(get_current
             opened_at=c.account.opened_at,
             five_years=service.five_years_after(c.account.opened_at) if c.account.type == AccountType.PEA else None,
         )
-        for c in service.ceilings(db, user.id)
+        for c in service.ceilings(db, holdings)
     ]
     return InsightsRead(investments=investments, ceilings=ceilings, wrappers=_wrappers(db, user), projection=_projection(db, user),
                         checks=_checks(db, user))
@@ -121,7 +123,7 @@ def _wrappers(db: Session, user: User) -> WrappersRead:
         items=[
             WrapperRead(key=w.wrapper.key, status=w.status, ceiling=w.wrapper.ceiling, income_tested=w.wrapper.income_tested,
                         eligible=w.eligible, hidden=w.hidden)
-            for w in wrappers.wrapper_statuses(db, user.id, _settings(db, user))
+            for w in wrappers.wrapper_statuses(db, holdings_for(db, user.id), _settings(db, user))
         ],
         per=PerRules(income_share=wrappers.PER_INCOME_SHARE, floor=wrappers.PER_FLOOR, cap=wrappers.PER_CAP, year=2026),
     )
@@ -157,7 +159,7 @@ def get_benchmark(account_id: int | None = None, db: Session = Depends(get_db), 
     """Your investments' return next to the same money, paid in on the same days, in the chosen
     benchmark — overall, or for one account."""
     settings = _settings(db, user)
-    result = benchmark.compare(db, user.id, settings, account_id)
+    result = benchmark.compare(db, holdings_for(db, user.id), settings, account_id)
     chosen = result.benchmark
     yours, theirs = _rate(result.yours), _rate(result.theirs)
     return BenchmarkRead(
