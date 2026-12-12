@@ -103,6 +103,18 @@ def contribution_flows(db: Session, user_id: int, account_ids: list[int] | None 
     }
 
 
+def contribution_flows_by_owner(db: Session, owners: dict[int, int]) -> dict[int, Contributions]:
+    """contribution_flows over accounts that can belong to different people ({account_id: owner_id}),
+    each read from its own owner's links and ledger: a household's shared accounts (#205)."""
+    by_owner: dict[int, list[int]] = defaultdict(list)
+    for account_id, owner_id in owners.items():
+        by_owner[owner_id].append(account_id)
+    result: dict[int, Contributions] = {}
+    for owner_id, account_ids in by_owner.items():
+        result.update(contribution_flows(db, owner_id, account_ids))
+    return result
+
+
 def contributions_of(db: Session, user_id: int, account_id: int) -> Contributions:
     """One account's contributions, empty when it has none."""
     found = contribution_flows(db, user_id, [account_id]).get(account_id)

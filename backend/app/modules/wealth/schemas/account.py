@@ -5,6 +5,12 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.modules.wealth.models.account import AccountType, SavingsKind
 from app.modules.wealth.models.currency import Currency
+from app.modules.wealth.schemas.sharing import (
+    OWNER_DESCRIPTION,
+    READ_ONLY_DESCRIPTION,
+    SHARED_DESCRIPTION,
+    OwnerRead,
+)
 
 
 class AccountBase(BaseModel):
@@ -17,6 +23,7 @@ class AccountBase(BaseModel):
     is_emergency_fund: bool = False
     emergency_fund_target: Decimal | None = None
     notes: str | None = None
+    shared: bool = Field(False, description=SHARED_DESCRIPTION)
 
 
 class AccountCreate(AccountBase):
@@ -33,6 +40,7 @@ class AccountUpdate(BaseModel):
     is_emergency_fund: bool | None = None
     emergency_fund_target: Decimal | None = None
     notes: str | None = None
+    shared: bool | None = None
 
 
 class AccountRead(AccountBase):
@@ -44,3 +52,5 @@ class AccountRead(AccountBase):
     )
     created_at: datetime
     updated_at: datetime
+    owner: OwnerRead | None = Field(None, description=OWNER_DESCRIPTION)
+    read_only: bool = Field(False, description=READ_ONLY_DESCRIPTION)

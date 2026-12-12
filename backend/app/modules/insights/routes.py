@@ -2,16 +2,17 @@ from dataclasses import asdict
 from datetime import UTC, date, datetime
 from decimal import Decimal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.current_user import get_current_user
 from app.core.database import get_db
+from app.core.household import SCOPE_DESCRIPTION, Scope
 from app.core.users import User
 from app.modules.insights import benchmark, service, wrappers
 from app.modules.insights.models import BenchmarkKind, InsightsSettings
-from app.modules.insights.pulse import APP_ID
+from app.modules.insights.pulse import APP_ID, insights_items
 from app.modules.insights.schemas import (
     BenchmarkAccountRead,
     BenchmarkChoice,
@@ -31,13 +32,13 @@ from app.modules.insights.schemas import (
     WrappersRead,
 )
 from app.modules.wealth.models import AccountType
-from app.modules.wealth.services.holdings import holdings_for
+from app.modules.wealth.services.holdings import Holdings, holdings_for
 from app.modules.wealth.services.price_history import (
     PriceHistoryUnavailableError,
     UnknownSymbolError,
     daily_closes,
 )
-from app.platform.pulse import pulse_items
+from app.platform.pulse import LEVEL_ORDER, pulse_items
 
 router = APIRouter(prefix="/insights", tags=["insights"])
 
@@ -47,10 +48,15 @@ def _operations_read(summary: service.OperationsSummary | None) -> OperationsSum
 
 
 @router.get("", response_model=InsightsRead)
-def get_insights(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+def get_insights(
+    scope: Scope = Query(Scope.MINE, description=SCOPE_DESCRIPTION),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
     """Contributions vs performance across investment accounts, and each tax wrapper against its
-    deposit ceiling."""
-    holdings = holdings_for(db, user.id)
+    deposit ceiling. In household scope, tax wrappers and their ceilings are null: they're per person."""
+    household = scope == Scope.HOUSEHOLD
+    holdings = holdings_for(db, user.id, scope)
     items = service.investments(db, holdings)
     value, paid_in, unconverted = service.investment_totals(db, items)
     investments = InvestmentsRead(
@@ -90,9 +96,9 @@ def get_insights(db: Session = Depends(get_db), user: User = Depends(get_current
             five_years=service.five_years_after(c.account.opened_at) if c.account.type == AccountType.PEA else None,
         )
         for c in service.ceilings(db, holdings)
-    ]
-    return InsightsRead(investments=investments, ceilings=ceilings, wrappers=_wrappers(db, user), projection=_projection(db, user),
-                        checks=_checks(db, user))
+    ] if not household else None
+    return InsightsRead(investments=investments, ceilings=ceilings, wrappers=None if household else _wrappers(db, user),
+                        projection=_projection(db, user), checks=_household_checks(db, holdings) if household else _checks(db, user))
 
 
 def _param(value):
@@ -116,6 +122,14 @@ def _checks(db: Session, user: User) -> list[CheckRead]:
         for i in items
         if i.app == APP_ID or i.item.kind in OTHER_CHECKS[i.app]
     ]
+
+
+def _household_checks(db: Session, holdings: Holdings) -> list[CheckRead]:
+    """The Insights checks that make sense over a household's money together, warnings first. Other
+    apps' checks (stale valuations, overspent envelopes) stay each person's own, in Mine."""
+    items = sorted(insights_items(db, holdings, datetime.now(UTC).date(), household=True), key=lambda i: LEVEL_ORDER[i.level])
+    return [CheckRead(app=APP_ID, id=i.id, kind=i.kind, level=i.level.value, params={k: _param(v) for k, v in i.params.items()})
+            for i in items]
 
 
 def _wrappers(db: Session, user: User) -> WrappersRead:
@@ -155,11 +169,16 @@ def _rate(value: float | None) -> Decimal | None:
 
 
 @router.get("/benchmark", response_model=BenchmarkRead)
-def get_benchmark(account_id: int | None = None, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+def get_benchmark(
+    account_id: int | None = None,
+    scope: Scope = Query(Scope.MINE, description=SCOPE_DESCRIPTION),
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
     """Your investments' return next to the same money, paid in on the same days, in the chosen
     benchmark — overall, or for one account."""
     settings = _settings(db, user)
-    result = benchmark.compare(db, holdings_for(db, user.id), settings, account_id)
+    result = benchmark.compare(db, holdings_for(db, user.id, scope), settings, account_id)
     chosen = result.benchmark
     yours, theirs = _rate(result.yours), _rate(result.theirs)
     return BenchmarkRead(

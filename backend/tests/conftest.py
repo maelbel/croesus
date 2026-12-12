@@ -2,6 +2,7 @@ import os
 import tempfile
 from collections.abc import Generator
 from pathlib import Path
+from types import SimpleNamespace
 
 # Settings are read once and cached, so they must be configured before anything imports the
 # app. A throwaway SQLite file keeps tests away from the developer's croesus.db and needs no
@@ -29,9 +30,11 @@ import app.modules.insights.models
 import app.modules.wealth.models
 import app.platform.apps
 import app.platform.links  # noqa: F401
+from app.core.config import get_settings
 from app.core.current_user import get_current_user
 from app.core.database import Base, get_db
 from app.core.rate_limit import limiter
+from app.core.security import create_access_token, hash_password
 from app.core.users import User
 from app.main import app as fastapi_app
 
@@ -119,3 +122,31 @@ def api() -> Generator[ApiClient]:
     finally:
         fastapi_app.dependency_overrides.clear()
         engine.dispose()
+
+
+PASSWORD = "correct horse battery"
+
+
+def _bearer(token: str) -> dict:
+    return {"Authorization": f"Bearer {token}"}
+
+
+@pytest.fixture
+def h(api, monkeypatch):
+    """Households (#204, #205): password login on; requests carry real bearer tokens instead of the act_as override."""
+    monkeypatch.setattr(get_settings(), "admin_username", "admin")
+    monkeypatch.setattr(get_settings(), "admin_password", PASSWORD)
+    fastapi_app.dependency_overrides.pop(get_current_user, None)
+    http = api.http
+
+    def user(username: str, display_name: str | None = None) -> SimpleNamespace:
+        with api.session_factory() as db:
+            row = User(username=username, password_hash=hash_password(PASSWORD), display_name=display_name)
+            db.add(row)
+            db.commit()
+            return SimpleNamespace(id=row.id, headers=_bearer(create_access_token(username)))
+
+    def db():
+        return api.session_factory()
+
+    return SimpleNamespace(http=http, user=user, db=db, bearer=_bearer, password=PASSWORD)

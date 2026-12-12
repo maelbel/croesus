@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.modules.cashflow.models import Transaction
-from app.modules.cashflow.services.contributions import contribution_flows
+from app.modules.cashflow.services.contributions import contribution_flows_by_owner
 from app.modules.cashflow.services.transfers import transfer_ids_select
 from app.modules.wealth.models import Account, AccountType, SavingsKind
 from app.modules.wealth.services import fx
@@ -83,7 +83,7 @@ def investments(db: Session, holdings: Holdings) -> list[Investment]:
         db.query(Account).filter(Account.id.in_(holdings.account_ids), Account.type.in_(INVESTMENT_TYPES)).order_by(Account.name).all()
     )
     values = latest_valuations(db, holdings)
-    paid = contribution_flows(db, holdings.user_id, list(holdings.account_ids))
+    paid = contribution_flows_by_owner(db, {a.id: a.user_id for a in accounts})
     return [
         Investment(a, values[a.id].value if a.id in values else None, paid[a.id].total if a.id in paid else None)
         for a in accounts
@@ -157,7 +157,7 @@ def ceilings(db: Session, holdings: Holdings) -> list[Ceiling]:
     interest seen in the ledger), against its ceiling, closest to it first."""
     accounts = db.query(Account).filter(Account.id.in_(holdings.account_ids)).order_by(Account.name).all()
     values = latest_valuations(db, holdings)
-    paid = contribution_flows(db, holdings.user_id, list(holdings.account_ids))
+    paid = contribution_flows_by_owner(db, {a.id: a.user_id for a in accounts})
     savings = [a for a in accounts if a.type == AccountType.REGULATED_SAVINGS and a.savings_kind in SAVINGS_CEILINGS]
     interest = _interest(db, holdings.user_id, [a.id for a in savings])
     result = []
