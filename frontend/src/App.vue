@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { isTauri, invoke } from '@tauri-apps/api/core'
 import { waitForBackend } from './api/client'
+import { bootScreen } from './lib/boot'
 import { useAccountsStore } from './stores/accounts'
 import { useLiabilitiesStore } from './stores/liabilities'
 import { useEnvelopesStore } from './stores/envelopes'
@@ -58,6 +59,9 @@ const uAppLocale = computed(() => (localeStore.locale === 'fr' ? uiFr : uiEn))
 // couple of seconds to come up — wait for it before firing the first
 // requests, instead of showing a failed fetch on a slow cold start.
 const backendReady = ref(false)
+// Whether sign-in is required is known only once /auth/status answers: the app waits for it, as
+// authStore.authEnabled reads false until then (#214).
+const authKnown = ref(false)
 const backendUnreachable = ref(false)
 // Populated from the sidecar's own stdout/stderr when it doesn't come up —
 // there's no console visible in a packaged app otherwise, so this is the
@@ -110,6 +114,7 @@ async function bootAfterConnectionDecided() {
     backendUnreachable.value = true
     return
   }
+  authKnown.value = true
   if (!authStore.authEnabled || authStore.token) loadData()
 }
 
@@ -132,7 +137,7 @@ onMounted(async () => {
 
 // Covers both the initial "already logged in" case and logging in fresh —
 // and doubles as the recovery path if a 401 mid-session clears the token
-// and the user logs back in, since showLogin reacts to authStore.token too.
+// and the user logs back in, since the login screen shows from authStore.token too.
 watch(
   () => authStore.token,
   (token) => {
@@ -141,8 +146,17 @@ watch(
 )
 
 // An invite link's page (#204) shows on its own, signed in or not: it's how a new member gets a login.
-const isStandalonePage = computed(() => route.meta.standalone === true && authStore.authEnabled)
-const showLogin = computed(() => backendReady.value && authStore.authEnabled && !authStore.token)
+const screen = computed(() =>
+  bootScreen({
+    onboarding: showOnboarding.value,
+    unreachable: backendUnreachable.value,
+    backendReady: backendReady.value,
+    authKnown: authKnown.value,
+    authEnabled: authStore.authEnabled,
+    signedIn: !!authStore.token,
+    standaloneRoute: route.meta.standalone === true,
+  }),
+)
 
 // The apps come from the server (GET /apps), in its order, minus the ones the user hid; Settings
 // is always last. Labels are translated on the frontend, and counts come from the stores already
@@ -192,13 +206,13 @@ const isBarePage = computed(() => route.meta.bare === true)
 <template>
   <UApp class="isolate" :locale="uAppLocale">
     <div
-      v-if="showOnboarding"
+      v-if="screen === 'onboarding'"
       class="flex min-h-screen flex-col items-center justify-center bg-default text-default"
     >
       <OnboardingScreen @continue-local="onOnboardingContinueLocal" />
     </div>
     <div
-      v-else-if="backendUnreachable"
+      v-else-if="screen === 'unreachable'"
       class="flex min-h-screen flex-col items-center justify-center gap-3 bg-default text-default"
     >
       <span class="font-heading text-xl font-extrabold tracking-tight">CROESUS</span>
@@ -209,20 +223,20 @@ const isBarePage = computed(() => route.meta.bare === true)
       >{{ sidecarLog.join('\n') }}</pre>
     </div>
     <div
-      v-else-if="!backendReady"
+      v-else-if="screen === 'starting'"
       class="flex min-h-screen flex-col items-center justify-center gap-2 bg-default text-default"
     >
       <span class="font-heading text-xl font-extrabold tracking-tight">CROESUS</span>
       <p class="text-muted">{{ t('nav.startingUp') }}</p>
     </div>
     <div
-      v-else-if="isStandalonePage"
+      v-else-if="screen === 'standalone'"
       class="flex min-h-screen flex-col items-center justify-center bg-default px-4 text-default"
     >
       <RouterView />
     </div>
     <div
-      v-else-if="showLogin"
+      v-else-if="screen === 'login'"
       class="flex min-h-screen flex-col items-center justify-center bg-default text-default"
     >
       <LoginForm />
