@@ -21,7 +21,7 @@ def envelopes_pulse(db: Session, user_id: int, on: date) -> list[PulseItem]:
     currency = get_settings().reference_currency
     items = []
     for view in envelope_views(db, user_id, envelopes, on):
-        target = view.envelope.target_amount
+        target = view.target
         if not view.linked or not target:
             continue
         spent = view.spent_this_month

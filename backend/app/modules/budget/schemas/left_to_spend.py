@@ -45,3 +45,57 @@ class LeftToSpendRead(BaseModel):
     budget_used: Decimal | None = Field(description="Share of the budget spent, 0-1")
     month_elapsed: Decimal = Field(description="Share of the month gone, 0-1: the even-spending pace")
     lines: list[BudgetLineRead]
+
+
+# --- A month's budget --------------------------------------------------------------------------
+
+
+class ScheduledPaymentRead(BaseModel):
+    recurring_id: int
+    payee_name: str
+    due: DateValue
+    amount: Decimal = Field(description="Positive: what was paid when done, what's expected while due")
+    done: bool
+    paid_on: DateValue | None
+
+
+class BudgetMonthLineRead(BaseModel):
+    envelope_id: int | None = Field(description="null: the \"everything else\" budget")
+    name: str
+    planned: Decimal | None = Field(description="null: \"everything else\" isn't budgeted this month")
+    spent: Decimal
+    left: Decimal
+    left_per_day: Decimal | None = Field(description="null once the month is over")
+
+
+class BudgetMonthRead(BaseModel):
+    """Where a month's money goes: expected income − fixed bills − planned savings = free to
+    spend, shared out between the spending budgets; what's left is not planned yet."""
+
+    month: DateValue = Field(description="The month's first day")
+    today: DateValue
+    currency: str
+    timing: Literal["past", "current", "future"]
+    editable: bool = Field(description="Only the current and the next month can be planned")
+    expected_income: Decimal
+    fixed_bills: Decimal
+    planned_savings: Decimal
+    free: Decimal
+    planned_total: Decimal
+    not_planned: Decimal = Field(description="Negative: the budgets add up to more than the month can pay for")
+    spent: Decimal
+    days_left: int = Field(description="Days still to spend in, today included; 0 for a past month")
+    month_elapsed: Decimal = Field(description="Share of the month gone, 0-1: the even-spending pace")
+    lines: list[BudgetMonthLineRead]
+    income: list[ScheduledPaymentRead]
+    bills: list[ScheduledPaymentRead]
+    savings: list[ScheduledPaymentRead]
+
+
+class PlannedLineUpdate(BaseModel):
+    envelope_id: int | None = Field(description="null: the \"everything else\" budget")
+    planned: Decimal | None = Field(ge=0, max_digits=14, decimal_places=2, description="null: don't budget everything else")
+
+
+class BudgetMonthUpdate(BaseModel):
+    lines: list[PlannedLineUpdate] = Field(min_length=1)

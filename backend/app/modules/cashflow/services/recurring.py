@@ -8,6 +8,10 @@ until the user confirms it, and a dismissed suggestion is never made again.
 A recurring payment's payments are links of kind "recurring" (transaction → recurring). New
 transactions are matched as they arrive (import or by hand) when they land near a due date;
 each match also updates the expected amount, so the history shows when the price changed.
+
+Money moved to your own accounts (the outgoing half of a transfer, or a contribution to an
+investment account) is followed the same way: a regular one is **savings**, a recurring expense
+that's not a bill. The incoming half of a transfer is never recurring income.
 """
 
 from collections import Counter, defaultdict
@@ -17,7 +21,7 @@ from decimal import Decimal
 from itertools import pairwise
 
 from fastapi import HTTPException
-from sqlalchemy import select
+from sqlalchemy import and_, select
 from sqlalchemy.orm import Session
 
 from app.modules.cashflow.models import Payee, Transaction
@@ -76,6 +80,27 @@ def linked_transaction_ids_select(user_id: int):
     return select(Link.source_id).where(
         Link.user_id == user_id, Link.kind == RECURRING, Link.source_type == "transaction"
     )
+
+
+def _not_money_coming_from_own_accounts(user_id: int):
+    """Transactions that can be a recurring payment: anything but the incoming half of money
+    moved between your own accounts (the outgoing half is savings)."""
+    return ~and_(Transaction.amount > 0, Transaction.id.in_(not_spending_ids_select(user_id)))
+
+
+def between_own_accounts(db: Session, user_id: int, recurring_ids: list[int]) -> set[int]:
+    """The recurring items (of these) whose payments move money to or from your own accounts:
+    savings, not bills or income."""
+    if not recurring_ids:
+        return set()
+    rows = db.query(Link.target_id).filter(
+        Link.user_id == user_id,
+        Link.kind == RECURRING,
+        Link.source_type == "transaction",
+        Link.target_id.in_(recurring_ids),
+        Link.source_id.in_(not_spending_ids_select(user_id)),
+    ).distinct()
+    return {recurring_id for (recurring_id,) in rows}
 
 
 def confirmed_payment_ids_select(user_id: int):
@@ -180,6 +205,7 @@ class RecurringView:
     recurring: Recurring
     payee_name: str
     payments: list[tuple[date, Decimal]]
+    savings: bool = False  # money moved to your own accounts, not a bill
 
     @property
     def last_paid(self) -> date | None:
@@ -206,8 +232,10 @@ def recurring_views(db: Session, user_id: int, recurrings: list[Recurring]) -> l
     names = dict(
         db.query(Payee.id, Payee.name).filter(Payee.id.in_({r.payee_id for r in recurrings}))
     ) if recurrings else {}
-    history = payments_of(db, user_id, [r.id for r in recurrings])
-    return [RecurringView(r, names.get(r.payee_id, ""), history.get(r.id, [])) for r in recurrings]
+    ids = [r.id for r in recurrings]
+    history = payments_of(db, user_id, ids)
+    savings = between_own_accounts(db, user_id, ids)
+    return [RecurringView(r, names.get(r.payee_id, ""), history.get(r.id, []), r.id in savings) for r in recurrings]
 
 
 # --- Detection ----------------------------------------------------------------------------
@@ -271,7 +299,7 @@ def detect_recurring(db: Session, user_id: int, on: date | None = None) -> list[
             Transaction.amount != 0,
             Transaction.date >= on - LOOKBACK,
             Transaction.date <= on,
-            Transaction.id.notin_(not_spending_ids_select(user_id)),
+            _not_money_coming_from_own_accounts(user_id),
             Transaction.id.notin_(linked_transaction_ids_select(user_id)),
         )
         .order_by(Transaction.date.desc(), Transaction.id.desc())
@@ -326,7 +354,7 @@ def match_payments(db: Session, user_id: int, transaction_ids: list[int]) -> int
             Transaction.user_id == user_id,
             Transaction.id.in_(transaction_ids),
             Transaction.payee_id.isnot(None),
-            Transaction.id.notin_(not_spending_ids_select(user_id)),
+            _not_money_coming_from_own_accounts(user_id),
             Transaction.id.notin_(linked_transaction_ids_select(user_id)),
         )
         .order_by(Transaction.date, Transaction.id)

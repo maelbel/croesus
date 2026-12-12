@@ -54,6 +54,7 @@ function recurring(id: number, status: Recurring['status'], accountId = 1): Recu
     payee_id: id,
     payee_name: `P${id}`,
     kind: 'expense',
+    savings: false,
     status,
     interval: 'monthly',
     anchor_day: 5,

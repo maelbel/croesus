@@ -1,9 +1,9 @@
 """Envelopes filled by categories.
 
 An envelope can be linked to cash flow categories (stored as links: envelope → category, kind
-"fills_from"). A linked envelope's amount is what's left of its monthly target:
+"fills_from"). A linked envelope's amount is what's left of this month's planned amount (its target):
 
-    target − this month's net spending in its categories (and their subcategories)
+    planned − this month's net spending in its categories (and their subcategories)
 
 over every account. Refunds count back, so it can grow again; overspending makes it negative.
 It's computed whenever envelopes are read, never stored, so it always follows edits, deletes and
@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session
 
 from app.core.users import User
 from app.modules.budget.models.envelope import Envelope
+from app.modules.budget.services.month_plan import planned_amounts
 from app.modules.cashflow.models import Transaction
 from app.modules.cashflow.services.categories import require_category, with_children
 from app.modules.cashflow.services.splits import category_lines
@@ -125,6 +126,7 @@ def spending_by_month(
 @dataclass(frozen=True)
 class EnvelopeView:
     envelope: Envelope
+    target: Decimal | None  # this month's planned amount (see services/month_plan.py)
     category_ids: list[int]
     current_amount: Decimal
     spent_this_month: Decimal | None
@@ -136,13 +138,14 @@ class EnvelopeView:
 
 def envelope_views(db: Session, user_id: int, envelopes: list[Envelope], today: date | None = None) -> list[EnvelopeView]:
     mapping = linked_categories(db, user_id, [e.id for e in envelopes])
+    plans = planned_amounts(db, user_id, month_bounds(today)[0])
     views = []
     for envelope in envelopes:
         category_ids = mapping.get(envelope.id, [])
+        target = plans.of(envelope)
         if category_ids:
             spent = spent_this_month(db, user_id, category_ids, today)
-            current = (envelope.target_amount or Decimal(0)) - spent
-            views.append(EnvelopeView(envelope, category_ids, current, spent))
+            views.append(EnvelopeView(envelope, target, category_ids, (target or Decimal(0)) - spent, spent))
         else:
-            views.append(EnvelopeView(envelope, [], envelope.current_amount, None))
+            views.append(EnvelopeView(envelope, target, [], envelope.current_amount, None))
     return views

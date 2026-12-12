@@ -5,6 +5,7 @@ Each test migrates its own SQLite file, handed to alembic/env.py as a connection
 """
 
 from collections.abc import Generator
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
@@ -115,3 +116,37 @@ def test_downgrade_keeps_the_data(migrate):
     with engine.connect() as conn:
         counts = [conn.execute(sa.text(f"SELECT count(*) FROM {t}")).scalar() for t in OWNED_TABLES]
     assert counts == [1, 1, 1, 1, 1, 1]
+
+
+BEFORE_MONTH_PLANS = "5c1d2e3f4a6b"
+
+
+def test_month_plans_start_from_todays_targets_and_everything_else(migrate):
+    engine = migrate(command.upgrade, BEFORE_MONTH_PLANS)
+    ts = "'2026-01-01 00:00:00'"
+    with engine.begin() as conn:
+        conn.execute(sa.text(f"INSERT INTO users (id, username, created_at) VALUES (7, 'admin', {ts})"))
+        for name, target in (("Groceries", "300.00"), ("Kept by hand", "NULL")):
+            conn.execute(sa.text(
+                "INSERT INTO envelopes (user_id, name, target_amount, current_amount, created_at, updated_at) "
+                f"VALUES (7, '{name}', {target}, 0, {ts}, {ts})"
+            ))
+        conn.execute(sa.text("INSERT INTO budget_settings (user_id, everything_else_monthly) VALUES (7, 450.00)"))
+
+    migrate(command.upgrade, "head")
+
+    with engine.connect() as conn:
+        plans = conn.execute(sa.text(
+            "SELECT e.name, p.planned, p.month, p.user_id FROM budget_month_plans p "
+            "LEFT JOIN envelopes e ON e.id = p.envelope_id ORDER BY e.name"
+        )).all()
+        kept = conn.execute(sa.text("SELECT target_amount FROM envelopes ORDER BY name")).scalars().all()
+        everything_else = conn.execute(sa.text("SELECT everything_else_monthly FROM budget_settings")).scalar()
+    this_month = datetime.now(UTC).date().replace(day=1).isoformat()
+    assert {name: (float(planned), month, owner) for name, planned, month, owner in plans} == {
+        None: (450.0, this_month, 7),  # everything else
+        "Groceries": (300.0, this_month, 7),
+    }
+    # The old columns keep their values.
+    assert [float(v) if v is not None else None for v in kept] == [300.0, None]
+    assert float(everything_else) == 450.0
