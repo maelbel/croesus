@@ -1,5 +1,31 @@
 # Changelog
 
+## [2.1.0](https://github.com/maelbel/croesus/compare/v2.0.0...v2.1.0) (2026-12-12)
+
+
+### Features
+
+* **budget:** monthly Budget tab in Cash flow ([#189](https://github.com/maelbel/croesus/issues/189)) ([#200](https://github.com/maelbel/croesus/issues/200)) ([54fa5c4](https://github.com/maelbel/croesus/commit/54fa5c4a7f2a3ee440b7c93eb09045dd17bbbd12))
+* **import:** one Import page for every file ([#195](https://github.com/maelbel/croesus/issues/195)) ([#201](https://github.com/maelbel/croesus/issues/201)) ([ae72eb7](https://github.com/maelbel/croesus/commit/ae72eb7ac623e53dc7ea8bfe816483a29dd3b901))
+* **insights:** the remaining practice checks ([#172](https://github.com/maelbel/croesus/issues/172)) ([#202](https://github.com/maelbel/croesus/issues/202)) ([29e3ad0](https://github.com/maelbel/croesus/commit/29e3ad0012f7a6cb7f7749df83947cbdeedc8e06))
+* **wealth:** contributions, income and costs from the operations ledger ([#188](https://github.com/maelbel/croesus/issues/188)) ([#197](https://github.com/maelbel/croesus/issues/197)) ([da10e46](https://github.com/maelbel/croesus/commit/da10e46d7bf55f5d007f6f2f7b6a559f2fd9c6a7))
+* **wealth:** holdings computed from the operations ledger ([#188](https://github.com/maelbel/croesus/issues/188)) ([#199](https://github.com/maelbel/croesus/issues/199)) ([a1a0df6](https://github.com/maelbel/croesus/commit/a1a0df6b2b7c72d2c452472c3cce0071f06d618a))
+* **wealth:** import investment operations from a broker's history ([#196](https://github.com/maelbel/croesus/issues/196)) ([e171aec](https://github.com/maelbel/croesus/commit/e171aecb6b3420855ea56feca14e029c281acf40))
+* **wealth:** import positions from a broker file (backend) ([#190](https://github.com/maelbel/croesus/issues/190)) ([79f18ed](https://github.com/maelbel/croesus/commit/79f18edb110020d3cbc3f9f28154de77cede10ff))
+* **wealth:** import positions from a broker file (review and undo) ([#191](https://github.com/maelbel/croesus/issues/191)) ([017b6f6](https://github.com/maelbel/croesus/commit/017b6f60fbb9cc972e6bd9561fd380a367bb3192))
+
+
+### Bug Fixes
+
+* **accounts:** keep the "Add account" button after creating an account ([#182](https://github.com/maelbel/croesus/issues/182)) ([#183](https://github.com/maelbel/croesus/issues/183)) ([58fe036](https://github.com/maelbel/croesus/commit/58fe0365a6fe23b93b79db978a50368be014c679))
+* **accounts:** prompt for a starting balance when imports have none ([#185](https://github.com/maelbel/croesus/issues/185)) ([#186](https://github.com/maelbel/croesus/issues/186)) ([bca246b](https://github.com/maelbel/croesus/commit/bca246bd0f9eed82ffa863da6c185ab4b58993fa))
+* CSV column mapping renders nothing; positions import leftovers ([#194](https://github.com/maelbel/croesus/issues/194)) ([9eb158c](https://github.com/maelbel/croesus/commit/9eb158c26234f2ead9a55f174fe2605842c0089e))
+
+
+### Documentation
+
+* household sharing design ([#173](https://github.com/maelbel/croesus/issues/173)) ([#207](https://github.com/maelbel/croesus/issues/207)) ([05c4568](https://github.com/maelbel/croesus/commit/05c4568c2395bbefb70f8cdd82e38ea800a384b5))
+
 ## [2.0.0](https://github.com/maelbel/croesus/compare/v1.4.0...v2.0.0) (2026-12-08)
 
 
