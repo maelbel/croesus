@@ -19,6 +19,7 @@ from sqlalchemy.pool import StaticPool
 
 # Importing each module's models package registers its tables on Base.metadata
 # before create_all, mirroring alembic/env.py.
+import app.core.household
 import app.core.users
 import app.modules.assistant.models
 import app.modules.budget.models

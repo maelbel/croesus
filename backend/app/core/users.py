@@ -19,6 +19,10 @@ class User(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     username: Mapped[str] = mapped_column(String(255), unique=True)
     password_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    # The OIDC `sub` this user logs in with; null until their first OIDC login.
+    oidc_subject: Mapped[str | None] = mapped_column(String(255), unique=True, nullable=True, default=None)
+    # Shown to the other members of their household; the username when unset.
+    display_name: Mapped[str | None] = mapped_column(String(100), nullable=True, default=None)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
 
 
@@ -29,6 +33,10 @@ def configured_owner_username(settings: Settings) -> str:
     if settings.password_enabled:
         return settings.admin_username
     return settings.admin_username or SSO_ONLY_USERNAME
+
+
+def shown_name(user: User) -> str:
+    return user.display_name or user.username
 
 
 def get_user(db: Session, username: str) -> User | None:
