@@ -13,6 +13,7 @@ from sqlalchemy.orm import Session
 from app.modules.insights.models import InsightsSettings
 from app.modules.insights.service import PEA_CEILING, SAVINGS_CEILINGS
 from app.modules.wealth.models import Account, AccountType, SavingsKind
+from app.modules.wealth.services.holdings import Holdings
 from app.modules.wealth.services.networth import latest_valuations
 
 # PER: what can be deducted from 2026 payments, from 2025 work income (employees). Revised every
@@ -58,9 +59,9 @@ class WrapperStatus:
     eligible: bool | None  # for an income-tested wrapper: what you said; None otherwise
 
 
-def wrapper_statuses(db: Session, user_id: int, settings: InsightsSettings | None) -> list[WrapperStatus]:
-    accounts = db.query(Account).filter(Account.user_id == user_id).all()
-    values = latest_valuations(db, user_id)
+def wrapper_statuses(db: Session, holdings: Holdings, settings: InsightsSettings | None) -> list[WrapperStatus]:
+    accounts = db.query(Account).filter(Account.id.in_(holdings.account_ids)).all()
+    values = latest_valuations(db, holdings)
     held: dict[str, bool] = {}  # key -> whether any of its accounts has money on it
     for account in accounts:
         key = _key(account)

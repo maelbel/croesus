@@ -19,6 +19,7 @@ from app.modules.insights.models import BenchmarkKind, InsightsSettings
 from app.modules.insights.service import INVESTMENT_TYPES
 from app.modules.wealth.models import Account, Valuation
 from app.modules.wealth.services import fx
+from app.modules.wealth.services.holdings import Holdings
 from app.modules.wealth.services.price_history import (
     Closes,
     PriceHistoryUnavailableError,
@@ -149,7 +150,7 @@ def _value_on(history: list[tuple[date, Decimal]], day: date) -> Decimal | None:
     return value
 
 
-def compare(db: Session, user_id: int, settings: InsightsSettings | None, account_id: int | None = None,
+def compare(db: Session, holdings: Holdings, settings: InsightsSettings | None, account_id: int | None = None,
             today: date | None = None, with_benchmark: bool = True) -> Comparison:
     """Your accounts against the chosen benchmark; with_benchmark=False works out your side only,
     without asking for any index prices."""
@@ -157,13 +158,13 @@ def compare(db: Session, user_id: int, settings: InsightsSettings | None, accoun
     currency = get_settings().reference_currency
     benchmark = benchmark_of(settings)
     investment_accounts = (
-        db.query(Account).filter(Account.user_id == user_id, Account.type.in_(INVESTMENT_TYPES)).order_by(Account.name).all()
+        db.query(Account).filter(Account.id.in_(holdings.account_ids), Account.type.in_(INVESTMENT_TYPES)).order_by(Account.name).all()
     )
     flows_by_account: dict[int, list[tuple[date, Decimal]]] = {}
     history: dict[int, list[tuple[date, Decimal]]] = {}
     opening: dict[int, Decimal] = {}
     for account in investment_accounts:
-        found = contribution_flows(db, user_id, [account.id]).get(account.id)
+        found = contribution_flows(db, holdings.user_id, [account.id]).get(account.id)
         contributions = [(flow.account_id, flow.date, flow.amount) for flow in found.flows] if found else []
         valuations = (
             db.query(Valuation.date, Valuation.value).filter(Valuation.account_id == account.id).order_by(Valuation.date).all()
