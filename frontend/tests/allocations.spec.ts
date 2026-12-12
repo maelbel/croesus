@@ -68,7 +68,7 @@ describe('useLiabilitiesStore balances', () => {
 
     expect(mockedApi.post).toHaveBeenCalledWith('/liabilities/2/balances', { date: '2026-03-01', amount: '9500' })
     expect(mockedApi.delete).toHaveBeenCalledWith('/liabilities/2/balances/11')
-    expect(mockedApi.get).toHaveBeenCalledWith('/liabilities')
+    expect(mockedApi.get).toHaveBeenCalledWith('/liabilities?scope=household')
     const netWorthRequests = mockedApi.get.mock.calls.filter(([path]) => String(path).startsWith('/dashboard/net-worth?'))
     expect(netWorthRequests).toHaveLength(2)
   })

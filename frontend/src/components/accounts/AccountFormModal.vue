@@ -6,6 +6,7 @@ import { useCrudForm } from '../../composables/useCrudForm'
 import { useAccountsStore } from '../../stores/accounts'
 import { useCurrencyStore } from '../../stores/currency'
 import EntityFormModal from '../EntityFormModal.vue'
+import SharedField from '../SharedField.vue'
 
 // Adding an account, or editing one's details (Accounts' "Add account" and a details panel's menu).
 const emit = defineEmits<{ created: [account: Account] }>()
@@ -36,6 +37,7 @@ const form = useCrudForm<Account, AccountCreate>({
     is_emergency_fund: false,
     emergency_fund_target: null,
     notes: null,
+    shared: false,
   }),
   toFormValues: (account) => ({
     name: account.name,
@@ -47,6 +49,7 @@ const form = useCrudForm<Account, AccountCreate>({
     is_emergency_fund: account.is_emergency_fund,
     emergency_fund_target: account.emergency_fund_target,
     notes: account.notes,
+    shared: account.shared,
   }),
   create: async (payload) => {
     const created = await accountsStore.create(normalized(payload))
@@ -92,5 +95,6 @@ defineExpose({ openCreate: form.openCreate, openEdit: form.openEdit })
     <UFormField :label="t('accounts.fieldNotes')" class="sm:col-span-2">
       <UTextarea v-model="form.state.form.notes" :placeholder="t('accounts.fieldNotesPlaceholder')" class="w-full" />
     </UFormField>
+    <SharedField v-model="form.state.form.shared" />
   </EntityFormModal>
 </template>

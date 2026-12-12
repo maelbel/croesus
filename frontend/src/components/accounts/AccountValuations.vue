@@ -8,12 +8,15 @@ import { useCashflowStore } from '../../stores/cashflow'
 import { useCrudForm } from '../../composables/useCrudForm'
 import { useDeleteAction } from '../../composables/useDeleteAction'
 import { isCashAccount } from '../../lib/cashflow'
+import { canChange } from '../../lib/sharing'
 import { formatCurrency, formatDate } from '../../lib/format'
 import EllipsisMenu from '../EllipsisMenu.vue'
 
 // An account's valuation history, at the end of its details (closed by default): add, edit and
 // delete values. "Add valuation" (the staleness note) opens it with the form ready.
 const props = defineProps<{ account: Account; hasHoldings: boolean }>()
+/** Another member's shared account (#206): its history, without adding, editing or deleting. */
+const editable = computed(() => canChange(props.account))
 
 const { t } = useI18n()
 const valuationsStore = useValuationsStore()
@@ -101,7 +104,7 @@ const columns = computed<TableColumn<Valuation>[]>(() => [
 
     <div v-if="open" class="flex flex-col gap-3.5 pt-2">
       <p v-if="hasHoldings" class="text-sm text-muted">{{ t('accountDetail.autoValueNote') }}</p>
-      <UForm class="neu-inset flex flex-wrap items-end gap-3 p-4" @submit="form.submit()">
+      <UForm v-if="editable" class="neu-inset flex flex-wrap items-end gap-3 p-4" @submit="form.submit()">
         <UFormField :label="t('accountDetail.fieldDate')">
           <UInput v-model="form.state.form.date" type="date" />
         </UFormField>
@@ -131,7 +134,7 @@ const columns = computed<TableColumn<Valuation>[]>(() => [
             </span>
           </template>
           <template #actions-cell="{ row }: { row: TableRow<Valuation> }">
-            <EllipsisMenu :items="menu(row.original)" size="xs" />
+            <EllipsisMenu v-if="editable" :items="menu(row.original)" size="xs" />
           </template>
         </UTable>
       </div>

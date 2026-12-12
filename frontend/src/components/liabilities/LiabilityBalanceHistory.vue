@@ -6,11 +6,14 @@ import type { Liability, LiabilityBalance } from '../../api/types'
 import { useDeleteAction } from '../../composables/useDeleteAction'
 import { errorMessage } from '../../lib/errors'
 import { formatCurrency, formatDate } from '../../lib/format'
+import { canChange } from '../../lib/sharing'
 import { useLiabilitiesStore } from '../../stores/liabilities'
 
 // A loan's balance over time, at the end of its details (closed by default): the payoff curve, the
 // balances typed by hand (add or delete; the last one stays) and those derived from repayments.
 const props = defineProps<{ liability: Liability }>()
+/** Another member's shared loan (#206): its balances, without adding or deleting one. */
+const editable = computed(() => canChange(props.liability))
 
 const { t } = useI18n()
 const toast = useToast()
@@ -103,7 +106,7 @@ function deleteBalance(balance: LiabilityBalance) {
           <span>{{ formatDate(chronological[chronological.length - 1].date) }}</span>
         </figcaption>
       </figure>
-      <form class="neu-inset flex flex-wrap items-end gap-3 p-4" @submit.prevent="addBalance">
+      <form v-if="editable" class="neu-inset flex flex-wrap items-end gap-3 p-4" @submit.prevent="addBalance">
         <UFormField :label="t('loan.balanceDate')"><UInput v-model="newDate" type="date" /></UFormField>
         <UFormField :label="t('loan.balanceAmount')"><UInput v-model="newAmount" type="number" step="0.01" min="0" /></UFormField>
         <UButton type="submit" :loading="busy">{{ t('loan.addBalance') }}</UButton>
@@ -113,7 +116,7 @@ function deleteBalance(balance: LiabilityBalance) {
         <span class="flex-1 font-semibold">{{ money(balance.amount) }}</span>
         <UBadge v-if="balance.derived" variant="outline" size="sm" icon="i-lucide-landmark">{{ t('loan.derivedBadge') }}</UBadge>
         <UButton
-          v-else-if="manualCount > 1"
+          v-else-if="editable && manualCount > 1"
           size="xs"
           variant="ghost"
           color="neutral"

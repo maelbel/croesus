@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { ref } from 'vue'
 import { api } from '../api/client'
+import { useScopeStore } from './scope'
 import type { BenchmarkChoice, BenchmarkComparison, Insights, ProjectionChoices, ProjectionInsight, WrapperKey, WrappersInsight } from '../api/types'
 
 // Insights' own figures (GET /insights): contributions vs performance and the tax-wrapper
@@ -8,13 +9,21 @@ import type { BenchmarkChoice, BenchmarkComparison, Insights, ProjectionChoices,
 export const useInsightsStore = defineStore('insights', () => {
   const insights = ref<Insights | null>(null)
   const loading = ref(false)
+  // Mine / Household (#206): the Insights page refetches when it changes.
+  const scopeStore = useScopeStore()
+
+  // Only the latest request's answer is kept, so a quick Mine / Household flip can't leave the
+  // other scope's figures on screen.
+  let fetchSeq = 0
 
   async function fetch() {
+    const seq = ++fetchSeq
     loading.value = true
     try {
-      insights.value = await api.get<Insights>('/insights')
+      const result = await api.get<Insights>(`/insights?scope=${scopeStore.scope}`)
+      if (seq === fetchSeq) insights.value = result
     } finally {
-      loading.value = false
+      if (seq === fetchSeq) loading.value = false
     }
   }
 
@@ -22,12 +31,18 @@ export const useInsightsStore = defineStore('insights', () => {
   const benchmark = ref<BenchmarkComparison | null>(null)
   const benchmarkLoading = ref(false)
 
+  let benchmarkSeq = 0
+
   async function fetchBenchmark(accountId: number | null = null) {
+    const seq = ++benchmarkSeq
     benchmarkLoading.value = true
     try {
-      benchmark.value = await api.get<BenchmarkComparison>(`/insights/benchmark${accountId === null ? '' : `?account_id=${accountId}`}`)
+      const query = new URLSearchParams({ scope: scopeStore.scope })
+      if (accountId !== null) query.set('account_id', String(accountId))
+      const result = await api.get<BenchmarkComparison>(`/insights/benchmark?${query}`)
+      if (seq === benchmarkSeq) benchmark.value = result
     } finally {
-      benchmarkLoading.value = false
+      if (seq === benchmarkSeq) benchmarkLoading.value = false
     }
   }
 
