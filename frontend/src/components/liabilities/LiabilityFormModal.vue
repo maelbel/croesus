@@ -7,6 +7,7 @@ import { useAccountsStore } from '../../stores/accounts'
 import { useCurrencyStore } from '../../stores/currency'
 import { useLiabilitiesStore } from '../../stores/liabilities'
 import EntityFormModal from '../EntityFormModal.vue'
+import SharedField from '../SharedField.vue'
 
 // Adding a liability, or editing one's details (Liabilities' "Add liability" and a details panel's
 // menu). A loan can name the account holding what it paid for (the flat, the car), optional.
@@ -39,6 +40,7 @@ const form = useCrudForm<Liability, LiabilityCreate>({
     start_date: null,
     end_date: null,
     linked_account_id: null,
+    shared: false,
   }),
   toFormValues: (liability) => ({
     name: liability.name,
@@ -51,6 +53,7 @@ const form = useCrudForm<Liability, LiabilityCreate>({
     start_date: liability.start_date,
     end_date: liability.end_date,
     linked_account_id: liability.linked_account_id,
+    shared: liability.shared,
   }),
   create: async (payload) => {
     const created = await liabilitiesStore.create(payload)
@@ -106,5 +109,6 @@ defineExpose({ openCreate: form.openCreate, openEdit: form.openEdit })
     <UFormField :label="t('liabilities.fieldLinkedTo')" :hint="t('liabilities.fieldLinkedToHint')" class="sm:col-span-2">
       <USelect v-model="linkedAccount" :items="accountOptions" class="w-full" />
     </UFormField>
+    <SharedField v-model="form.state.form.shared" />
   </EntityFormModal>
 </template>

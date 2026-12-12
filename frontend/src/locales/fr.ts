@@ -1173,7 +1173,7 @@ export default {
   },
   household: {
     title: 'Foyer',
-    description: "Les personnes qui utilisent ce serveur avec leur propre identifiant. Chacun garde ses données : rejoindre le foyer ne partage rien.",
+    description: "Les personnes qui utilisent ce serveur avec leur propre identifiant. Chacun garde ses données : les autres ne voient que les comptes et les prêts que vous partagez, en lecture seule.",
     defaultName: 'Foyer',
     nameLabel: 'Nom',
     you: 'Vous',
@@ -1198,6 +1198,18 @@ export default {
     loadFailed: 'Impossible de charger votre foyer',
     inviteFailed: "Impossible de créer l'invitation",
     actionFailed: "Ça n'a pas marché : réessayez",
+  },
+  scope: {
+    label: "L'argent de qui afficher",
+    mine: 'Moi',
+    household: 'Foyer',
+  },
+  sharing: {
+    sharedLabel: 'Partagé avec le foyer',
+    sharedHelp: 'Les autres membres le voient, en lecture seule, dans la vue Foyer.',
+    noHousehold: "Invitez quelqu'un dans Réglages › Foyer pour le partager.",
+    ownedBy: 'À {name}',
+    shared: 'Partagé',
   },
   join: {
     invitedBy: '{name} vous invite dans {household}.',
@@ -1250,6 +1262,11 @@ export default {
     todaysPayment: "la mensualité actuelle",
   },
   insights: {
+    perPerson: {
+      title: 'Par personne',
+      body: "Les enveloppes fiscales, leurs plafonds et l'épargne de précaution sont propres à chacun : la vue Foyer les laisse de côté.",
+      switch: 'Passer à Moi pour voir les vôtres',
+    },
     operationsSince: "Depuis le {date}, d'après les historiques courtier : dividendes et intérêts {income} · plus-values réalisées {gains} · frais {fees}",
     notAdvice: 'Des constats tirés de vos données, pas des conseils.',
     loadFailed: "Impossible de charger les analyses",

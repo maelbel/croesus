@@ -114,7 +114,7 @@ describe('useNetWorthStore self-invalidation', () => {
     await flushMicrotasks()
 
     expect(mockedApi.get).toHaveBeenCalledTimes(1)
-    expect(mockedApi.get).toHaveBeenCalledWith('/accounts')
+    expect(mockedApi.get).toHaveBeenCalledWith('/accounts?scope=household')
   })
 
   it('does not refetch net worth for a store outside accounts/liabilities/valuations', async () => {

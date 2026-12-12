@@ -4,6 +4,7 @@ import { useI18n } from 'vue-i18n'
 import { liabilityTypeLabel, type Liability } from '../../api/types'
 import { formatCurrency } from '../../lib/format'
 import { paidRatio } from '../../lib/liabilityMath'
+import OwnerBadge from '../OwnerBadge.vue'
 
 // The loans, as the artboard lists them: name and what's left, the kind and the monthly payment,
 // and how much is paid off. The selected one is outlined; choosing one shows its details.
@@ -42,6 +43,7 @@ const rows = computed(() =>
         <span class="flex-none text-[15px] font-extrabold whitespace-nowrap">{{ row.left }}</span>
       </span>
       <span class="block text-[13px] text-muted">{{ row.sub }}</span>
+      <OwnerBadge v-if="row.liability.owner" :item="row.liability" class="mt-1" />
       <span class="mt-2.5 block h-1.5 overflow-hidden rounded-full bg-default" role="img" :aria-label="t('liabilities.paidOffPct', { pct: Math.round(row.paid * 100) })">
         <span class="block h-1.5 bg-primary" :style="{ width: `${row.paid * 100}%` }" />
       </span>
