@@ -5,6 +5,7 @@ import { onBeforeRouteLeave, useRouter } from 'vue-router'
 import { useAccountsStore } from '../stores/accounts'
 import { usePositionImportStore } from '../stores/positionImport'
 import { canImportBrokerFiles } from '../lib/positionImport'
+import { importPage } from '../lib/importHub'
 import ImportSteps from '../components/cashflow/import/ImportSteps.vue'
 import PositionColumnsStep from '../components/accounts/positionImport/PositionColumnsStep.vue'
 import BrokerFileStep from '../components/accounts/brokerImport/BrokerFileStep.vue'
@@ -24,9 +25,14 @@ const flow = usePositionImportStore()
 const account = computed(() => accountsStore.accounts.find((a) => a.id === Number(props.id)) ?? null)
 const accountRoute = computed(() => ({ name: 'account', params: { id: props.id } }))
 
+// A file chosen on the Import page arrives with its account: read it straight away. Otherwise
+// (a reload, or a link) start with the file step.
 watch(
   () => props.id,
-  (id) => flow.start(Number(id)),
+  (id) => {
+    if (flow.accountId !== Number(id)) flow.start(Number(id))
+    else if (flow.file && flow.step === 'file') void flow.read()
+  },
   { immediate: true },
 )
 // Not an account positions can be imported into (or not one at all, once accounts are loaded).
@@ -38,7 +44,7 @@ onBeforeRouteLeave(() => flow.reset())
 onUnmounted(() => flow.reset())
 
 function cancel() {
-  router.push(accountRoute.value)
+  router.push(importPage({ account: Number(props.id), kind: 'positions' }))
 }
 
 const heading = computed(() => {
@@ -59,8 +65,8 @@ const heading = computed(() => {
 <template>
   <div class="flex flex-col gap-6">
     <div>
-      <RouterLink :to="accountRoute" class="text-sm font-bold text-primary no-underline hover:text-(--app-link-hover)">
-        ← {{ account?.name ?? t('router.accounts.title') }}
+      <RouterLink :to="importPage()" class="text-sm font-bold text-primary no-underline hover:text-(--app-link-hover)">
+        ← {{ t('importHub.title') }}
       </RouterLink>
       <h1 class="mt-2.5 text-[32px] leading-[1.15] font-extrabold tracking-[-0.02em] sm:text-[40px]">{{ heading.title }}</h1>
       <p v-if="heading.intro" class="mt-1.5 text-[15px] text-muted">

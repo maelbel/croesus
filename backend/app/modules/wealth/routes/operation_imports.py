@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.core.current_user import get_current_user
 from app.core.database import get_db
-from app.core.ownership import get_owned_or_404
+from app.core.ownership import get_owned_or_404, scoped
 from app.core.rate_limit import limiter
 from app.core.users import User
 from app.modules.wealth.models import Account, OperationImport, OperationType
@@ -29,6 +29,7 @@ from app.modules.wealth.schemas.operation_import import (
     OperationPreviewRow,
     OperationRead,
     PeriodRead,
+    SavedOperationCsvLayout,
     TypeLabelRead,
 )
 from app.modules.wealth.services.accounts import require_broker_account
@@ -43,6 +44,7 @@ from app.modules.wealth.services.operation_import.importer import (
     list_operations,
     plan_operations,
     saved_operation_layout,
+    saved_operation_layouts,
     type_labels,
     undo_operations,
 )
@@ -58,6 +60,8 @@ from app.platform.file_import.uploads import (
 )
 
 router = APIRouter(prefix="/accounts/{account_id}", tags=["operations"])
+# Across all of the user's accounts, for the Import page.
+all_accounts_router = APIRouter(tags=["operations"])
 
 _LAYOUT_FIELD = Form(None, description="JSON OperationCsvLayout; required for a CSV file")
 MAX_PAGE = 200
@@ -237,6 +241,22 @@ def undo_operation_import(
     undo_operations(db, record)
     recompute_if_derived(db, require_broker_account(db, user, account_id))
     db.commit()
+
+
+@all_accounts_router.get("/operation-imports", response_model=list[OperationImportRead])
+def list_all_operation_imports(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Past operations imports into every account, newest first, undone ones included."""
+    query = scoped(db, OperationImport, user)
+    return [_import_read(r) for r in query.order_by(OperationImport.imported_at.desc(), OperationImport.id.desc())]
+
+
+@all_accounts_router.get("/operation-csv-layouts", response_model=list[SavedOperationCsvLayout])
+def list_operation_csv_layouts(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """The operations CSV layout saved for each account, the one its next CSV file is read with."""
+    return [
+        SavedOperationCsvLayout(account_id=row.account_id, layout=layout, updated_at=row.updated_at)
+        for row, layout in saved_operation_layouts(db, user.id)
+    ]
 
 
 @router.get("/operations", response_model=OperationPage)

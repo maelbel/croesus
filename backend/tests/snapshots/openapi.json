@@ -8257,6 +8257,54 @@
         "title": "SavedCsvLayout",
         "type": "object"
       },
+      "SavedOperationCsvLayout": {
+        "description": "The layout an account's operations CSV files are read with, offered again for its next file.",
+        "properties": {
+          "account_id": {
+            "title": "Account Id",
+            "type": "integer"
+          },
+          "layout": {
+            "$ref": "#/components/schemas/OperationCsvLayout"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "account_id",
+          "layout",
+          "updated_at"
+        ],
+        "title": "SavedOperationCsvLayout",
+        "type": "object"
+      },
+      "SavedPositionCsvLayout": {
+        "description": "The layout an account's positions CSV files are read with, offered again for its next file.",
+        "properties": {
+          "account_id": {
+            "title": "Account Id",
+            "type": "integer"
+          },
+          "layout": {
+            "$ref": "#/components/schemas/PositionCsvLayout"
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "account_id",
+          "layout",
+          "updated_at"
+        ],
+        "title": "SavedPositionCsvLayout",
+        "type": "object"
+      },
       "SavingsKind": {
         "description": "Which regulated savings account this is: each has its own legal deposit ceiling.",
         "enum": [
@@ -15288,6 +15336,110 @@
         "summary": "Delete Balance",
         "tags": [
           "liabilities"
+        ]
+      }
+    },
+    "/operation-csv-layouts": {
+      "get": {
+        "description": "The operations CSV layout saved for each account, the one its next CSV file is read with.",
+        "operationId": "list_operation_csv_layouts_operation_csv_layouts_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SavedOperationCsvLayout"
+                  },
+                  "title": "Response List Operation Csv Layouts Operation Csv Layouts Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Operation Csv Layouts",
+        "tags": [
+          "operations"
+        ]
+      }
+    },
+    "/operation-imports": {
+      "get": {
+        "description": "Past operations imports into every account, newest first, undone ones included.",
+        "operationId": "list_all_operation_imports_operation_imports_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/OperationImportRead"
+                  },
+                  "title": "Response List All Operation Imports Operation Imports Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List All Operation Imports",
+        "tags": [
+          "operations"
+        ]
+      }
+    },
+    "/position-csv-layouts": {
+      "get": {
+        "description": "The positions CSV layout saved for each account, the one its next CSV file is read with.",
+        "operationId": "list_position_csv_layouts_position_csv_layouts_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SavedPositionCsvLayout"
+                  },
+                  "title": "Response List Position Csv Layouts Position Csv Layouts Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Position Csv Layouts",
+        "tags": [
+          "position-imports"
+        ]
+      }
+    },
+    "/position-imports": {
+      "get": {
+        "description": "Past positions imports into every account, newest first, undone ones included.",
+        "operationId": "list_all_position_imports_position_imports_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PositionImportRead"
+                  },
+                  "title": "Response List All Position Imports Position Imports Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List All Position Imports",
+        "tags": [
+          "position-imports"
         ]
       }
     },

@@ -40,6 +40,7 @@ from app.modules.cashflow.services.splits import delete_parts_where
 from app.modules.cashflow.services.transfers import annotate, pair_transfers
 from app.modules.wealth.models import Account
 from app.platform.events import TRANSACTIONS_IMPORTED, publish
+from app.platform.file_import.layouts import valid_layouts
 from app.platform.file_import.ofx import is_ofx_file
 from app.platform.links import remove_links_of_many
 
@@ -197,13 +198,7 @@ def saved_csv_layouts(db: Session, user_id: int) -> list[tuple[CsvLayout, CsvLay
     """Every account's saved layout, oldest account first; one saved by an older version with
     different rules is left out, as saved_csv_layout leaves it out."""
     rows = db.query(CsvLayout).filter(CsvLayout.user_id == user_id).order_by(CsvLayout.account_id)
-    layouts = []
-    for row in rows:
-        try:
-            layouts.append((row, CsvLayoutSettings.model_validate(row.settings)))
-        except ValueError:
-            continue
-    return layouts
+    return valid_layouts(rows, CsvLayoutSettings)
 
 
 def commit_import(

@@ -27,7 +27,7 @@ describe('Cash flow tabs', () => {
       await router.push(`/cashflow/${tab}`)
       expect(router.currentRoute.value.name).toBe(`cashflow-${tab}`)
     }
-    expect(router.currentRoute.value.meta.title).toBe('cashflow.tabImports')
+    expect(router.currentRoute.value.meta.title).toBe('categories.tab')
     await router.push('/cashflow/transactions')
     expect(router.currentRoute.value.meta).toMatchObject({ kicker: 'router.cashflow.kicker', title: 'router.cashflow.title' })
   })

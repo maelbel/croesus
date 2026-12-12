@@ -41,6 +41,7 @@ from app.modules.wealth.services.position_import.statement import (
     merge_duplicates,
 )
 from app.platform.file_import.errors import ImportFileError
+from app.platform.file_import.layouts import valid_layouts
 from app.platform.file_import.ofx import is_ofx_file
 
 UNDO_WINDOW = timedelta(days=30)
@@ -336,3 +337,10 @@ def saved_position_layout(db: Session, account: Account) -> PositionCsvLayoutSet
         return PositionCsvLayoutSettings.model_validate(saved.settings)
     except ValueError:
         return None  # saved by an older version with different rules: start over
+
+
+def saved_position_layouts(db: Session, user_id: int) -> list[tuple[PositionCsvLayout, PositionCsvLayoutSettings]]:
+    """Every account's saved layout, oldest account first; one saved by an older version with
+    different rules is left out, as saved_position_layout leaves it out."""
+    rows = db.query(PositionCsvLayout).filter(PositionCsvLayout.user_id == user_id).order_by(PositionCsvLayout.account_id)
+    return valid_layouts(rows, PositionCsvLayoutSettings)

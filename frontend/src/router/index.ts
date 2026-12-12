@@ -8,6 +8,7 @@ import {
   inboxLanding,
   type CashflowTab,
 } from '../lib/cashflowTabs'
+import { importPage } from '../lib/importHub'
 import { resetPageChromeOnPageChange } from '../lib/pageChrome'
 
 const CASHFLOW_TAB_PAGES: Record<CashflowTab, RouteRecordSingleView['component']> = {
@@ -16,7 +17,6 @@ const CASHFLOW_TAB_PAGES: Record<CashflowTab, RouteRecordSingleView['component']
   upcoming: () => import('../components/cashflow/tabs/UpcomingTab.vue'),
   payees: () => import('../components/cashflow/tabs/PayeesTab.vue'),
   categories: () => import('../components/cashflow/tabs/CategoriesTab.vue'),
-  imports: () => import('../components/cashflow/tabs/ImportsTab.vue'),
 }
 
 export const routes: RouteRecordRaw[] = [
@@ -48,20 +48,47 @@ export const routes: RouteRecordRaw[] = [
     meta: { kicker: 'router.accounts.kicker', title: 'router.accounts.title' },
   },
   {
-    // An investment account's "Import positions": a broker's positions file, in steps. The page
-    // draws its own heading, like the bank import.
-    path: '/accounts/:id/import-positions',
-    name: 'account-import-positions',
+    // Import (#195): every kind of file, dropped here, then its account and kind; the history of
+    // every import and the saved CSV layouts. ?account=… and ?kind=… preselect them.
+    path: '/import',
+    name: 'import',
+    component: () => import('../pages/ImportPage.vue'),
+    meta: { kicker: 'importHub.kicker', title: 'importHub.title' },
+  },
+  {
+    // Importing a bank file, in steps (File chosen, Columns, Review, Saved). The page draws its own
+    // heading, at the design's narrower 1120px. ?account=… preselects the account. Part of Cash
+    // flow: hidden with it (see lib/apps.ts).
+    path: '/import/bank',
+    name: 'import-bank',
+    component: () => import('../pages/BankImportPage.vue'),
+    meta: { title: 'importFlow.fileHeading', bare: true, narrow: true },
+  },
+  {
+    // A broker's positions file into an investment account, in the same steps. The page draws its
+    // own heading, like the bank import.
+    path: '/import/positions/:id',
+    name: 'import-positions',
     component: () => import('../pages/PositionImportPage.vue'),
     props: true,
   },
   {
-    // An investment account's "Import operations": a broker's history file, in steps (#188).
-    path: '/accounts/:id/import-operations',
-    name: 'account-import-operations',
+    // A broker's history file into an investment account's operations (#188), in the same steps.
+    path: '/import/operations/:id',
+    name: 'import-operations',
     component: () => import('../pages/OperationImportPage.vue'),
     props: true,
   },
+  // Where imports used to start: their links still work.
+  {
+    path: '/accounts/:id/import-positions',
+    redirect: (to) => importPage({ account: Number(to.params.id), kind: 'positions' }),
+  },
+  {
+    path: '/accounts/:id/import-operations',
+    redirect: (to) => importPage({ account: Number(to.params.id), kind: 'operations' }),
+  },
+  { path: '/cashflow/import', redirect: (to) => ({ name: 'import', query: { ...to.query, kind: 'bank' } }) },
   {
     // Each section is its own route; /cashflow (and an older ?tab= link) lands on one of them.
     path: '/cashflow',
@@ -78,18 +105,11 @@ export const routes: RouteRecordRaw[] = [
           title: tab === 'transactions' ? 'router.cashflow.title' : CASHFLOW_TAB_LABELS[tab],
         },
       })),
-      // The Inbox was a tab: its links still work.
+      // The Inbox and Imports were tabs: their links still work.
       { path: 'inbox', redirect: (to) => inboxLanding(to.query) },
+      { path: 'imports', redirect: { name: 'import' } },
       { path: ':unknown(.*)*', redirect: { name: cashflowRouteName('transactions') } },
     ],
-  },
-  {
-    // Importing a bank file, in steps (File chosen, Columns, Review, Saved). The page draws its own
-    // heading, at the design's narrower 1120px. ?account=… preselects the account.
-    path: '/cashflow/import',
-    name: 'import',
-    component: () => import('../pages/ImportPage.vue'),
-    meta: { title: 'importFlow.fileHeading', bare: true, narrow: true },
   },
   {
     // A payee's own page is now its details in the Payees tab: links to it keep working.

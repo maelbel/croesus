@@ -404,6 +404,13 @@ export interface PositionCsvLayout {
   price_column: number | null
 }
 
+/** GET /position-csv-layouts: the layout an account's next positions CSV file is read with. */
+export interface SavedPositionCsvLayout {
+  account_id: number
+  layout: PositionCsvLayout
+  updated_at: string
+}
+
 /** A positions layout being chosen: anything may still be missing. */
 export type PositionCsvLayoutDraft = {
   [K in keyof PositionCsvLayout]: K extends 'skip_rows' | 'has_header' ? PositionCsvLayout[K] : PositionCsvLayout[K] | null
@@ -519,6 +526,13 @@ export interface OperationCsvLayout {
   price_column: number | null
   fees_column: number | null
   type_labels: Record<string, OperationTypeChoice>
+}
+
+/** GET /operation-csv-layouts: the layout an account's next operations CSV file is read with. */
+export interface SavedOperationCsvLayout {
+  account_id: number
+  layout: OperationCsvLayout
+  updated_at: string
 }
 
 /** An operations layout being chosen: anything may still be missing. */

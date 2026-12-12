@@ -9,6 +9,7 @@ from pathlib import Path
 import pytest
 
 from app.core.rate_limit import limiter
+from app.modules.wealth.models import OperationCsvLayout as OperationCsvLayoutRow
 from app.modules.wealth.models import OperationImport, OperationType
 from app.modules.wealth.schemas.operation_import import OperationCsvLayout
 from app.modules.wealth.services.operation_import.csv import (
@@ -318,6 +319,46 @@ class TestLayout:
         inspection = _send(client, account, CSV_FR, step="inspect").json()
         assert (inspection["format"], inspection["detected"]["type_column"], inspection["detected"]["amount_column"]) == ("csv", 1, 7)
         assert _send(client, account, OFX2, step="inspect").json()["format"] == "ofx"
+
+
+class TestAcrossAccounts:
+    """The Import page lists every account's imports and layouts in one call."""
+
+    def test_imports_of_every_account_newest_first(self, client):
+        pea, brokerage = _account(client), _account(client, type_="brokerage")
+        first = _confirm(client, pea, OFX2)
+        second = _confirm(client, brokerage, CSV_FR, layout=FR_LAYOUT)
+        client.delete(f"/accounts/{pea}/operation-imports/{first['id']}")
+
+        listed = client.get("/operation-imports").json()
+
+        assert [(r["id"], r["account_id"]) for r in listed] == [(second["id"], brokerage), (first["id"], pea)]
+        assert listed[1]["undone_at"] is not None
+
+    def test_layouts_of_every_account(self, client):
+        pea, brokerage = _account(client), _account(client, type_="brokerage")
+        _confirm(client, brokerage, CSV_FR, layout=FR_LAYOUT)
+        _confirm(client, pea, OFX2)
+
+        [saved] = client.get("/operation-csv-layouts").json()
+
+        assert (saved["account_id"], saved["layout"]) == (brokerage, json.loads(FR_LAYOUT.model_dump_json()))
+        assert saved["updated_at"]
+
+    def test_a_layout_from_an_older_version_is_left_out(self, alice):
+        api, _, client = alice
+        _confirm(client, _account(client), CSV_FR, layout=FR_LAYOUT)
+        with api.session_factory() as db:
+            db.query(OperationCsvLayoutRow).update({"settings": {"delimiter": ";"}})
+            db.commit()
+        assert client.get("/operation-csv-layouts").json() == []
+
+    def test_only_your_own(self, alice):
+        api, _, client = alice
+        _confirm(client, _account(client), CSV_FR, layout=FR_LAYOUT)
+        bob = api.act_as(api.create_user("bob"))
+        assert bob.get("/operation-imports").json() == []
+        assert bob.get("/operation-csv-layouts").json() == []
 
 
 class TestLimits:

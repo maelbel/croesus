@@ -10,6 +10,7 @@ import { useDeleteAction } from '../../composables/useDeleteAction'
 import { deltaColorClass, formatCurrency, formatDate, formatSignedCurrency } from '../../lib/format'
 import { hasLivePrice } from '../../lib/accounts'
 import { canImportBrokerFiles } from '../../lib/positionImport'
+import { importPage } from '../../lib/importHub'
 import EllipsisMenu from '../EllipsisMenu.vue'
 import PositionImportsList from './positionImport/PositionImportsList.vue'
 import DerivedHoldingsModal from './DerivedHoldingsModal.vue'
@@ -144,7 +145,7 @@ const columns = computed<TableColumn<Asset>[]>(() => [
         <div class="flex flex-wrap items-center justify-between gap-2">
           <p class="text-[13px] text-muted">{{ t('positionImport.entryHint') }}</p>
           <UButton
-            :to="{ name: 'account-import-positions', params: { id: account.id } }"
+            :to="importPage({ account: account.id, kind: 'positions' })"
             variant="outline"
             color="neutral"
             icon="i-lucide-file-up"

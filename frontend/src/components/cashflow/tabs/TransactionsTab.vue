@@ -24,6 +24,7 @@ import {
 } from '../../../lib/cashflow'
 import { formatCurrency, formatMonthYear, formatShare, formatShortMonth, formatSignedCurrency } from '../../../lib/format'
 import { errorMessage } from '../../../lib/errors'
+import { importPage } from '../../../lib/importHub'
 import type { Transaction } from '../../../api/types'
 import TransactionList from '../TransactionList.vue'
 import TransactionPanel from '../TransactionPanel.vue'
@@ -53,7 +54,7 @@ const pairing = ref<Transaction | null>(null)
 const allocating = ref<{ transaction: Transaction; kind: AllocationKind } | null>(null)
 const transactionForm = ref<InstanceType<typeof TransactionFormModal> | null>(null)
 
-usePageAction(() => t('cashflow.importAction'), () => router.push({ name: 'import' }))
+usePageAction(() => t('cashflow.importAction'), () => router.push(importPage({ kind: 'bank' })))
 useSecondaryPageAction(() => t('cashflow.addTitle'), () => transactionForm.value?.openCreate())
 
 const now = new Date()

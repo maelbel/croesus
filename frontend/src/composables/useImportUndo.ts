@@ -3,10 +3,10 @@ import { useToast } from '@nuxt/ui/composables'
 import { errorMessage } from '../lib/errors'
 import { useConfirm } from './useConfirm'
 
-/** Undo a broker file's import (positions, operations) with `undo`, after the user confirms. A
- * refusal (a more recent import first, or past 30 days) is shown with the server's reason.
- * `question` (already translated) says what undoing that import does. */
-export function useImportUndo<Record extends { file_name: string }>(
+/** Undo an import (a bank file, a broker's positions or operations) with `undo`, after the user
+ * confirms. A refusal (a more recent import first, or past 30 days) is shown with the server's
+ * reason. `question` (already translated) says what undoing that import does. */
+export function useImportUndo<Record>(
   undo: (record: Record) => Promise<void>,
   question: (record: Record) => string,
 ): (record: Record) => Promise<void> {

@@ -42,6 +42,14 @@ class PositionCsvLayout(BaseModel):
         return 1 + max(self._used())
 
 
+class SavedPositionCsvLayout(BaseModel):
+    """The layout an account's positions CSV files are read with, offered again for its next file."""
+
+    account_id: int
+    layout: PositionCsvLayout
+    updated_at: datetime
+
+
 class PositionCsvLayoutDraft(BaseModel):
     """Settings guessed from a file. Any of them may be missing: the user completes the layout."""
 
