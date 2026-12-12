@@ -1268,13 +1268,16 @@ export default {
       title: 'Checks · {count}',
       hint: 'Rule-based, from your data · observations, not advice',
       allClear: 'Nothing to point out',
-      allClearDetail: 'No holding over a third of your assets, an emergency fund under 12 months of spending, no mortgage costing more than your investments return, no wrapper near its ceiling.',
+      allClearDetail: 'No holding over a third of your assets, an emergency fund under 12 months of spending, no mortgage costing more than your investments return, investments within 2 points of your benchmark, no wrapper near its ceiling, every valuation recent and every envelope within budget.',
       rule: {
         holding_concentration: 'over 1/3',
         ceiling_near: 'over 95%',
         ceiling_reached: 'at its ceiling',
         emergency_fund_large: 'over 12 months',
         mortgage_above_return: 'rate above return',
+        benchmark_behind: 'over 2 pts behind',
+        stale_valuation: 'over 45 days',
+        envelope_overspent: 'over budget',
         wrapper_unused: 'you said eligible',
       },
     },
@@ -1577,6 +1580,12 @@ export default {
     emergencyFundLarge: {
       title: 'Your emergency fund covers 1 month of spending | Your emergency fund covers {count} months of spending',
       detail: '{balance} in {accounts}, against {spending} a month — the usual is 3 to 6.',
+    },
+    benchmarkBehind: {
+      title: 'Your investments return {yours} a year, {gap} points behind {benchmark}',
+      expected: 'the return you expect',
+      detail: '{benchmark} returned {theirs} a year on the same money, paid in on the same days since {since}.',
+      detailRate: 'You expect {theirs} a year; yours is money-weighted, since {since}.',
     },
     mortgageAboveReturn: {
       title: '{loan} costs {rate} a year, more than your investments returned',

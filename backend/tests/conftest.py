@@ -39,6 +39,18 @@ from app.main import app as fastapi_app
 limiter.enabled = False
 
 
+@pytest.fixture(autouse=True)
+def _offline_price_history(monkeypatch):
+    """Index prices are never fetched in tests: Pulse and Insights compare with a benchmark on every
+    read. A test that needs prices patches them in (see test_benchmark.py)."""
+    from app.modules.wealth.services import price_history
+
+    def offline(symbol, start, end):
+        raise price_history.PriceHistoryUnavailableError("offline in tests")
+
+    monkeypatch.setattr(price_history, "fetch_daily_closes", offline)
+
+
 @pytest.fixture
 def db_session() -> Generator[Session]:
     """A fresh in-memory SQLite database per test — isolated from both the

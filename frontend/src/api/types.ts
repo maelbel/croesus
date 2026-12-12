@@ -1245,8 +1245,9 @@ export interface Insights {
   ceilings: CeilingInsight[]
   wrappers: WrappersInsight
   projection: ProjectionInsight
-  /** The practice checks that apply, warnings first: the same items Insights adds to Pulse. */
-  checks: Omit<PulseItem, 'app'>[]
+  /** The practice checks that apply, warnings first: the items Insights adds to Pulse, with the
+   * stale valuations (Accounts) and overspent envelopes (Envelopes) of the apps you show. */
+  checks: PulseItem[]
 }
 
 export type BenchmarkIndex = 'cac40' | 'sp500' | 'msci_world'

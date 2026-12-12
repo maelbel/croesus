@@ -160,7 +160,7 @@ fed from the ledger and valuations).
 - [x] Debt payoff projections — debt-free date, remaining interest at the
       current rate, and "what if I paid €X more/month" scenarios on a
       liability's detail view
-- [ ] Automated practice checks — a ranked feed of rule-based nudges derived
+- [x] Automated practice checks — a ranked feed of rule-based nudges derived
       from existing data (no external advice/AI), graded alert / warning /
       hint: tax wrapper at cap or left unused, envelope overspent, a single
       holding over ~a third of total assets, stale valuations, underperforming

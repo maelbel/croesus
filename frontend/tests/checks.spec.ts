@@ -23,6 +23,8 @@ const concentration = item(
   'warning',
 )
 const emergency = item('emergency_fund_large', { months: '13.00', balance: '13000.00', monthly_spending: '1000.00', accounts: 'Livret A' })
+const behind = (params: PulseItem['params']) =>
+  item('benchmark_behind', { yours: '4.10', theirs: '7.30', gap: '3.20', since: '2021-05-04', ...params })
 const mortgage = item('mortgage_above_return', { liability_id: 7, liability_name: 'Prêt immo', rate: '3.15', yours: '0.90', since: '2019-03-12' })
 
 describe('practice checks in Pulse', () => {
@@ -48,11 +50,26 @@ describe('practice checks in Pulse', () => {
     expect(entry.to).toEqual({ name: 'liability', params: { id: '7' } })
   })
 
+  it('words investments behind an index', () => {
+    const [entry] = pulseEntries([behind({ benchmark_kind: 'index', benchmark: 'MSCI World' })])
+    expect(entry.title).toBe('Your investments return 4.1% a year, 3.2 points behind MSCI World')
+    expect(entry.detail).toBe('MSCI World returned 7.3% a year on the same money, paid in on the same days since May 2021.')
+    expect(entry.to).toEqual({ name: 'insights' })
+  })
+
+  it('words investments behind the return you expect', () => {
+    const [entry] = pulseEntries([behind({ benchmark_kind: 'rate', benchmark: '' })])
+    expect(entry.title).toBe('Your investments return 4.1% a year, 3.2 points behind the return you expect')
+    expect(entry.detail).toBe('You expect 7.3% a year; yours is money-weighted, since May 2021.')
+  })
+
   it('speaks French too', () => {
     i18n.global.locale.value = 'fr'
     const [entry, fund] = pulseEntries([concentration, emergency])
     // Intl puts a narrow no-break space before "%" in French.
     expect(entry.title).toMatch(/^Air Liquide représente 34\s% de vos actifs$/u)
     expect(fund.title).toBe('Votre épargne de précaution couvre 13 mois de dépenses')
+    const [late] = pulseEntries([behind({ benchmark_kind: 'index', benchmark: 'CAC 40' })])
+    expect(late.title).toMatch(/^Vos placements rapportent 4,1\s% par an, 3,2 points de moins que CAC 40$/u)
   })
 })
