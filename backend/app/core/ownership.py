@@ -12,6 +12,7 @@ from sqlalchemy import ForeignKey, Table, func, select, update
 from sqlalchemy.orm import Mapped, Query, Session, declared_attr, mapped_column
 
 from app.core.database import Base
+from app.core.household import household_exists
 from app.core.users import User
 
 logger = logging.getLogger(__name__)
@@ -59,9 +60,10 @@ def adopt_single_owner_data(db: Session, owner: User) -> None:
     Turning login on (or off, or renaming the admin) changes which user requests resolve to,
     and that user would otherwise start with nothing. If `owner` owns no rows and exactly one
     other user owns data, that data moves to `owner`. Never runs once two users own data, so
-    it can't merge separate owners together.
+    it can't merge separate owners together, nor on an instance that has ever had a household
+    (#204): a member's data must never move to an admin who has none yet.
     """
-    if _owns_any_row(db, owner.id):
+    if household_exists(db) or _owns_any_row(db, owner.id):
         return
 
     previous_owners = {
