@@ -7,41 +7,11 @@ import pytest
 
 from app.core import household as households
 from app.core.config import get_settings
-from app.core.current_user import get_current_user
 from app.core.household import Household, HouseholdInvite
 from app.core.ownership import adopt_single_owner_data
 from app.core.rate_limit import limiter
-from app.core.security import create_access_token, hash_password
 from app.core.users import User
-from app.main import app as fastapi_app
 from app.modules.wealth.models import Account, AccountType
-
-PASSWORD = "correct horse battery"
-
-
-@pytest.fixture
-def h(api, monkeypatch):
-    """Password login on; requests carry real bearer tokens instead of the act_as override."""
-    monkeypatch.setattr(get_settings(), "admin_username", "admin")
-    monkeypatch.setattr(get_settings(), "admin_password", PASSWORD)
-    fastapi_app.dependency_overrides.pop(get_current_user, None)
-    http = api.http
-
-    def user(username: str, display_name: str | None = None) -> SimpleNamespace:
-        with api.session_factory() as db:
-            row = User(username=username, password_hash=hash_password(PASSWORD), display_name=display_name)
-            db.add(row)
-            db.commit()
-            return SimpleNamespace(id=row.id, headers=_bearer(create_access_token(username)))
-
-    def db():
-        return api.session_factory()
-
-    return SimpleNamespace(http=http, user=user, db=db)
-
-
-def _bearer(token: str) -> dict:
-    return {"Authorization": f"Bearer {token}"}
 
 
 def _invite(h, member) -> str:
@@ -50,9 +20,10 @@ def _invite(h, member) -> str:
     return response.json()["token"]
 
 
-def _join(h, token: str, username="bea", password=PASSWORD, display_name="Bea"):
+def _join(h, token: str, username="bea", password=None, display_name="Bea"):
     return h.http.post(
-        "/household/join", json={"token": token, "username": username, "password": password, "display_name": display_name}
+        "/household/join",
+        json={"token": token, "username": username, "password": password or h.password, "display_name": display_name},
     )
 
 
@@ -96,11 +67,11 @@ class TestInvites:
         response = _join(h, token)
 
         assert response.status_code == 201
-        bea = SimpleNamespace(headers=_bearer(response.json()["access_token"]))
+        bea = SimpleNamespace(headers=h.bearer(response.json()["access_token"]))
         assert [(m["name"], m["role"], m["is_you"]) for m in _household(h, bea)["members"]] == [
             ("Alex", "owner", False), ("Bea", "member", True),
         ]
-        assert h.http.post("/auth/login", json={"username": "bea", "password": PASSWORD}).status_code == 200
+        assert h.http.post("/auth/login", json={"username": "bea", "password": h.password}).status_code == 200
         assert _household(h, alex)["pending_invites"] == []
 
     def test_an_invite_works_once(self, h):
@@ -173,7 +144,7 @@ class TestInvites:
 
     def test_any_member_can_invite(self, h):
         alex = h.user("alex")
-        bea = SimpleNamespace(headers=_bearer(_join(h, _invite(h, alex)).json()["access_token"]))
+        bea = SimpleNamespace(headers=h.bearer(_join(h, _invite(h, alex)).json()["access_token"]))
 
         _invite(h, bea)
 
@@ -181,7 +152,7 @@ class TestInvites:
 
     def test_only_the_owner_renames(self, h):
         alex = h.user("alex")
-        bea = SimpleNamespace(headers=_bearer(_join(h, _invite(h, alex)).json()["access_token"]))
+        bea = SimpleNamespace(headers=h.bearer(_join(h, _invite(h, alex)).json()["access_token"]))
 
         assert h.http.patch("/household", json={"name": "Home"}, headers=bea.headers).status_code == 403
         assert h.http.patch("/household", json={"name": " Home "}, headers=alex.headers).json()["name"] == "Home"
@@ -191,7 +162,7 @@ class TestMembers:
     def _pair(self, h):
         alex = h.user("alex")
         token = _join(h, _invite(h, alex)).json()["access_token"]
-        bea = SimpleNamespace(id=_household(h, alex)["members"][1]["user_id"], headers=_bearer(token))
+        bea = SimpleNamespace(id=_household(h, alex)["members"][1]["user_id"], headers=h.bearer(token))
         return alex, bea
 
     def test_the_owner_removes_a_member_who_keeps_their_login_and_data(self, h):

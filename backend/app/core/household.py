@@ -18,11 +18,21 @@ from datetime import UTC, datetime, timedelta
 from enum import StrEnum
 
 from fastapi import HTTPException
-from sqlalchemy import DateTime, ForeignKey, String, func, select, update
-from sqlalchemy.orm import Mapped, Session, mapped_column
+from sqlalchemy import (
+    Column,
+    DateTime,
+    ForeignKey,
+    String,
+    and_,
+    func,
+    or_,
+    select,
+    update,
+)
+from sqlalchemy.orm import Mapped, Query, Session, mapped_column
 
 from app.core.database import Base
-from app.core.users import User
+from app.core.users import User, shown_name
 
 INVITE_VALID_FOR = timedelta(days=7)
 
@@ -193,3 +203,60 @@ def remove_member(db: Session, actor: User, user_id: int) -> None:
     if not others:
         db.query(HouseholdInvite).filter(HouseholdInvite.household_id == mine.household_id).delete()
     db.commit()
+
+
+# --- What members can read of each other's data (#205) ---
+
+
+class Scope(StrEnum):
+    """Mine: what you own. Household: that, plus what the other members of your household share."""
+
+    MINE = "mine"
+    HOUSEHOLD = "household"
+
+
+SCOPE_DESCRIPTION = "mine: what you own; household: also what the other members of your household share"
+
+
+def household_user_ids(db: Session, user_id: int) -> list[int]:
+    """You and the current members of your household; only you when you have none."""
+    membership = membership_of(db, user_id)
+    if membership is None:
+        return [user_id]
+    rows = db.query(HouseholdMember.user_id).filter(HouseholdMember.household_id == membership.household_id)
+    return sorted({user_id, *(member_id for (member_id,) in rows)})
+
+
+def readable(db: Session, model, user: User, scope: Scope = Scope.HOUSEHOLD, root=None, via: Column | None = None) -> Query:
+    """Rows of `model` the user can read: their own, plus in household scope the rows of the other
+    members' shared roots. A root is an account or a loan (it has `shared`); `model` is the root
+    itself, or one of its children with `via` its column pointing at `root.id`.
+
+    Read-only: writes go through ownership.get_owned_or_404, so another member's shared row is
+    a 404 to change, like a private one."""
+    own = model.user_id == user.id
+    if scope == Scope.MINE:
+        return db.query(model).filter(own)
+    others = [i for i in household_user_ids(db, user.id) if i != user.id]
+    if not others:
+        return db.query(model).filter(own)
+    root = root or model
+    query = db.query(model) if via is None else db.query(model).join(root, root.id == via)
+    return query.filter(or_(own, and_(root.shared.is_(True), root.user_id.in_(others))))
+
+
+def get_readable_or_404(db: Session, model, item_id: int, user: User, entity_name: str, root=None,
+                        via: Column | None = None):
+    """One row the user can read, in any scope: a shared item opens from a link in either view."""
+    item = readable(db, model, user, Scope.HOUSEHOLD, root, via).filter(model.id == item_id).first()
+    if item is None:
+        raise HTTPException(status_code=404, detail=f"{entity_name} not found")
+    return item
+
+
+def owner_names(db: Session, user_ids) -> dict[int, str]:
+    """Display names of these users, for an "Owned by …" on shared items."""
+    ids = set(user_ids)
+    if not ids:
+        return {}
+    return {u.id: shown_name(u) for u in db.query(User).filter(User.id.in_(ids))}
