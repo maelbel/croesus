@@ -10,6 +10,7 @@ import pytest
 
 from app.core.rate_limit import limiter
 from app.modules.wealth.models import Asset, AssetClass, PositionImport
+from app.modules.wealth.models import PositionCsvLayout as PositionCsvLayoutRow
 from app.modules.wealth.schemas.position_import import PositionCsvLayout
 from app.modules.wealth.services.position_import.csv import (
     detect_position_layout,
@@ -400,6 +401,43 @@ class TestCsvLayout:
 
     def test_ofx_needs_no_layout(self, client):
         assert _send(client, _account(client), OFX2, step="inspect").json()["format"] == "ofx"
+
+
+class TestAcrossAccounts:
+    """The Import page lists every account's imports and layouts in one call."""
+
+    def test_imports_of_every_account_newest_first(self, client):
+        pea, brokerage = _account(client), _account(client, type_="brokerage")
+        first = _confirm(client, pea, OFX2)
+        second = _confirm(client, brokerage, CSV_FR, layout=FR_LAYOUT)
+
+        listed = client.get("/position-imports").json()
+
+        assert [(r["id"], r["account_id"]) for r in listed] == [(second["id"], brokerage), (first["id"], pea)]
+
+    def test_layouts_of_every_account(self, client):
+        pea, brokerage = _account(client), _account(client, type_="brokerage")
+        _confirm(client, brokerage, CSV_FR, layout=FR_LAYOUT)
+        _confirm(client, pea, OFX2)
+
+        [saved] = client.get("/position-csv-layouts").json()
+
+        assert (saved["account_id"], saved["layout"]) == (brokerage, json.loads(FR_LAYOUT.model_dump_json()))
+
+    def test_a_layout_from_an_older_version_is_left_out(self, alice):
+        api, _, client = alice
+        _confirm(client, _account(client), CSV_FR, layout=FR_LAYOUT)
+        with api.session_factory() as db:
+            db.query(PositionCsvLayoutRow).update({"settings": {"delimiter": ";"}})
+            db.commit()
+        assert client.get("/position-csv-layouts").json() == []
+
+    def test_only_your_own(self, alice):
+        api, _, client = alice
+        _confirm(client, _account(client), CSV_FR, layout=FR_LAYOUT)
+        bob = api.act_as(api.create_user("bob"))
+        assert bob.get("/position-imports").json() == []
+        assert bob.get("/position-csv-layouts").json() == []
 
 
 class TestLimits:

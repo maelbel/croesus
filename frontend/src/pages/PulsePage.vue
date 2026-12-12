@@ -21,6 +21,7 @@ import { errorMessage } from '../lib/errors'
 import { formatCurrency, formatDesignDay, formatMonth, formatShare, formatShortWeekday, formatSignedCurrency } from '../lib/format'
 import PageLoadingSkeleton from '../components/PageLoadingSkeleton.vue'
 import { cashflowTab } from '../lib/cashflowTabs'
+import { importPage } from '../lib/importHub'
 
 const NEXT_DAYS = 14
 
@@ -51,7 +52,7 @@ usePageTitle(
 )
 if (showCashflow.value) {
   useSecondaryPageAction(() => t('pulse.seeUpcoming'), () => router.push(cashflowTab('upcoming')))
-  usePageAction(() => t('pulse.importStatement'), () => router.push({ name: 'import' }), 'i-lucide-download')
+  usePageAction(() => t('pulse.importStatement'), () => router.push(importPage({ kind: 'bank' })), 'i-lucide-download')
 }
 
 onMounted(async () => {

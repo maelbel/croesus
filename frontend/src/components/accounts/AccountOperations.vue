@@ -5,6 +5,7 @@ import { OPERATION_TYPES, type Account, type OperationImport, type OperationType
 import { useImportUndo } from '../../composables/useImportUndo'
 import { formatDate } from '../../lib/format'
 import { formatLabel } from '../../lib/imports'
+import { importPage } from '../../lib/importHub'
 import { useOperationImportStore } from '../../stores/operationImport'
 import OperationsTable from './operationImport/OperationsTable.vue'
 
@@ -70,7 +71,7 @@ const imports = computed(() =>
           class="w-56"
         />
         <UButton
-          :to="{ name: 'account-import-operations', params: { id: account.id } }"
+          :to="importPage({ account: account.id, kind: 'operations' })"
           variant="outline"
           color="neutral"
           icon="i-lucide-file-up"

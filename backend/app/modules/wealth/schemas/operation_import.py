@@ -56,6 +56,14 @@ class OperationCsvLayout(BaseModel):
         return 1 + max(self._used())
 
 
+class SavedOperationCsvLayout(BaseModel):
+    """The layout an account's operations CSV files are read with, offered again for its next file."""
+
+    account_id: int
+    layout: OperationCsvLayout
+    updated_at: datetime
+
+
 class OperationCsvLayoutDraft(BaseModel):
     """Settings guessed from a file. Any of them may be missing: the user completes the layout."""
 

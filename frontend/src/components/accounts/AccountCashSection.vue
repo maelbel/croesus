@@ -9,6 +9,7 @@ import { cashFigures, startingBalancePrompt, type CashFigure } from '../../lib/a
 import { categoryName } from '../../lib/categories'
 import { cashflowTab } from '../../lib/cashflowTabs'
 import { errorMessage } from '../../lib/errors'
+import { importPage } from '../../lib/importHub'
 import { formatCurrency, formatDate, formatDayMonth, formatMonth, formatSignedCurrency } from '../../lib/format'
 import { addMonths } from '../../lib/cashflow'
 import { useCashflowStore } from '../../stores/cashflow'
@@ -144,7 +145,7 @@ if (!recurringStore.loaded) recurringStore.fetchAll().catch(() => undefined)
   <div class="flex flex-col gap-[22px]">
     <div v-if="balanceWarning" class="flex flex-wrap items-center gap-3 rounded-[14px] border border-warning/45 bg-warning/7 px-4 py-3.5 text-sm">
       <span class="flex-[1_1_260px] font-bold text-warning">{{ balanceWarning }}</span>
-      <RouterLink :to="cashflowTab('imports')" class="font-bold text-warning no-underline">{{ t('accounts.review') }}</RouterLink>
+      <RouterLink :to="importPage({ account: account.id, kind: 'bank' })" class="font-bold text-warning no-underline">{{ t('accounts.review') }}</RouterLink>
     </div>
     <div v-else-if="startingBalanceOffer" class="neu-inset flex flex-wrap items-center gap-3 px-4 py-3.5 text-sm">
       <span class="flex-[1_1_260px]">

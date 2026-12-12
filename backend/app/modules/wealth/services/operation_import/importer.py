@@ -39,6 +39,7 @@ from app.modules.wealth.services.operation_import.statement import (
     ParsedOperation,
 )
 from app.platform.file_import.errors import ImportFileError
+from app.platform.file_import.layouts import valid_layouts
 from app.platform.file_import.ofx import is_ofx_file
 
 UNDO_WINDOW = timedelta(days=30)
@@ -258,3 +259,10 @@ def saved_operation_layout(db: Session, account: Account) -> OperationCsvLayoutS
         return OperationCsvLayoutSettings.model_validate(saved.settings)
     except ValueError:
         return None  # saved by an older version with different rules: start over
+
+
+def saved_operation_layouts(db: Session, user_id: int) -> list[tuple[OperationCsvLayout, OperationCsvLayoutSettings]]:
+    """Every account's saved layout, oldest account first; one saved by an older version with
+    different rules is left out, as saved_operation_layout leaves it out."""
+    rows = db.query(OperationCsvLayout).filter(OperationCsvLayout.user_id == user_id).order_by(OperationCsvLayout.account_id)
+    return valid_layouts(rows, OperationCsvLayoutSettings)

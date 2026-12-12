@@ -6,12 +6,14 @@ import { accountTypeLabel, type Account } from '../../api/types'
 import { accountGroup, monthsCovered, staleDays, subLineExtra, valueSource } from '../../lib/accounts'
 import { isCashAccount } from '../../lib/cashflow'
 import { canImportBrokerFiles } from '../../lib/positionImport'
+import { importKindsFor, importPage } from '../../lib/importHub'
 import { formatCurrency, formatDate, formatShare } from '../../lib/format'
 import { useDeleteAction } from '../../composables/useDeleteAction'
 import { useAccountsStore } from '../../stores/accounts'
 import { useAssetsStore } from '../../stores/assets'
 import { useCashflowStatsStore } from '../../stores/cashflowStats'
 import { useCurrencyStore } from '../../stores/currency'
+import { useImportHubStore } from '../../stores/importHub'
 import { useLiabilitiesStore } from '../../stores/liabilities'
 import { useValuationsStore } from '../../stores/valuations'
 import EllipsisMenu from '../EllipsisMenu.vue'
@@ -39,6 +41,11 @@ const liabilitiesStore = useLiabilitiesStore()
 statsStore.ensureMonthly().catch(() => undefined)
 
 const isCash = computed(() => isCashAccount(props.account.type))
+// Import a file into this account (the Import page, with the account chosen, and its kind when it
+// takes only one).
+const importHub = useImportHubStore()
+const importKinds = computed(() => importKindsFor(props.account, importHub.cashflowVisible))
+const onlyKind = computed(() => (importKinds.value.length === 1 ? importKinds.value[0] : undefined))
 const isInvestment = computed(() => accountGroup(props.account.type) === 'investments')
 const assets = computed(() => assetsStore.forAccount(props.account.id))
 const value = computed(() => valuationsStore.currentValue(props.account.id))
@@ -73,8 +80,8 @@ const valuations = ref<InstanceType<typeof AccountValuations> | null>(null)
 const remove = useDeleteAction('account')
 const menu = computed(() => [
   { label: t('accounts.editDetails'), icon: 'i-lucide-pencil', onSelect: () => emit('edit', props.account) },
-  ...(isCash.value
-    ? [{ label: t('cashflow.importAction'), icon: 'i-lucide-file-up', onSelect: () => router.push({ name: 'import', query: { account: String(props.account.id) } }) }]
+  ...(importKinds.value.length
+    ? [{ label: t('cashflow.importAction'), icon: 'i-lucide-file-up', onSelect: () => router.push(importPage({ account: props.account.id, kind: onlyKind.value })) }]
     : []),
   {
     label: t('accountDetail.deleteAccount'),

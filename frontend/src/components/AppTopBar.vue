@@ -48,6 +48,19 @@ function isActive(to: string) {
       </RouterLink>
     </nav>
 
+    <!-- Import isn't an app, so not a nav link: one button, on every page. -->
+    <UButton
+      :to="{ name: 'import' }"
+      icon="i-lucide-file-up"
+      variant="outline"
+      color="neutral"
+      class="min-h-11 flex-none rounded-full px-3.5 font-bold"
+      :class="route.name === 'import' ? 'text-primary' : ''"
+      :aria-label="t('importHub.topBarAction')"
+    >
+      <span class="hidden sm:inline">{{ t('importHub.topBarAction') }}</span>
+    </UButton>
+
     <span
       class="flex flex-none items-center gap-2 rounded-full bg-accented px-3.5 py-2 text-sm font-extrabold whitespace-nowrap"
     >

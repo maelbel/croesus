@@ -19,9 +19,15 @@ export function buildNavLinks(
     .map((app) => ({ label: label(app), to: app.route, icon: app.icon, count: count(app) }))
 }
 
+// Pages outside an app's own route that still belong to it, and are hidden with it.
+const PAGE_APPS: Record<string, string> = { '/import/bank': 'cashflow' }
+
 /** The app owning a page: the one whose route is the path or a parent of it (/accounts/3 →
- * accounts). The root route only matches itself, so it never claims every page. */
+ * accounts), or the one PAGE_APPS names. The root route only matches itself, so it never claims
+ * every page. */
 export function appForPath(apps: AppInfo[], path: string): AppInfo | null {
+  const owner = PAGE_APPS[path]
+  if (owner) return apps.find((app) => app.id === owner) ?? null
   return (
     apps.find((app) => (app.route === '/' ? path === '/' : path === app.route || path.startsWith(`${app.route}/`))) ??
     null

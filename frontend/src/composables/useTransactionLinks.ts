@@ -5,6 +5,7 @@ import type { Transaction } from '../api/types'
 import { envelopeForCategory, envelopesForCategories } from '../lib/cashflow'
 import { cashflowTab } from '../lib/cashflowTabs'
 import { formatCurrency, formatDate } from '../lib/format'
+import { importPage } from '../lib/importHub'
 import { useAccountsStore } from '../stores/accounts'
 import { useCashflowStore } from '../stores/cashflow'
 import { useCategoriesStore } from '../stores/categories'
@@ -139,7 +140,7 @@ export function useTransactionLinks(
         icon: 'i-lucide-file-down',
         label: bankImport.file_name,
         meta: t('panel.links.importMeta', { date: formatDate(bankImport.imported_at), format: bankImport.format.toUpperCase() }),
-        to: cashflowTab('imports'),
+        to: importPage({ account: bankImport.account_id, kind: 'bank' }),
       })
     }
     return links

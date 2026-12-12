@@ -1,4 +1,4 @@
-import type { BankImport, CsvLayout } from '../api/types'
+import type { BankImport, CsvLayout, OperationCsvLayout, PositionCsvLayout } from '../api/types'
 
 /** The file extensions the import accepts (the backend tells OFX from CSV by content). */
 export const IMPORT_EXTENSIONS = ['.ofx', '.qfx', '.csv', '.txt'] as const
@@ -50,13 +50,18 @@ export function importCheck(bankImport: BankImport): ImportCheck {
 /** A saved layout's summary line, as the Saved CSV layouts panel words it: "Separator ; ·
  * decimals , · dates dd/mm/yyyy · debit and credit columns · 1 header row". The separator and
  * decimal mark are returned on their own so they can be shown as code; a tab separator is null,
- * for the caller to write as a word. */
-export function layoutSummary(layout: CsvLayout) {
+ * for the caller to write as a word. A positions layout has no dates, and only a bank layout
+ * chooses how amounts are split: those are null. */
+export function layoutSummary(layout: CsvLayout | PositionCsvLayout | OperationCsvLayout) {
   return {
     delimiter: layout.delimiter === '\t' ? null : layout.delimiter,
     decimalMark: layout.decimal_mark,
-    dateFormat: layout.date_format,
-    amountKey: layout.amount_column !== null ? 'imports.layoutSignedAmount' : 'imports.layoutDebitCredit',
+    dateFormat: 'date_format' in layout ? layout.date_format : null,
+    amountKey: !('debit_column' in layout)
+      ? null
+      : layout.amount_column !== null
+        ? 'imports.layoutSignedAmount'
+        : 'imports.layoutDebitCredit',
     skippedLines: layout.skip_rows,
     hasHeader: layout.has_header,
   }

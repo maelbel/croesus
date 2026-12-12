@@ -14,6 +14,7 @@ from app.modules.wealth.schemas.position_import import (
     PositionImportPreview,
     PositionImportRead,
     RejectedPosition,
+    SavedPositionCsvLayout,
 )
 from app.modules.wealth.services.accounts import require_broker_account
 from app.modules.wealth.services.derived_holdings import require_manual_holdings
@@ -25,6 +26,7 @@ from app.modules.wealth.services.position_import.importer import (
     has_later_import,
     plan_positions,
     saved_position_layout,
+    saved_position_layouts,
     undo_positions,
 )
 from app.platform.file_import.csv import Delimiter, decode_csv, inspect_rows
@@ -38,6 +40,8 @@ from app.platform.file_import.uploads import (
 )
 
 router = APIRouter(prefix="/accounts/{account_id}/position-imports", tags=["position-imports"])
+# Across all of the user's accounts, for the Import page.
+all_accounts_router = APIRouter(tags=["position-imports"])
 
 _LAYOUT_FIELD = Form(None, description="JSON PositionCsvLayout; required for a CSV file")
 
@@ -199,3 +203,19 @@ def undo_position_import(
         raise HTTPException(status_code=409, detail="Undo this account's more recent import first.")
     undo_positions(db, record)
     db.commit()
+
+
+@all_accounts_router.get("/position-imports", response_model=list[PositionImportRead])
+def list_all_position_imports(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Past positions imports into every account, newest first, undone ones included."""
+    query = scoped(db, PositionImport, user)
+    return [_import_read(r) for r in query.order_by(PositionImport.imported_at.desc(), PositionImport.id.desc())]
+
+
+@all_accounts_router.get("/position-csv-layouts", response_model=list[SavedPositionCsvLayout])
+def list_position_csv_layouts(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """The positions CSV layout saved for each account, the one its next CSV file is read with."""
+    return [
+        SavedPositionCsvLayout(account_id=row.account_id, layout=layout, updated_at=row.updated_at)
+        for row, layout in saved_position_layouts(db, user.id)
+    ]
