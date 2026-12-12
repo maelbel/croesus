@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 from app.api.crud_router import make_crud_router
 from app.core.current_user import get_current_user
 from app.core.database import get_db
+from app.core.household import get_readable_or_404
 from app.core.ownership import get_owned_or_404
 from app.core.users import User
 from app.modules.wealth.models.account import Account
@@ -70,6 +71,7 @@ router = make_crud_router(
     order_by=Liability.name,
     validate_write=_check_linked_account,
     after_write=_after_write,
+    shared_via=(Liability, None),
 )
 
 
@@ -110,8 +112,8 @@ def _changed(db: Session, liability: Liability) -> None:
 @router.get("/{liability_id}/balances", response_model=list[BalanceRead])
 def list_balances(liability_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     """The loan's balance over time, newest first: entries typed by hand, and entries derived
-    from repayments (`derived`)."""
-    liability = get_owned_or_404(db, Liability, liability_id, user, "Liability")
+    from repayments (`derived`). Readable on another member's shared loan (#205)."""
+    liability = get_readable_or_404(db, Liability, liability_id, user, "Liability")
     entries = (
         db.query(LiabilityBalance)
         .filter(LiabilityBalance.liability_id == liability.id)

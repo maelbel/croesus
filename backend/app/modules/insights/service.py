@@ -14,10 +14,11 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.modules.cashflow.models import Transaction
-from app.modules.cashflow.services.contributions import contribution_flows
+from app.modules.cashflow.services.contributions import contribution_flows_by_owner
 from app.modules.cashflow.services.transfers import transfer_ids_select
 from app.modules.wealth.models import Account, AccountType, SavingsKind
 from app.modules.wealth.services import fx
+from app.modules.wealth.services.holdings import Holdings
 from app.modules.wealth.services.networth import latest_valuations
 from app.modules.wealth.services.operation_ledger import (
     accounts_with_operations,
@@ -77,12 +78,12 @@ def _interest(db: Session, user_id: int, account_ids: list[int]) -> dict[int, De
     return {account_id: total for account_id, total in rows}
 
 
-def investments(db: Session, user_id: int) -> list[Investment]:
+def investments(db: Session, holdings: Holdings) -> list[Investment]:
     accounts = (
-        db.query(Account).filter(Account.user_id == user_id, Account.type.in_(INVESTMENT_TYPES)).order_by(Account.name).all()
+        db.query(Account).filter(Account.id.in_(holdings.account_ids), Account.type.in_(INVESTMENT_TYPES)).order_by(Account.name).all()
     )
-    values = latest_valuations(db, user_id)
-    paid = contribution_flows(db, user_id)
+    values = latest_valuations(db, holdings)
+    paid = contribution_flows_by_owner(db, {a.id: a.user_id for a in accounts})
     return [
         Investment(a, values[a.id].value if a.id in values else None, paid[a.id].total if a.id in paid else None)
         for a in accounts
@@ -99,16 +100,16 @@ class OperationsSummary:
     unconverted: list[int]
 
 
-def operations_summary(db: Session, user_id: int, today: date) -> OperationsSummary | None:
+def operations_summary(db: Session, holdings: Holdings, today: date) -> OperationsSummary | None:
     """Dividends and interest, realized gains and fees since the first operation of each account
     with a broker history, in the reference currency; None when no account has one."""
     reference = get_settings().reference_currency
-    accounts = {a.id: a for a in db.query(Account).filter(Account.user_id == user_id)}
+    accounts = {a.id: a for a in db.query(Account).filter(Account.id.in_(holdings.account_ids))}
     income = gains = fees = Decimal(0)
     counted: list[int] = []
     unconverted: list[int] = []
     starts: list[date] = []
-    for account_id in accounts_with_operations(db, user_id):
+    for account_id in accounts_with_operations(db, holdings.account_ids):
         figures = income_costs(db, account_id, today)
         period = figures.since_start
         currency = accounts[account_id].currency
@@ -151,14 +152,14 @@ def investment_totals(db: Session, investments: list[Investment]) -> tuple[Decim
     return value.quantize(CENT), paid_in.quantize(CENT), unconverted
 
 
-def ceilings(db: Session, user_id: int) -> list[Ceiling]:
+def ceilings(db: Session, holdings: Holdings) -> list[Ceiling]:
     """Each PEA (from its contributions) and each Livret A, LDDS or LEP (its balance less the
     interest seen in the ledger), against its ceiling, closest to it first."""
-    accounts = db.query(Account).filter(Account.user_id == user_id).order_by(Account.name).all()
-    values = latest_valuations(db, user_id)
-    paid = contribution_flows(db, user_id)
+    accounts = db.query(Account).filter(Account.id.in_(holdings.account_ids)).order_by(Account.name).all()
+    values = latest_valuations(db, holdings)
+    paid = contribution_flows_by_owner(db, {a.id: a.user_id for a in accounts})
     savings = [a for a in accounts if a.type == AccountType.REGULATED_SAVINGS and a.savings_kind in SAVINGS_CEILINGS]
-    interest = _interest(db, user_id, [a.id for a in savings])
+    interest = _interest(db, holdings.user_id, [a.id for a in savings])
     result = []
     for account in accounts:
         balance = values[account.id].value if account.id in values else None

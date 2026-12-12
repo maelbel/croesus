@@ -27,4 +27,5 @@ router = make_crud_router(
     order_by=Account.name,
     include_get_by_id=True,
     after_write=_publish_deleted,
+    shared_via=(Account, None),
 )

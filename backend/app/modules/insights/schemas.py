@@ -103,8 +103,8 @@ class CheckRead(BaseModel):
 
 class InsightsRead(BaseModel):
     investments: InvestmentsRead
-    ceilings: list[CeilingRead]
-    wrappers: WrappersRead
+    ceilings: list[CeilingRead] | None = Field(description="Null in household scope: ceilings are per person")
+    wrappers: WrappersRead | None = Field(description="Null in household scope: tax wrappers are per person")
     projection: ProjectionRead
     checks: list[CheckRead] = Field(description="The practice checks that apply, warnings first: Insights' Pulse items, stale valuations and overspent envelopes")
 

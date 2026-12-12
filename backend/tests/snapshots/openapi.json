@@ -75,6 +75,12 @@
               }
             ]
           },
+          "shared": {
+            "default": false,
+            "description": "Visible, read-only, to the other members of your household",
+            "title": "Shared",
+            "type": "boolean"
+          },
           "type": {
             "$ref": "#/components/schemas/AccountType"
           }
@@ -162,6 +168,23 @@
             ],
             "title": "Opened At"
           },
+          "owner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OwnerRead"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who owns it, when it's another member's shared item; null when it's yours"
+          },
+          "read_only": {
+            "default": false,
+            "description": "Another member's shared item: you can read it, not change it",
+            "title": "Read Only",
+            "type": "boolean"
+          },
           "savings_kind": {
             "anyOf": [
               {
@@ -171,6 +194,12 @@
                 "type": "null"
               }
             ]
+          },
+          "shared": {
+            "default": false,
+            "description": "Visible, read-only, to the other members of your household",
+            "title": "Shared",
+            "type": "boolean"
           },
           "type": {
             "$ref": "#/components/schemas/AccountType"
@@ -299,6 +328,17 @@
                 "type": "null"
               }
             ]
+          },
+          "shared": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shared"
           },
           "type": {
             "anyOf": [
@@ -3879,11 +3919,19 @@
       "InsightsRead": {
         "properties": {
           "ceilings": {
-            "items": {
-              "$ref": "#/components/schemas/CeilingRead"
-            },
-            "title": "Ceilings",
-            "type": "array"
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/CeilingRead"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null in household scope: ceilings are per person",
+            "title": "Ceilings"
           },
           "checks": {
             "description": "The practice checks that apply, warnings first: Insights' Pulse items, stale valuations and overspent envelopes",
@@ -3900,7 +3948,15 @@
             "$ref": "#/components/schemas/ProjectionRead"
           },
           "wrappers": {
-            "$ref": "#/components/schemas/WrappersRead"
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/WrappersRead"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null in household scope: tax wrappers are per person"
           }
         },
         "required": [
@@ -4465,6 +4521,12 @@
             ],
             "title": "Remaining Amount"
           },
+          "shared": {
+            "default": false,
+            "description": "Visible, read-only, to the other members of your household",
+            "title": "Shared",
+            "type": "boolean"
+          },
           "start_date": {
             "anyOf": [
               {
@@ -4562,10 +4624,33 @@
             "title": "Name",
             "type": "string"
           },
+          "owner": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OwnerRead"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Who owns it, when it's another member's shared item; null when it's yours"
+          },
+          "read_only": {
+            "default": false,
+            "description": "Another member's shared item: you can read it, not change it",
+            "title": "Read Only",
+            "type": "boolean"
+          },
           "remaining_amount": {
             "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
             "title": "Remaining Amount",
             "type": "string"
+          },
+          "shared": {
+            "default": false,
+            "description": "Visible, read-only, to the other members of your household",
+            "title": "Shared",
+            "type": "boolean"
           },
           "start_date": {
             "anyOf": [
@@ -4718,6 +4803,17 @@
               }
             ],
             "title": "Remaining Amount"
+          },
+          "shared": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shared"
           },
           "start_date": {
             "anyOf": [
@@ -6047,6 +6143,25 @@
           "scope"
         ],
         "title": "OutboundDataRead",
+        "type": "object"
+      },
+      "OwnerRead": {
+        "description": "Who owns an item another member of your household shares with you.",
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "OwnerRead",
         "type": "object"
       },
       "PayeeDetail": {
@@ -8611,6 +8726,15 @@
         "title": "ScheduledPaymentRead",
         "type": "object"
       },
+      "Scope": {
+        "description": "Mine: what you own. Household: that, plus what the other members of your household share.",
+        "enum": [
+          "mine",
+          "household"
+        ],
+        "title": "Scope",
+        "type": "string"
+      },
       "SettingsRead": {
         "properties": {
           "base_url": {
@@ -9778,6 +9902,19 @@
     "/accounts": {
       "get": {
         "operationId": "list_items_accounts_get",
+        "parameters": [
+          {
+            "description": "mine: what you own; household: also what the other members of your household share",
+            "in": "query",
+            "name": "scope",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Scope",
+              "default": "mine",
+              "description": "mine: what you own; household: also what the other members of your household share"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -9969,7 +10106,7 @@
     },
     "/accounts/{account_id}/income-costs": {
       "get": {
-        "description": "The account's dividends, interest, fees, taxes and realized gains, from its operations: over\nthe last 12 months and since its first operation.",
+        "description": "The account's dividends, interest, fees, taxes and realized gains, from its operations: over\nthe last 12 months and since its first operation. Readable on another member's shared account\n(#205).",
         "operationId": "get_income_costs_accounts__account_id__income_costs_get",
         "parameters": [
           {
@@ -10261,7 +10398,7 @@
     },
     "/accounts/{account_id}/operations": {
       "get": {
-        "description": "The account's operations, newest first.",
+        "description": "The account's operations, newest first. Readable on another member's shared account (#205).",
         "operationId": "get_operations_accounts__account_id__operations_get",
         "parameters": [
           {
@@ -10817,6 +10954,17 @@
                 }
               ],
               "title": "Account Id"
+            }
+          },
+          {
+            "description": "mine: what you own; household: also what the other members of your household share",
+            "in": "query",
+            "name": "scope",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Scope",
+              "default": "mine",
+              "description": "mine: what you own; household: also what the other members of your household share"
             }
           }
         ],
@@ -14710,6 +14858,17 @@
               ],
               "title": "Currency"
             }
+          },
+          {
+            "description": "mine: what you own; household: also what the other members of your household share",
+            "in": "query",
+            "name": "scope",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Scope",
+              "default": "mine",
+              "description": "mine: what you own; household: also what the other members of your household share"
+            }
           }
         ],
         "responses": {
@@ -14756,6 +14915,17 @@
                 }
               ],
               "title": "Currency"
+            }
+          },
+          {
+            "description": "mine: what you own; household: also what the other members of your household share",
+            "in": "query",
+            "name": "scope",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Scope",
+              "default": "mine",
+              "description": "mine: what you own; household: also what the other members of your household share"
             }
           }
         ],
@@ -15386,8 +15556,21 @@
     },
     "/insights": {
       "get": {
-        "description": "Contributions vs performance across investment accounts, and each tax wrapper against its\ndeposit ceiling.",
+        "description": "Contributions vs performance across investment accounts, and each tax wrapper against its\ndeposit ceiling. In household scope, tax wrappers and their ceilings are null: they're per person.",
         "operationId": "get_insights_insights_get",
+        "parameters": [
+          {
+            "description": "mine: what you own; household: also what the other members of your household share",
+            "in": "query",
+            "name": "scope",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Scope",
+              "default": "mine",
+              "description": "mine: what you own; household: also what the other members of your household share"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -15398,6 +15581,16 @@
               }
             },
             "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
           }
         },
         "summary": "Get Insights",
@@ -15425,6 +15618,17 @@
                 }
               ],
               "title": "Account Id"
+            }
+          },
+          {
+            "description": "mine: what you own; household: also what the other members of your household share",
+            "in": "query",
+            "name": "scope",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Scope",
+              "default": "mine",
+              "description": "mine: what you own; household: also what the other members of your household share"
             }
           }
         ],
@@ -15583,6 +15787,19 @@
     "/liabilities": {
       "get": {
         "operationId": "list_items_liabilities_get",
+        "parameters": [
+          {
+            "description": "mine: what you own; household: also what the other members of your household share",
+            "in": "query",
+            "name": "scope",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Scope",
+              "default": "mine",
+              "description": "mine: what you own; household: also what the other members of your household share"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "content": {
@@ -15741,7 +15958,7 @@
     },
     "/liabilities/{liability_id}/balances": {
       "get": {
-        "description": "The loan's balance over time, newest first: entries typed by hand, and entries derived\nfrom repayments (`derived`).",
+        "description": "The loan's balance over time, newest first: entries typed by hand, and entries derived\nfrom repayments (`derived`). Readable on another member's shared loan (#205).",
         "operationId": "list_balances_liabilities__liability_id__balances_get",
         "parameters": [
           {
@@ -16026,6 +16243,17 @@
                 }
               ],
               "title": "Account Id"
+            }
+          },
+          {
+            "description": "mine: what you own; household: also what the other members of your household share",
+            "in": "query",
+            "name": "scope",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Scope",
+              "default": "mine",
+              "description": "mine: what you own; household: also what the other members of your household share"
             }
           }
         ],
