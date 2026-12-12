@@ -54,11 +54,14 @@ def generate_pkce_pair() -> tuple[str, str]:
     return code_verifier, code_challenge
 
 
-def build_state_token(app_redirect_uri: str, code_verifier: str, nonce: str) -> str:
+def build_state_token(app_redirect_uri: str, code_verifier: str, nonce: str, invite_id: int | None = None) -> str:
+    """`invite_id`: the household invite this login redeems (#204). Its id, never its token: the
+    state is signed, not encrypted, and travels through the identity provider."""
     payload = {
         "redirect_uri": app_redirect_uri,
         "code_verifier": code_verifier,
         "nonce": nonce,
+        "invite_id": invite_id,
     }
     return encode_token(payload, typ=_STATE_TOKEN_TYPE, expires_minutes=_STATE_EXPIRES_MINUTES)
 

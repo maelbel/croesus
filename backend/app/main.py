@@ -27,7 +27,7 @@ from app.core.users import (
 from app.modules.assistant.manifest import MANIFESTS as ASSISTANT_APPS
 from app.modules.assistant.pulse import register_pulse as register_assistant_pulse
 from app.modules.assistant.routes import assistant
-from app.modules.auth.routes import auth
+from app.modules.auth.routes import auth, household
 from app.modules.budget.manifest import MANIFESTS as BUDGET_APPS
 from app.modules.budget.pulse import register_pulse as register_envelopes_pulse
 from app.modules.budget.routes import envelopes
@@ -79,6 +79,9 @@ PUBLIC_PATHS = {
     "/auth/login",
     "/auth/oidc/login",
     "/auth/oidc/callback",
+    # Invite links (#204): the invitee has no login yet.
+    "/household/invites/preview",
+    "/household/join",
 }
 
 
@@ -215,6 +218,7 @@ app.add_middleware(
 )
 
 app.include_router(auth.router)
+app.include_router(household.router)
 app.include_router(accounts.router)
 app.include_router(valuations.router)
 app.include_router(assets.router)

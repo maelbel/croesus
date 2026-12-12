@@ -3464,6 +3464,145 @@
         "title": "HoldingChange",
         "type": "object"
       },
+      "HouseholdInviteRead": {
+        "properties": {
+          "created_by": {
+            "description": "Name of the member who created it",
+            "title": "Created By",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "created_by",
+          "expires_at"
+        ],
+        "title": "HouseholdInviteRead",
+        "type": "object"
+      },
+      "HouseholdMemberRead": {
+        "properties": {
+          "is_you": {
+            "title": "Is You",
+            "type": "boolean"
+          },
+          "name": {
+            "description": "Display name, or the username when none is set",
+            "title": "Name",
+            "type": "string"
+          },
+          "role": {
+            "description": "owner or member",
+            "title": "Role",
+            "type": "string"
+          },
+          "user_id": {
+            "title": "User Id",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "user_id",
+          "name",
+          "role",
+          "is_you"
+        ],
+        "title": "HouseholdMemberRead",
+        "type": "object"
+      },
+      "HouseholdRead": {
+        "properties": {
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "members": {
+            "items": {
+              "$ref": "#/components/schemas/HouseholdMemberRead"
+            },
+            "title": "Members",
+            "type": "array"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "pending_invites": {
+            "items": {
+              "$ref": "#/components/schemas/HouseholdInviteRead"
+            },
+            "title": "Pending Invites",
+            "type": "array"
+          },
+          "your_role": {
+            "title": "Your Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "your_role",
+          "members",
+          "pending_invites"
+        ],
+        "title": "HouseholdRead",
+        "type": "object"
+      },
+      "HouseholdStatus": {
+        "properties": {
+          "household": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/HouseholdRead"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Null when you're in no household"
+          }
+        },
+        "required": [
+          "household"
+        ],
+        "title": "HouseholdStatus",
+        "type": "object"
+      },
+      "HouseholdUpdate": {
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          }
+        },
+        "title": "HouseholdUpdate",
+        "type": "object"
+      },
       "ImportPreview": {
         "properties": {
           "currency": {
@@ -3906,6 +4045,107 @@
           "accounts"
         ],
         "title": "InvestmentsRead",
+        "type": "object"
+      },
+      "InviteCreated": {
+        "properties": {
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "token": {
+            "description": "Shown only in this response: only its hash is stored",
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "token",
+          "expires_at"
+        ],
+        "title": "InviteCreated",
+        "type": "object"
+      },
+      "InvitePreview": {
+        "properties": {
+          "household_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Household Name"
+          },
+          "invited_by": {
+            "title": "Invited By",
+            "type": "string"
+          }
+        },
+        "required": [
+          "household_name",
+          "invited_by"
+        ],
+        "title": "InvitePreview",
+        "type": "object"
+      },
+      "JoinExistingRequest": {
+        "properties": {
+          "token": {
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token"
+        ],
+        "title": "JoinExistingRequest",
+        "type": "object"
+      },
+      "JoinRequest": {
+        "properties": {
+          "display_name": {
+            "anyOf": [
+              {
+                "maxLength": 100,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Display Name"
+          },
+          "password": {
+            "minLength": 12,
+            "title": "Password",
+            "type": "string"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string"
+          },
+          "username": {
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "token",
+          "username",
+          "password"
+        ],
+        "title": "JoinRequest",
         "type": "object"
       },
       "KeepSeparate": {
@@ -11469,6 +11709,24 @@
               "title": "Redirect Uri",
               "type": "string"
             }
+          },
+          {
+            "description": "A household invite token, to join while signing in",
+            "in": "query",
+            "name": "invite",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "A household invite token, to join while signing in",
+              "title": "Invite"
+            }
           }
         ],
         "responses": {
@@ -14845,6 +15103,285 @@
           }
         },
         "summary": "Health"
+      }
+    },
+    "/household": {
+      "get": {
+        "operationId": "get_household_household_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HouseholdStatus"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Household",
+        "tags": [
+          "household"
+        ]
+      },
+      "patch": {
+        "operationId": "rename_household_household_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HouseholdUpdate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HouseholdRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Rename Household",
+        "tags": [
+          "household"
+        ]
+      }
+    },
+    "/household/invites": {
+      "post": {
+        "description": "An invite link's token, valid 7 days and once. Creates your household if you have none.",
+        "operationId": "create_invite_household_invites_post",
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InviteCreated"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Create Invite",
+        "tags": [
+          "household"
+        ]
+      }
+    },
+    "/household/invites/preview": {
+      "get": {
+        "description": "What an invite link opens, shown before joining. Public: the invitee has no login yet.",
+        "operationId": "preview_invite_household_invites_preview_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvitePreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Invite",
+        "tags": [
+          "household"
+        ]
+      }
+    },
+    "/household/invites/{invite_id}": {
+      "delete": {
+        "operationId": "revoke_invite_household_invites__invite_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "invite_id",
+            "required": true,
+            "schema": {
+              "title": "Invite Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Revoke Invite",
+        "tags": [
+          "household"
+        ]
+      }
+    },
+    "/household/join": {
+      "post": {
+        "description": "Creates a password login for the invitee and adds them to the household. Public.",
+        "operationId": "join_with_new_login_household_join_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JoinRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Join With New Login",
+        "tags": [
+          "household"
+        ]
+      }
+    },
+    "/household/join/existing": {
+      "post": {
+        "operationId": "join_with_this_login_household_join_existing_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JoinExistingRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HouseholdRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Join With This Login",
+        "tags": [
+          "household"
+        ]
+      }
+    },
+    "/household/members/{user_id}": {
+      "delete": {
+        "description": "The owner removes a member, or you leave (your own id). Your login and data stay yours.",
+        "operationId": "remove_member_household_members__user_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "user_id",
+            "required": true,
+            "schema": {
+              "title": "User Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove Member",
+        "tags": [
+          "household"
+        ]
       }
     },
     "/insights": {

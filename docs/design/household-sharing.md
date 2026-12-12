@@ -63,9 +63,10 @@ explicitly.
      The username must be free (409 otherwise). The password policy is the same minimum length the
      app already enforces for the admin, if any; otherwise 12 characters.
    - **OIDC enabled:** the join page sends the invitee through `/auth/oidc/login?invite=<token>`.
-     The token rides in the signed state. The callback creates the user, binds `oidc_subject = sub`
-     and adds the membership.
-   - An **existing** user (already logged in) can accept an invite with `POST /household/join
+     The invite's id (never its token: the state is signed, not encrypted, and passes through the
+     provider) rides in the signed state. The callback checks the invite again, creates the user,
+     binds `oidc_subject = sub` and adds the membership.
+   - An **existing** user (already logged in) can accept an invite with `POST /household/join/existing
      {token}` if they're in no household yet.
 4. Redeeming marks the invite used in the same transaction that adds the member, so a token can't
    be redeemed twice.
@@ -77,21 +78,25 @@ explicitly.
 - **OIDC:** the callback resolves the user by `oidc_subject` first.
   - Subject bound to a user: that user.
   - Subject unbound, invite in the state: create the member (above).
-  - Subject unbound, no invite: if the configured owner has no `oidc_subject` yet, bind it (this is
-    the owner's first OIDC login after the upgrade, and keeps today's single-user setup working).
-    Otherwise reject with `error=not_invited`.
+  - Subject unbound, no invite: if no household exists and the configured owner has no
+    `oidc_subject` yet, bind it (this is the owner's first OIDC login after the upgrade, and keeps
+    today's single-user setup working). Otherwise reject with `error=not_invited`. Once a household
+    exists, nothing is bound without an invite, so a member's own identity can never take the
+    owner's place: the owner signs in with SSO before inviting anyone.
 
   **Behaviour change (accepted):** today any identity the provider accepts becomes the owner. After this, only
   the first one does, and the others need an invite. The release notes must say so. Someone who
   relied on several provider identities sharing the owner's data would invite them instead.
-- `adopt_single_owner_data` must not run once the instance has more than one user, or any
-  household. Otherwise it could move a member's data to a new admin.
+- `adopt_single_owner_data` must not run on an instance that has ever had a household. Otherwise it
+  could move a member's data to a new admin. (A user count can't be the guard: turning login on
+  already leaves two users, `local` and the admin, between whom the data has to move.)
 
 ### Leaving and removing
 
 - `DELETE /household/members/{user_id}`: the household `owner` removes a member, or a member
   removes themself (leave). The household `owner` can't leave while others remain. They remove
-  the others first, or the household is dissolved when its last member leaves.
+  the others first. When the last member leaves, the household's invites are deleted and the
+  household row stays, empty, so the adoption guard above keeps holding.
 - Removing a membership deletes only the `household_members` row. The user, their login and all
   their data stay. Shared flags on their accounts stay too, so rejoining later restores the same
   sharing. Since visibility is always computed from the current membership (§2), sharing stops
