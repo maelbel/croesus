@@ -40,14 +40,14 @@ const chart = computed(() => {
   // as AccountsPage.vue/LiabilitiesPage.vue, or a foreign-currency account throws off both the
   // stacked totals here and their comparison against the (correctly converted) liabilities line.
   function accountsForType(type: string) {
-    return accountsStore.accounts
+    return accountsStore.visibleAccounts
       .filter((a) => a.type === type)
       .reduce((sum, a) => sum + fxRatesStore.convert(valueAsOf(a.id, dates[n - 1]), a.currency), 0)
   }
   // Compute each type's total once and sort off that, rather than calling
   // accountsForType() (an O(accounts) scan) from inside the comparator,
   // where it'd rerun on every comparison.
-  const typesPresent = [...new Set(accountsStore.accounts.map((a) => a.type))]
+  const typesPresent = [...new Set(accountsStore.visibleAccounts.map((a) => a.type))]
   const latestTotalByType = new Map(typesPresent.map((type) => [type, accountsForType(type)]))
   const typeOrder = [...typesPresent].sort(
     (a, b) => latestTotalByType.get(b)! - latestTotalByType.get(a)!,
@@ -56,7 +56,7 @@ const chart = computed(() => {
   const totalsByDate = dates.map((date) =>
     typeOrder.reduce(
       (byType, type) => {
-        byType[type] = accountsStore.accounts
+        byType[type] = accountsStore.visibleAccounts
           .filter((a) => a.type === type)
           .reduce((sum, a) => sum + fxRatesStore.convert(valueAsOf(a.id, date), a.currency), 0)
         return byType

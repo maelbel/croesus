@@ -8,6 +8,7 @@ import { isCashAccount } from '../../lib/cashflow'
 import { canImportBrokerFiles } from '../../lib/positionImport'
 import { importKindsFor, importPage } from '../../lib/importHub'
 import { formatCurrency, formatDate, formatShare } from '../../lib/format'
+import { canChange } from '../../lib/sharing'
 import { useDeleteAction } from '../../composables/useDeleteAction'
 import { useAccountsStore } from '../../stores/accounts'
 import { useAssetsStore } from '../../stores/assets'
@@ -17,6 +18,7 @@ import { useImportHubStore } from '../../stores/importHub'
 import { useLiabilitiesStore } from '../../stores/liabilities'
 import { useValuationsStore } from '../../stores/valuations'
 import EllipsisMenu from '../EllipsisMenu.vue'
+import OwnerBadge from '../OwnerBadge.vue'
 import AccountCashSection from './AccountCashSection.vue'
 import AccountHoldings from './AccountHoldings.vue'
 import AccountInvestmentSection from './AccountInvestmentSection.vue'
@@ -40,6 +42,9 @@ const valuationsStore = useValuationsStore()
 const liabilitiesStore = useLiabilitiesStore()
 statsStore.ensureMonthly().catch(() => undefined)
 
+// Another member's shared account (#206): read, never changed. Its ledger, contributions, ceiling
+// and emergency fund are that member's own, so those sections stay theirs.
+const editable = computed(() => canChange(props.account))
 const isCash = computed(() => isCashAccount(props.account.type))
 // Import a file into this account (the Import page, with the account chosen, and its kind when it
 // takes only one).
@@ -63,7 +68,7 @@ const lastValuation = computed(() => valuationsStore.latest(props.account.id))
 const stale = computed(() => (source.value === 'hand' ? staleDays(lastValuation.value?.date ?? null, today()) : null))
 
 const emergency = computed(() => {
-  if (!props.account.is_emergency_fund) return null
+  if (!props.account.is_emergency_fund || !editable.value) return null
   const months = monthsCovered(value.value, Number(statsStore.monthly?.average_spending ?? 0) || null)
   const target = Number(props.account.emergency_fund_target ?? 0)
   return {
@@ -73,7 +78,7 @@ const emergency = computed(() => {
 })
 
 // Loans that paid for what this account holds (a mortgage on the flat): named under its note.
-const loans = computed(() => liabilitiesStore.liabilities.filter((loan) => loan.linked_account_id === props.account.id))
+const loans = computed(() => liabilitiesStore.allLiabilities.filter((loan) => loan.linked_account_id === props.account.id))
 
 const valuations = ref<InstanceType<typeof AccountValuations> | null>(null)
 
@@ -103,19 +108,22 @@ const menu = computed(() => [
   >
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div class="min-w-0">
-        <p class="text-[13px] text-muted">{{ subLine }}</p>
+        <p class="flex flex-wrap items-center gap-2 text-[13px] text-muted">
+          {{ subLine }}
+          <OwnerBadge :item="account" />
+        </p>
         <h2 class="mt-0.5 text-[26px] font-extrabold break-words">{{ account.name }}</h2>
         <p class="mt-1.5 text-[34px] leading-[1.1] font-extrabold">{{ formatCurrency(value, account.currency) }}</p>
       </div>
       <div class="flex items-center gap-1.5">
         <span class="rounded-full bg-accented px-3 py-1.5 text-[13px] font-bold text-toned">{{ t(`accounts.source_${source}`) }}</span>
-        <EllipsisMenu :items="menu" size="sm" />
+        <EllipsisMenu v-if="editable" :items="menu" size="sm" />
       </div>
     </div>
 
-    <AccountCashSection v-if="isCash" :key="`cash-${account.id}`" :account="account" @add-starting-balance="valuations?.addValuation()" />
-    <AccountInvestmentSection v-else-if="isInvestment" :key="`investment-${account.id}`" :account="account" />
-    <AccountSavingsCeiling v-if="account.type === 'regulated_savings' && account.savings_kind" :key="`ceiling-${account.id}`" :account="account" />
+    <AccountCashSection v-if="isCash && editable" :key="`cash-${account.id}`" :account="account" @add-starting-balance="valuations?.addValuation()" />
+    <AccountInvestmentSection v-else-if="isInvestment && editable" :key="`investment-${account.id}`" :account="account" />
+    <AccountSavingsCeiling v-if="editable && account.type === 'regulated_savings' && account.savings_kind" :key="`ceiling-${account.id}`" :account="account" />
 
     <div v-if="account.notes || emergency || stale !== null || loans.length" class="flex flex-col gap-4">
       <p v-if="account.notes" class="text-[15px] whitespace-pre-line text-toned">{{ account.notes }}</p>
@@ -133,7 +141,7 @@ const menu = computed(() => [
       </p>
       <div v-if="stale !== null && lastValuation" class="neu-inset flex flex-wrap items-center gap-3 px-4 py-3.5 text-sm">
         <span class="flex-[1_1_240px]">{{ t('accounts.lastValuation', { date: formatDate(lastValuation.date) }) }}</span>
-        <UButton class="min-h-11 rounded-full px-4 text-[13px] font-extrabold" @click="valuations?.addValuation()">
+        <UButton v-if="editable" class="min-h-11 rounded-full px-4 text-[13px] font-extrabold" @click="valuations?.addValuation()">
           {{ t('accounts.addValuation') }}
         </UButton>
       </div>

@@ -36,14 +36,26 @@ export interface Account {
   notes: string | null
   /** Holdings computed from the operations ledger (#188); changed only through /derived-holdings. */
   holdings_from_operations: boolean
+  /** Visible, read-only, to the other members of your household (#205). */
+  shared: boolean
+  /** Who owns it when it's another member's shared account; null when it's yours. */
+  owner: Owner | null
+  /** Another member's shared account: you can read it, not change it. */
+  read_only: boolean
   created_at: string
   updated_at: string
+}
+
+/** The member who owns an item they share with your household (#205). */
+export interface Owner {
+  id: number
+  name: string
 }
 
 export const SAVINGS_KINDS = ['livret_a', 'ldds', 'lep', 'other'] as const
 export type SavingsKind = (typeof SAVINGS_KINDS)[number]
 
-export type AccountCreate = Omit<Account, 'id' | 'holdings_from_operations' | 'created_at' | 'updated_at'>
+export type AccountCreate = Omit<Account, 'id' | 'holdings_from_operations' | 'owner' | 'read_only' | 'created_at' | 'updated_at'>
 export type AccountUpdate = Partial<AccountCreate>
 
 export interface Valuation {
@@ -673,11 +685,17 @@ export interface Liability {
   end_date: string | null
   /** The account holding what the loan paid for (a flat, a car), if any. */
   linked_account_id: number | null
+  /** Visible, read-only, to the other members of your household (#205). */
+  shared: boolean
+  /** Who owns it when it's another member's shared loan; null when it's yours. */
+  owner: Owner | null
+  /** Another member's shared loan: you can read it, not change it. */
+  read_only: boolean
   created_at: string
   updated_at: string
 }
 
-export type LiabilityCreate = Omit<Liability, 'id' | 'created_at' | 'updated_at'>
+export type LiabilityCreate = Omit<Liability, 'id' | 'owner' | 'read_only' | 'created_at' | 'updated_at'>
 export type LiabilityUpdate = Partial<LiabilityCreate>
 
 export interface Envelope {
@@ -793,6 +811,53 @@ export interface AuthStatus {
 export interface TokenResponse {
   access_token: string
   token_type: string
+}
+
+// --- Household members and invite links (#204) ---
+
+export type HouseholdRole = 'owner' | 'member'
+
+export interface HouseholdMember {
+  user_id: number
+  name: string
+  role: HouseholdRole
+  is_you: boolean
+}
+
+export interface HouseholdInvite {
+  id: number
+  created_by: string
+  expires_at: string
+}
+
+export interface Household {
+  id: number
+  name: string | null
+  your_role: HouseholdRole
+  members: HouseholdMember[]
+  pending_invites: HouseholdInvite[]
+}
+
+export interface HouseholdStatus {
+  household: Household | null
+}
+
+export interface InviteCreated {
+  id: number
+  token: string
+  expires_at: string
+}
+
+export interface InvitePreview {
+  household_name: string | null
+  invited_by: string
+}
+
+export interface JoinRequest {
+  token: string
+  username: string
+  password: string
+  display_name: string | null
 }
 
 // --- Recurring payments, upcoming bills, left to spend (#92) ---
@@ -1242,8 +1307,10 @@ export interface OperationsSummary {
 
 export interface Insights {
   investments: InvestmentsInsight
-  ceilings: CeilingInsight[]
-  wrappers: WrappersInsight
+  /** Null in household scope: ceilings are per person. */
+  ceilings: CeilingInsight[] | null
+  /** Null in household scope: tax wrappers are per person. */
+  wrappers: WrappersInsight | null
   projection: ProjectionInsight
   /** The practice checks that apply, warnings first: the items Insights adds to Pulse, with the
    * stale valuations (Accounts) and overspent envelopes (Envelopes) of the apps you show. */

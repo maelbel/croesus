@@ -83,7 +83,7 @@ describe('after an operations import is undone', () => {
   const record = { id: 9, account_id: 4, can_undo: true, undone_at: null } as OperationImport
 
   function withAccount(derived: boolean) {
-    useAccountsStore().accounts = [{ id: 4, type: 'pea', holdings_from_operations: derived } as Account]
+    useAccountsStore().allAccounts = [{ id: 4, type: 'pea', holdings_from_operations: derived } as Account]
     get.mockImplementation(async (path: string) => (path.includes('/operations?') ? { items: [], total: 0 } : []))
   }
 

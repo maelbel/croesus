@@ -11,6 +11,7 @@ import { useCurrencyStore } from '../../stores/currency'
 import { useFxRatesStore } from '../../stores/fxRates'
 import { useLiabilitiesStore } from '../../stores/liabilities'
 import { useValuationsStore } from '../../stores/valuations'
+import OwnerBadge from '../OwnerBadge.vue'
 
 // The accounts, grouped by kind as the artboard draws them: each row with its name, a sub-line, its
 // value and a tag. The selected one is outlined; choosing one shows its details beside the list.
@@ -53,7 +54,7 @@ function row(account: Account) {
     isCash: cash,
     balanceDiffers: cashflowStore.reconciliations[account.id]?.status === 'mismatch',
     convertedValue: foreign ? fxRatesStore.convert(value, account.currency) : null,
-    linkedLoanType: liabilitiesStore.liabilities.find((loan) => loan.linked_account_id === account.id)?.type ?? null,
+    linkedLoanType: liabilitiesStore.allLiabilities.find((loan) => loan.linked_account_id === account.id)?.type ?? null,
     staleDays: valueSource(cash, assets) === 'hand' ? staleDays(valuationsStore.latest(account.id)?.date ?? null, today) : null,
     performance: holdingsGainRatio(assets) ?? valuationsStore.changeOverDays(account.id, 30)?.ratio ?? null,
   })
@@ -86,6 +87,7 @@ const groups = computed(() =>
         <span class="min-w-0 flex-1">
           <span class="block truncate text-[15px] font-bold">{{ item.account.name }}</span>
           <span class="block truncate text-[13px] text-muted">{{ item.sub }}</span>
+          <OwnerBadge v-if="item.account.owner" :item="item.account" class="mt-1" />
         </span>
         <span class="flex-none text-right">
           <span class="block text-[15px] font-extrabold whitespace-nowrap">{{ item.value }}</span>

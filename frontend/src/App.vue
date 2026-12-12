@@ -15,6 +15,7 @@ import { useValuationsStore } from './stores/valuations'
 import { useAssetsStore } from './stores/assets'
 import { useConnectionStore } from './stores/connection'
 import { useAuthStore } from './stores/auth'
+import { useHouseholdStore } from './stores/household'
 import { useUpdateCheckStore } from './stores/updateCheck'
 import { usePageActionStore } from './stores/pageActions'
 import { usePageTitleStore } from './stores/pageTitle'
@@ -43,6 +44,7 @@ const valuationsStore = useValuationsStore()
 const assetsStore = useAssetsStore()
 const connectionStore = useConnectionStore()
 const authStore = useAuthStore()
+const householdStore = useHouseholdStore()
 const updateCheckStore = useUpdateCheckStore()
 const pageActionStore = usePageActionStore()
 const pageTitleStore = usePageTitleStore()
@@ -76,6 +78,8 @@ function loadData() {
   if (loadedForToken.value === authStore.token) return
   loadedForToken.value = authStore.token
   appsStore.fetchAll()
+  // Whether you're in a household, for the Mine / Household switch (#206); hidden with auth off.
+  if (authStore.authEnabled) householdStore.fetch().catch(() => undefined)
   accountsStore.fetchAll()
   liabilitiesStore.fetchAll()
   envelopesStore.fetchAll()
@@ -136,6 +140,8 @@ watch(
   },
 )
 
+// An invite link's page (#204) shows on its own, signed in or not: it's how a new member gets a login.
+const isStandalonePage = computed(() => route.meta.standalone === true && authStore.authEnabled)
 const showLogin = computed(() => backendReady.value && authStore.authEnabled && !authStore.token)
 
 // The apps come from the server (GET /apps), in its order, minus the ones the user hid; Settings
@@ -143,8 +149,8 @@ const showLogin = computed(() => backendReady.value && authStore.authEnabled && 
 // loaded.
 const appLabel = useAppLabel()
 const appCounts = computed<Record<string, number>>(() => ({
-  accounts: accountsStore.accounts.length,
-  liabilities: liabilitiesStore.liabilities.length,
+  accounts: accountsStore.visibleAccounts.length,
+  liabilities: liabilitiesStore.visibleLiabilities.length,
   envelopes: envelopesStore.envelopes.length,
 }))
 
@@ -208,6 +214,12 @@ const isBarePage = computed(() => route.meta.bare === true)
     >
       <span class="font-heading text-xl font-extrabold tracking-tight">CROESUS</span>
       <p class="text-muted">{{ t('nav.startingUp') }}</p>
+    </div>
+    <div
+      v-else-if="isStandalonePage"
+      class="flex min-h-screen flex-col items-center justify-center bg-default px-4 text-default"
+    >
+      <RouterView />
     </div>
     <div
       v-else-if="showLogin"

@@ -1,14 +1,28 @@
 import { defineStore } from 'pinia'
+import { computed } from 'vue'
 import { createCrudStore } from '../composables/useCrudStore'
 import { api } from '../api/client'
+import { inScope, isMine } from '../lib/sharing'
+import { useScopeStore } from './scope'
 import type { Liability, LiabilityBalance, LiabilityCreate, LiabilityUpdate } from '../api/types'
 
 export const useLiabilitiesStore = defineStore('liabilities', () => {
-  const { items: liabilities, loading, fetchAll, create, update, remove } = createCrudStore<
+  // Everything you can read: yours, and what the other members of your household share (#206).
+  const { items: allLiabilities, loading, fetchAll, create, update, remove } = createCrudStore<
     Liability,
     LiabilityCreate,
     LiabilityUpdate
-  >('/liabilities')
+  >('/liabilities', 'scope=household')
+  const scopeStore = useScopeStore()
+
+  /** Yours only, in either scope. */
+  const liabilities = computed(() => allLiabilities.value.filter(isMine))
+  /** What the Mine / Household switch shows. */
+  const visibleLiabilities = computed(() => inScope(allLiabilities.value, scopeStore.household))
+
+  function find(id: number): Liability | undefined {
+    return allLiabilities.value.find((l) => l.id === id)
+  }
 
   /** The loan's balance over time, newest first (typed by hand, or derived from repayments). */
   function fetchBalances(liabilityId: number) {
@@ -27,5 +41,5 @@ export const useLiabilitiesStore = defineStore('liabilities', () => {
     await fetchAll()
   }
 
-  return { liabilities, loading, fetchAll, create, update, remove, fetchBalances, addBalance, deleteBalance }
+  return { allLiabilities, liabilities, visibleLiabilities, find, loading, fetchAll, create, update, remove, fetchBalances, addBalance, deleteBalance }
 })

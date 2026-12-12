@@ -55,8 +55,8 @@ export function resolveSourceLabel(source: string | undefined): string {
   if (entity) {
     const name =
       entity.kind === 'account'
-        ? useAccountsStore().accounts.find((a) => a.id === entity.id)?.name
-        : useLiabilitiesStore().liabilities.find((l) => l.id === entity.id)?.name
+        ? useAccountsStore().find(entity.id)?.name
+        : useLiabilitiesStore().find(entity.id)?.name
     return name ?? i18n.global.t('dashboardGrid.sourceDeleted')
   }
   const key = FIXED_SOURCE_KEYS[source]
@@ -67,8 +67,9 @@ export function availableSources(type: CatalogWidgetType): { value: string; labe
   const accountsStore = useAccountsStore()
   const liabilitiesStore = useLiabilitiesStore()
   const fixed = (keys: string[]) => keys.map((value) => ({ value, label: i18n.global.t(FIXED_SOURCE_KEYS[value]) }))
-  const accountOptions = () => accountsStore.accounts.map((a) => ({ value: `account:${a.id}`, label: a.name }))
-  const liabilityOptions = () => liabilitiesStore.liabilities.map((l) => ({ value: `liability:${l.id}`, label: l.name }))
+  // Mine / Household (#206): what the switch shows, so a shared account can have its own card.
+  const accountOptions = () => accountsStore.visibleAccounts.map((a) => ({ value: `account:${a.id}`, label: a.name }))
+  const liabilityOptions = () => liabilitiesStore.visibleLiabilities.map((l) => ({ value: `liability:${l.id}`, label: l.name }))
 
   switch (type) {
     case 'statTile':
@@ -204,7 +205,7 @@ export function statTileData(source: string): StatTileData | null {
 
   const entity = parseEntitySource(source)
   if (entity?.kind === 'account') {
-    const account = accountsStore.accounts.find((a) => a.id === entity.id)
+    const account = accountsStore.find(entity.id)
     if (!account) return null
     const change = valuationsStore.changeOverDays(account.id, 30)
     const history = valuationsStore.byAccount.get(account.id) ?? []
@@ -217,7 +218,7 @@ export function statTileData(source: string): StatTileData | null {
     }
   }
   if (entity?.kind === 'liability') {
-    const liability = liabilitiesStore.liabilities.find((l) => l.id === entity.id)
+    const liability = liabilitiesStore.find(entity.id)
     if (!liability) return null
     return {
       value: Number(liability.remaining_amount),
@@ -261,7 +262,7 @@ export function assetsByClassBreakdown(): BreakdownSlice[] {
   const fxRatesStore = useFxRatesStore()
 
   const totals = new Map<string, number>()
-  for (const account of accountsStore.accounts) {
+  for (const account of accountsStore.visibleAccounts) {
     const label = accountTypeLabel(account.type)
     // currentValue() is in the account's own currency — convert before summing, same as
     // AccountsPage.vue/LiabilitiesPage.vue, or a foreign-currency account's class is undercounted
@@ -287,9 +288,9 @@ export function breakdownSubtitle(source: string | undefined): string {
 export function listSubtitle(source: string | undefined): string {
   const count =
     source === 'accounts'
-      ? useAccountsStore().accounts.length
+      ? useAccountsStore().visibleAccounts.length
       : source === 'liabilities'
-        ? useLiabilitiesStore().liabilities.length
+        ? useLiabilitiesStore().visibleLiabilities.length
         : source === 'envelopes'
           ? useEnvelopesStore().envelopes.length
           : source === 'upcoming_bills'
@@ -300,7 +301,7 @@ export function listSubtitle(source: string | undefined): string {
 
 export function payoffSubtitle(source: string | undefined): string {
   if (source === 'debt_payoff') {
-    const total = useLiabilitiesStore().liabilities.reduce((sum, l) => sum + Number(l.remaining_amount), 0)
+    const total = useLiabilitiesStore().visibleLiabilities.reduce((sum, l) => sum + Number(l.remaining_amount), 0)
     return i18n.global.t('dashboardGrid.payoffRemaining', { amount: formatCurrency(total) })
   }
   if (source === 'envelope_allocation') {

@@ -23,7 +23,8 @@ const router = useRouter()
 const fxRatesStore = useFxRatesStore()
 const liabilitiesStore = useLiabilitiesStore()
 
-const liabilities = computed(() => liabilitiesStore.liabilities)
+// Mine / Household (#206): the list follows the switch; a shared loan opens from a link in either scope.
+const liabilities = computed(() => liabilitiesStore.visibleLiabilities)
 const initialLoading = computed(() => liabilitiesStore.loading && liabilities.value.length === 0)
 
 // Each loan in its own currency; the sums in the reference one.
@@ -42,13 +43,13 @@ usePageAction(() => t('liabilities.addLiability'), () => form.value?.openCreate(
 
 const sorted = computed(() => [...liabilities.value].sort((a, b) => a.name.localeCompare(b.name)))
 const selected = computed<Liability | null>(
-  () => liabilities.value.find((liability) => String(liability.id) === props.id) ?? sorted.value[0] ?? null,
+  () => (props.id ? liabilitiesStore.find(Number(props.id)) : undefined) ?? sorted.value[0] ?? null,
 )
 // A bad or deleted id in the URL falls back to the list.
 watch(
-  () => [props.id, liabilities.value.length, liabilitiesStore.loading] as const,
+  () => [props.id, liabilitiesStore.allLiabilities.length, liabilitiesStore.loading] as const,
   ([id, , loading]) => {
-    if (id && !loading && liabilities.value.length && !liabilities.value.some((l) => String(l.id) === id)) {
+    if (id && !loading && liabilitiesStore.allLiabilities.length && !liabilitiesStore.find(Number(id))) {
       router.replace({ name: 'liabilities' })
     }
   },
@@ -69,7 +70,7 @@ function select(liability: Liability) {
 
     <PageLoadingSkeleton v-if="initialLoading" />
 
-    <div v-else-if="liabilities.length" class="flex flex-wrap items-start gap-5">
+    <div v-else-if="liabilities.length || selected" class="flex flex-wrap items-start gap-5">
       <LiabilitiesList :liabilities="liabilities" :selected-id="selected?.id ?? null" @select="select" />
       <div ref="details" class="flex min-w-0 flex-[999_1_600px] scroll-mt-20">
         <LiabilityDetails v-if="selected" :key="selected.id" :liability="selected" @edit="form?.openEdit($event)" />

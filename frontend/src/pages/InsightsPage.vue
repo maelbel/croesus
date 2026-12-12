@@ -12,6 +12,7 @@ import { useFxRatesStore } from '../stores/fxRates'
 import { useLiabilitiesStore } from '../stores/liabilities'
 import { useNetWorthStore } from '../stores/networth'
 import { useCashflowStatsStore } from '../stores/cashflowStats'
+import { useScopeStore } from '../stores/scope'
 import { usePageTitle } from '../composables/usePageTitle'
 import { averageSavingsRate, localToday, monthsCovered } from '../lib/cashflowStats'
 import { ceilingTone, investmentBars, savingsRateBars } from '../lib/insights'
@@ -37,6 +38,7 @@ const fxRatesStore = useFxRatesStore()
 const liabilitiesStore = useLiabilitiesStore()
 const netWorthStore = useNetWorthStore()
 const statsStore = useCashflowStatsStore()
+const scopeStore = useScopeStore()
 
 usePageTitle(
   () => t('router.insights.kicker'),
@@ -47,7 +49,8 @@ usePageTitle(
 const showCashflow = computed(() => !appsStore.hiddenAppIds.has('cashflow'))
 const showLiabilities = computed(() => !appsStore.hiddenAppIds.has('liabilities'))
 
-// The latest repayment of each loan, by loan id, from the repayments linked in the ledger.
+// The latest repayment of each of your loans, by loan id, from the repayments linked in your
+// ledger; another member's shared loan has none you can see.
 const lastRepayment = ref<Record<number, string | null>>({})
 
 async function loadRepayments() {
@@ -70,6 +73,14 @@ onMounted(async () => {
     toast.add({ title: t('insights.loadFailed'), description: errorMessage(error), color: 'rust' })
   }
 })
+
+// Mine / Household (#206): the server works the figures out over the scope's accounts.
+watch(
+  () => scopeStore.scope,
+  () => insightsStore.fetch().catch((error) => toast.add({ title: t('insights.loadFailed'), description: errorMessage(error), color: 'rust' })),
+)
+// Tax wrappers, their ceilings and the emergency fund are each person's own: Household leaves them out.
+const perPersonHidden = computed(() => insightsStore.insights?.ceilings === null)
 
 // The loans may still be loading (App.vue fetches them): their repayments follow once they're in.
 watch(
@@ -126,7 +137,7 @@ const emergencyMonths = computed(() => monthsCovered(emergencyValue.value, usual
 // Debt payoff
 const thisMonth = computed(() => `${localToday().slice(0, 7)}-01`)
 const loans = computed(() =>
-  liabilitiesStore.liabilities
+  liabilitiesStore.visibleLiabilities
     .filter((loan) => Number(loan.remaining_amount) > 0)
     .map((loan) => {
       const free = debtFreeMonth(loan, thisMonth.value)
@@ -236,7 +247,15 @@ const totalDebt = computed(() => netWorthStore.current?.total_liabilities ?? nul
 
       <ProjectionSection v-if="insightsStore.insights.projection" :projection="insightsStore.insights.projection" :show-cashflow="showCashflow" />
 
-      <section aria-labelledby="insights-ceilings" class="neu-surface min-w-0 flex-[2_1_640px] px-6 py-[22px]">
+      <section v-if="perPersonHidden" aria-labelledby="insights-per-person" class="neu-surface min-w-0 flex-[1_1_100%] px-6 py-[22px]" data-insight="per-person">
+        <h2 id="insights-per-person" class="text-xs font-bold tracking-[0.06em] text-muted uppercase">{{ t('insights.perPerson.title') }}</h2>
+        <p class="mt-1.5 text-sm text-muted">
+          {{ t('insights.perPerson.body') }}
+          <UButton variant="link" class="p-0 align-baseline" :label="t('insights.perPerson.switch')" @click="scopeStore.choose('mine')" />
+        </p>
+      </section>
+
+      <section v-if="!perPersonHidden" aria-labelledby="insights-ceilings" class="neu-surface min-w-0 flex-[2_1_640px] px-6 py-[22px]">
         <div class="flex flex-wrap items-baseline justify-between gap-3">
           <h2 id="insights-ceilings" class="text-xs font-bold tracking-[0.06em] text-muted uppercase">{{ t('insights.ceilingsTitle') }}</h2>
           <span class="text-[13px] text-muted">{{ t('insights.ceilingsHint') }}</span>
@@ -258,7 +277,7 @@ const totalDebt = computed(() => netWorthStore.current?.total_liabilities ?? nul
         <p v-else class="mt-[18px] text-sm text-muted">{{ t('insights.noCeilings') }}</p>
       </section>
 
-      <section v-if="showCashflow" aria-labelledby="insights-emergency" class="neu-surface min-w-0 flex-[1_1_320px] px-6 py-[22px]">
+      <section v-if="showCashflow && !perPersonHidden" aria-labelledby="insights-emergency" class="neu-surface min-w-0 flex-[1_1_320px] px-6 py-[22px]">
         <h2 id="insights-emergency" class="text-xs font-bold tracking-[0.06em] text-muted uppercase">{{ t('insights.emergencyTitle') }}</h2>
         <template v-if="emergencyAccounts.length">
           <p class="mt-1.5 font-heading text-[34px] leading-[1.1] font-extrabold">

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useRoute } from 'vue-router'
 import { useI18n } from 'vue-i18n'
+import ScopeSwitch from './ScopeSwitch.vue'
 
 defineProps<{
   links: { label: string; to: string; icon: string; count: number | null }[]
@@ -60,6 +61,8 @@ function isActive(to: string) {
     >
       <span class="hidden sm:inline">{{ t('importHub.topBarAction') }}</span>
     </UButton>
+
+    <ScopeSwitch />
 
     <span
       class="flex flex-none items-center gap-2 rounded-full bg-accented px-3.5 py-2 text-sm font-extrabold whitespace-nowrap"

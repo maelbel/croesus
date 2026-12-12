@@ -36,7 +36,7 @@ const showDelta = computed(() => !isBills.value)
 
 const rows = computed<Row[]>(() => {
   if (props.source === 'accounts') {
-    return accountsStore.accounts.map((a) => ({
+    return accountsStore.visibleAccounts.map((a) => ({
       id: a.id,
       name: a.name,
       sub: accountTypeLabel(a.type),
@@ -47,7 +47,7 @@ const rows = computed<Row[]>(() => {
     }))
   }
   if (props.source === 'liabilities') {
-    return liabilitiesStore.liabilities.map((l) => ({
+    return liabilitiesStore.visibleLiabilities.map((l) => ({
       id: l.id,
       name: l.name,
       sub: `${liabilityTypeLabel(l.type)} · ${Math.round(paidRatio(l) * 100)}%`,
@@ -77,7 +77,7 @@ const rows = computed<Row[]>(() => {
       name: r.payee_name,
       sub: formatDayHeading(r.next_date),
       amount: r.kind === 'income' ? Number(r.amount) : -Number(r.amount),
-      currency: accountsStore.accounts.find((a) => a.id === r.account_id)?.currency,
+      currency: accountsStore.find(r.account_id)?.currency,
       deltaRatio: null,
       go: () => router.push(cashflowTab('upcoming')),
     }))

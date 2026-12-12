@@ -14,7 +14,7 @@ export const useValuationsStore = defineStore('valuations', () => {
     Valuation,
     ValuationCreate,
     ValuationUpdate
-  >('/valuations')
+  >('/valuations', 'scope=household') // yours and the shared accounts' (#206): looked up by account
 
   const byAccount = computed(() => {
     const map = new Map<number, Valuation[]>()

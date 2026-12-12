@@ -6,9 +6,11 @@ import { liabilityTypeLabel, type Liability } from '../../api/types'
 import { useDeleteAction } from '../../composables/useDeleteAction'
 import { formatCurrency, formatRate, formatShare, formatMonthYear } from '../../lib/format'
 import { debtFreeMonth, paidRatio, payoffSchedule } from '../../lib/liabilityMath'
+import { canChange } from '../../lib/sharing'
 import { useAccountsStore } from '../../stores/accounts'
 import { useLiabilitiesStore } from '../../stores/liabilities'
 import EllipsisMenu from '../EllipsisMenu.vue'
+import OwnerBadge from '../OwnerBadge.vue'
 import LiabilityBalanceHistory from './LiabilityBalanceHistory.vue'
 import LiabilityRepayments from './LiabilityRepayments.vue'
 import PayoffScenario from './PayoffScenario.vue'
@@ -25,8 +27,10 @@ const router = useRouter()
 const accountsStore = useAccountsStore()
 const liabilitiesStore = useLiabilitiesStore()
 
+// Another member's shared loan (#206): read, never changed; its repayments are in their Cash flow.
+const editable = computed(() => canChange(props.liability))
 const money = (value: string | number) => formatCurrency(value, props.liability.currency)
-const accountName = (id: number | null) => (id === null ? null : (accountsStore.accounts.find((a) => a.id === id)?.name ?? null))
+const accountName = (id: number | null) => (id === null ? null : (accountsStore.find(id)?.name ?? null))
 
 const subLine = computed(() => {
   const asset = accountName(props.liability.linked_account_id)
@@ -72,14 +76,17 @@ const menu = computed(() => [
   <section :aria-label="t('liabilities.detailsLabel')" class="neu-surface flex w-full min-w-0 flex-col gap-[22px] bg-default p-6">
     <div class="flex flex-wrap items-start justify-between gap-3">
       <div class="min-w-0">
-        <p class="text-[13px] text-muted">{{ subLine }}</p>
+        <p class="flex flex-wrap items-center gap-2 text-[13px] text-muted">
+          {{ subLine }}
+          <OwnerBadge :item="liability" />
+        </p>
         <h2 class="mt-0.5 text-[26px] font-extrabold break-words">{{ liability.name }}</h2>
         <p class="mt-1.5 text-[34px] leading-[1.1] font-extrabold">
           {{ money(liability.remaining_amount) }}
           <span class="text-[15px] font-bold text-muted">{{ t('liabilities.leftOf', { initial: money(liability.initial_amount) }) }}</span>
         </p>
       </div>
-      <EllipsisMenu :items="menu" size="sm" />
+      <EllipsisMenu v-if="editable" :items="menu" size="sm" />
     </div>
 
     <div class="grid grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-3">
@@ -95,14 +102,14 @@ const menu = computed(() => [
         <span class="text-muted">{{ formatShare(paid) }}</span>
       </div>
       <div class="h-2.5 overflow-hidden rounded-full bg-accented"><div class="h-2.5 bg-primary" :style="{ width: `${paid * 100}%` }" /></div>
-      <p class="mt-2 text-[13px] text-muted">
+      <p v-if="editable" class="mt-2 text-[13px] text-muted">
         {{ repaymentAccountName ? t('liabilities.followsRepaymentsIn', { account: repaymentAccountName }) : t('liabilities.followsRepayments') }}
       </p>
     </div>
 
-    <LiabilityRepayments :liability="liability" @account="repaymentAccountId = $event" />
+    <LiabilityRepayments v-if="editable" :liability="liability" @account="repaymentAccountId = $event" />
 
-    <PayoffScenario :liability="liability" :month="month" @edit="emit('edit', liability)" />
+    <PayoffScenario :liability="liability" :month="month" :editable="editable" @edit="emit('edit', liability)" />
 
     <LiabilityBalanceHistory :liability="liability" />
   </section>

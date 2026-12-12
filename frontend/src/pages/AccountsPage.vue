@@ -34,13 +34,16 @@ const payeesStore = usePayeesStore()
 useCategories()
 if (!payeesStore.loaded) payeesStore.fetchAll()
 
-const accounts = computed(() => accountsStore.accounts)
+// Mine / Household (#206): the list follows the switch; a shared account opens from a link in
+// either scope.
+const accounts = computed(() => accountsStore.visibleAccounts)
 const initialLoading = computed(() => accountsStore.loading && accounts.value.length === 0)
 
-// Each cash account's balance check, for the list's tags and the details' warning.
+// Each of your cash accounts' balance check, for the list's tags and the details' warning (another
+// member's ledger stays theirs).
 watch(
-  () => cashAccounts(accounts.value).map((account) => account.id).join(','),
-  () => cashAccounts(accounts.value).forEach((account) => cashflowStore.fetchReconciliation(account.id).catch(() => undefined)),
+  () => cashAccounts(accountsStore.accounts).map((account) => account.id).join(','),
+  () => cashAccounts(accountsStore.accounts).forEach((account) => cashflowStore.fetchReconciliation(account.id).catch(() => undefined)),
   { immediate: true },
 )
 
@@ -57,14 +60,14 @@ usePageAction(() => t('accounts.addAccount'), () => accountForm.value?.openCreat
 
 // The selected account: the one in the URL, else the first in the list's order.
 const selected = computed<Account | null>(() => {
-  const asked = accounts.value.find((account) => String(account.id) === props.id)
+  const asked = props.id ? accountsStore.find(Number(props.id)) : undefined
   return asked ?? groupAccounts(accounts.value)[0]?.accounts[0] ?? null
 })
 // A bad or deleted id in the URL falls back to the list.
 watch(
-  () => [props.id, accounts.value.length, accountsStore.loading] as const,
+  () => [props.id, accountsStore.allAccounts.length, accountsStore.loading] as const,
   ([id, , loading]) => {
-    if (id && !loading && accounts.value.length && !accounts.value.some((account) => String(account.id) === id)) {
+    if (id && !loading && accountsStore.allAccounts.length && !accountsStore.find(Number(id))) {
       router.replace({ name: 'accounts' })
     }
   },
@@ -85,7 +88,7 @@ function select(account: Account) {
 
     <PageLoadingSkeleton v-if="initialLoading" />
 
-    <div v-else-if="accounts.length" class="flex flex-wrap items-start gap-5">
+    <div v-else-if="accounts.length || selected" class="flex flex-wrap items-start gap-5">
       <AccountsList :accounts="accounts" :selected-id="selected?.id ?? null" @select="select" />
       <div ref="details" class="flex min-w-0 flex-[999_1_600px] scroll-mt-20">
         <AccountDetails v-if="selected" :key="selected.id" :account="selected" @edit="accountForm?.openEdit($event)" />

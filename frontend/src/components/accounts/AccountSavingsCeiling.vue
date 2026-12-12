@@ -17,7 +17,7 @@ onMounted(() => {
   if (!insightsStore.insights) insightsStore.fetch().catch(() => undefined)
 })
 
-const ceiling = computed(() => insightsStore.insights?.ceilings.find((c) => c.account_id === props.account.id) ?? null)
+const ceiling = computed(() => insightsStore.insights?.ceilings?.find((c) => c.account_id === props.account.id) ?? null)
 const ratio = computed(() => (ceiling.value ? Math.min(1, Number(ceiling.value.ratio)) : 0))
 </script>
 

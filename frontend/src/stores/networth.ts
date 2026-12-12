@@ -7,6 +7,7 @@ import { useAccountsStore } from './accounts'
 import { useCurrencyStore } from './currency'
 import { useFxRatesStore } from './fxRates'
 import { useLiabilitiesStore } from './liabilities'
+import { useScopeStore } from './scope'
 import { useValuationsStore } from './valuations'
 
 /** Net worth = latest valuation per account minus liabilities (see backend's networth.py) — so only
@@ -31,6 +32,9 @@ export const useNetWorthStore = defineStore('networth', () => {
 
   const currencyStore = useCurrencyStore()
   const fxRatesStore = useFxRatesStore()
+  const scopeStore = useScopeStore()
+  // Mine / Household (#206): the server adds up the members' shared accounts and loans.
+  watch(() => scopeStore.scope, () => fetchAll())
   // referenceCurrency is a plain ref, not a Pinia action, so it needs watch() rather than the
   // $onAction self-invalidation above.
   watch(
@@ -41,18 +45,24 @@ export const useNetWorthStore = defineStore('networth', () => {
     },
   )
 
+  // Only the latest request's figures are kept: flipping Mine / Household quickly mustn't leave
+  // the other scope's total on screen.
+  let fetchSeq = 0
+
   async function fetchAll() {
+    const seq = ++fetchSeq
     loading.value = true
     try {
-      const currency = encodeURIComponent(currencyStore.referenceCurrency)
+      const query = new URLSearchParams({ currency: currencyStore.referenceCurrency, scope: scopeStore.scope })
       const [currentResult, historyResult] = await Promise.all([
-        api.get<NetWorth>(`/dashboard/net-worth?currency=${currency}`),
-        api.get<NetWorthHistoryPoint[]>(`/dashboard/net-worth/history?currency=${currency}`),
+        api.get<NetWorth>(`/dashboard/net-worth?${query}`),
+        api.get<NetWorthHistoryPoint[]>(`/dashboard/net-worth/history?${query}`),
       ])
+      if (seq !== fetchSeq) return
       current.value = currentResult
       history.value = historyResult
     } finally {
-      loading.value = false
+      if (seq === fetchSeq) loading.value = false
     }
   }
 
