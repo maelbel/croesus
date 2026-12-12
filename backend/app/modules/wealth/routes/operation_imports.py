@@ -268,8 +268,8 @@ def get_operations(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
-    """The account's operations, newest first."""
-    require_broker_account(db, user, account_id)
+    """The account's operations, newest first. Readable on another member's shared account (#205)."""
+    require_broker_account(db, user, account_id, read_only=True)
     items, total = list_operations(db, account_id, type, limit, offset)
     return OperationPage(items=[OperationRead.model_validate(item, from_attributes=True) for item in items], total=total)
 
@@ -277,8 +277,9 @@ def get_operations(
 @router.get("/income-costs", response_model=IncomeCostsRead)
 def get_income_costs(account_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     """The account's dividends, interest, fees, taxes and realized gains, from its operations: over
-    the last 12 months and since its first operation."""
-    require_broker_account(db, user, account_id)
+    the last 12 months and since its first operation. Readable on another member's shared account
+    (#205)."""
+    require_broker_account(db, user, account_id, read_only=True)
     result = income_costs(db, account_id, datetime.now(UTC).date())
     return IncomeCostsRead(
         first_operation=result.first_operation,

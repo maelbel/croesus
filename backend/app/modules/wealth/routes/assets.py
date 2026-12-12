@@ -57,6 +57,7 @@ router = make_crud_router(
     validate_write=_check_account,
     check_change=_check_change,
     after_write=_sync_valuation,
+    shared_via=(Account, Asset.account_id),
 )
 
 

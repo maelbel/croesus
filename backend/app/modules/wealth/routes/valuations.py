@@ -1,6 +1,7 @@
 from sqlalchemy.orm import Session
 
 from app.api.crud_router import make_crud_router
+from app.modules.wealth.models.account import Account
 from app.modules.wealth.models.valuation import Valuation
 from app.modules.wealth.schemas.valuation import (
     ValuationCreate,
@@ -27,4 +28,5 @@ router = make_crud_router(
     filter_column=Valuation.account_id,
     validate_write=require_owned_account,
     after_write=_publish_recorded,
+    shared_via=(Account, Valuation.account_id),
 )

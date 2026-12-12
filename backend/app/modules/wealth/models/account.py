@@ -49,6 +49,8 @@ class Account(Owned, Base):
     # Only meaningful for a regulated savings account (see SavingsKind).
     savings_kind: Mapped[SavingsKind | None] = mapped_column(Enum(SavingsKind), default=None)
     is_emergency_fund: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Visible, read-only, to the other members of the owner's household (#205).
+    shared: Mapped[bool] = mapped_column(Boolean, default=False)
     emergency_fund_target: Mapped[Decimal | None] = mapped_column(
         Numeric(14, 2), default=None
     )

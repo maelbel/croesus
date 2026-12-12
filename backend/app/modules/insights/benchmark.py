@@ -14,7 +14,7 @@ from decimal import Decimal
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
-from app.modules.cashflow.services.contributions import contribution_flows
+from app.modules.cashflow.services.contributions import contribution_flows_by_owner
 from app.modules.insights.models import BenchmarkKind, InsightsSettings
 from app.modules.insights.service import INVESTMENT_TYPES
 from app.modules.wealth.models import Account, Valuation
@@ -164,7 +164,7 @@ def compare(db: Session, holdings: Holdings, settings: InsightsSettings | None, 
     history: dict[int, list[tuple[date, Decimal]]] = {}
     opening: dict[int, Decimal] = {}
     for account in investment_accounts:
-        found = contribution_flows(db, holdings.user_id, [account.id]).get(account.id)
+        found = contribution_flows_by_owner(db, {account.id: account.user_id}).get(account.id)
         contributions = [(flow.account_id, flow.date, flow.amount) for flow in found.flows] if found else []
         valuations = (
             db.query(Valuation.date, Valuation.value).filter(Valuation.account_id == account.id).order_by(Valuation.date).all()
