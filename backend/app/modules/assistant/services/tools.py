@@ -38,6 +38,7 @@ from app.modules.cashflow.services.stats import (
 )
 from app.modules.cashflow.services.upcoming import HORIZON, upcoming
 from app.modules.wealth.models import Account, Liability
+from app.modules.wealth.services.holdings import holdings_for
 from app.modules.wealth.services.liability_balances import payoff
 from app.modules.wealth.services.networth import latest_valuations
 
@@ -130,7 +131,7 @@ def _account_value(ctx: ToolContext, args: _AccountValueArgs) -> ToolResult:
         accounts = [a for a in accounts if a.id == args.account_id]
         if not accounts:
             raise ToolError("No account with that id")
-    latest = latest_valuations(ctx.db, ctx.user_id)
+    latest = latest_valuations(ctx.db, holdings_for(ctx.db, ctx.user_id))
     out = []
     for account in accounts:
         valuation = latest.get(account.id)
