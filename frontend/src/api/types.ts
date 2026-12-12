@@ -795,6 +795,53 @@ export interface TokenResponse {
   token_type: string
 }
 
+// --- Household members and invite links (#204) ---
+
+export type HouseholdRole = 'owner' | 'member'
+
+export interface HouseholdMember {
+  user_id: number
+  name: string
+  role: HouseholdRole
+  is_you: boolean
+}
+
+export interface HouseholdInvite {
+  id: number
+  created_by: string
+  expires_at: string
+}
+
+export interface Household {
+  id: number
+  name: string | null
+  your_role: HouseholdRole
+  members: HouseholdMember[]
+  pending_invites: HouseholdInvite[]
+}
+
+export interface HouseholdStatus {
+  household: Household | null
+}
+
+export interface InviteCreated {
+  id: number
+  token: string
+  expires_at: string
+}
+
+export interface InvitePreview {
+  household_name: string | null
+  invited_by: string
+}
+
+export interface JoinRequest {
+  token: string
+  username: string
+  password: string
+  display_name: string | null
+}
+
 // --- Recurring payments, upcoming bills, left to spend (#92) ---
 
 export type RecurringKind = 'income' | 'expense'

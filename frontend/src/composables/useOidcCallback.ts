@@ -1,4 +1,6 @@
 import { useAuthStore } from '../stores/auth'
+import { i18n } from '../i18n'
+import { oidcErrorKey } from '../lib/household'
 
 export function useOidcCallback() {
   function consume() {
@@ -9,7 +11,10 @@ export function useOidcCallback() {
 
     const authStore = useAuthStore()
     if (token) authStore.setToken(token)
-    else if (error) authStore.setError(error)
+    else if (error) {
+      const key = oidcErrorKey(error)
+      authStore.setError(key ? i18n.global.t(key) : error)
+    }
     history.replaceState(null, '', window.location.pathname + window.location.search)
   }
 

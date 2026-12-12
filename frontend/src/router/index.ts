@@ -159,6 +159,13 @@ export const routes: RouteRecordRaw[] = [
     meta: { title: 'router.assistant.title', bare: true },
   },
   {
+    // An invite link (#204): reachable without a login, outside the app's shell (see App.vue).
+    path: '/join',
+    name: 'join',
+    component: () => import('../pages/JoinPage.vue'),
+    meta: { standalone: true },
+  },
+  {
     path: '/settings',
     name: 'settings',
     component: () => import('../pages/SettingsPage.vue'),

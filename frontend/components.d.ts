@@ -54,6 +54,7 @@ declare module 'vue' {
     EnvelopeFormModal: typeof import('./src/components/envelopes/EnvelopeFormModal.vue')['default']
     EnvelopesList: typeof import('./src/components/envelopes/EnvelopesList.vue')['default']
     HoldingChangesTable: typeof import('./src/components/accounts/positionImport/HoldingChangesTable.vue')['default']
+    HouseholdSection: typeof import('./src/components/settings/HouseholdSection.vue')['default']
     ImportChooser: typeof import('./src/components/import/ImportChooser.vue')['default']
     ImportColumnsStep: typeof import('./src/components/cashflow/import/ImportColumnsStep.vue')['default']
     ImportDropZone: typeof import('./src/components/cashflow/ImportDropZone.vue')['default']

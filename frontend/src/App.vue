@@ -136,6 +136,8 @@ watch(
   },
 )
 
+// An invite link's page (#204) shows on its own, signed in or not: it's how a new member gets a login.
+const isStandalonePage = computed(() => route.meta.standalone === true && authStore.authEnabled)
 const showLogin = computed(() => backendReady.value && authStore.authEnabled && !authStore.token)
 
 // The apps come from the server (GET /apps), in its order, minus the ones the user hid; Settings
@@ -208,6 +210,12 @@ const isBarePage = computed(() => route.meta.bare === true)
     >
       <span class="font-heading text-xl font-extrabold tracking-tight">CROESUS</span>
       <p class="text-muted">{{ t('nav.startingUp') }}</p>
+    </div>
+    <div
+      v-else-if="isStandalonePage"
+      class="flex min-h-screen flex-col items-center justify-center bg-default px-4 text-default"
+    >
+      <RouterView />
     </div>
     <div
       v-else-if="showLogin"
