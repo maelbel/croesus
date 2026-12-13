@@ -12,6 +12,7 @@ import { addMonths } from '../../lib/cashflow'
 import { errorMessage } from '../../lib/errors'
 import { formatCurrency, formatCurrencyRounded, formatMonthYear } from '../../lib/format'
 import { formatReturn } from '../../lib/benchmark'
+import ShareChartButton from '../share/ShareChartButton.vue'
 
 // Where net worth is heading, as designed: today's net worth, plus what you save each month, growing
 // at a yearly return compounded monthly — over a horizon you pick, with a target you can set. The
@@ -35,6 +36,8 @@ const now = new Date()
 const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`
 
 const horizon = ref<number>(10)
+// The card the share action pictures (#176); its controls are left out of the picture.
+const section = ref<HTMLElement | null>(null)
 const today = computed(() => netWorthStore.current?.net_worth ?? null)
 
 // --- Assumptions: yours when set, else the Cash flow average and the default return.
@@ -121,20 +124,23 @@ function rowOn(date: string) {
 </script>
 
 <template>
-  <section aria-labelledby="insights-proj" class="neu-surface min-w-0 flex-[1_1_100%] pt-[22px] pb-2">
+  <section ref="section" aria-labelledby="insights-proj" class="neu-surface min-w-0 flex-[1_1_100%] pt-[22px] pb-2">
     <div class="flex flex-wrap items-center justify-between gap-3 px-6">
       <h2 id="insights-proj" class="text-xs font-bold tracking-[0.06em] text-muted uppercase">{{ t('insights.projection.title') }}</h2>
-      <UToggleGroup
-        :aria-label="t('insights.projection.horizon')"
-        :items="HORIZONS.map((years) => ({ label: t('insights.projection.years', { count: years }, years), value: years, class: 'rounded-full px-3 py-1.5 text-[13px] font-bold' }))"
-        :model-value="horizon"
-        color="neutral"
-        variant="link"
-        active-color="neutral"
-        active-variant="soft"
-        :ui="{ root: 'flex gap-0.5 rounded-full bg-accented p-[3px]' }"
-        @update:model-value="(value: unknown) => typeof value === 'number' && (horizon = value)"
-      />
+      <div class="flex items-center gap-2" data-share-hide>
+        <UToggleGroup
+          :aria-label="t('insights.projection.horizon')"
+          :items="HORIZONS.map((years) => ({ label: t('insights.projection.years', { count: years }, years), value: years, class: 'rounded-full px-3 py-1.5 text-[13px] font-bold' }))"
+          :model-value="horizon"
+          color="neutral"
+          variant="link"
+          active-color="neutral"
+          active-variant="soft"
+          :ui="{ root: 'flex gap-0.5 rounded-full bg-accented p-[3px]' }"
+          @update:model-value="(value: unknown) => typeof value === 'number' && (horizon = value)"
+        />
+        <ShareChartButton :target="section" :name="t('insights.projection.title')" slug="projection" />
+      </div>
     </div>
 
     <p v-if="today === null" class="px-6 pt-2 pb-4 text-sm text-muted">{{ t('insights.projection.noNetWorth') }}</p>
@@ -157,7 +163,7 @@ function rowOn(date: string) {
             <template v-else>{{ t('insights.projection.noSaving') }}</template>
           </p>
         </div>
-        <form class="neu-inset flex flex-wrap items-center gap-2.5 px-3.5 py-3" @submit.prevent="saveTarget">
+        <form class="neu-inset flex flex-wrap items-center gap-2.5 px-3.5 py-3" data-share-hide @submit.prevent="saveTarget">
           <label for="insights-target" class="text-[13px] text-muted">{{ t('insights.projection.reach') }}</label>
           <UInput id="insights-target" v-model="targetDraft" inputmode="numeric" :placeholder="t('insights.projection.targetPlaceholder')" class="w-32" @blur="saveTarget">
             <template #leading><span class="text-sm text-muted">€</span></template>
@@ -170,7 +176,7 @@ function rowOn(date: string) {
         </form>
       </div>
 
-      <div v-if="editing || saving === null" class="mx-6 mt-4 flex flex-wrap items-center gap-3 text-[13px] text-muted">
+      <div v-if="editing || saving === null" data-share-hide class="mx-6 mt-4 flex flex-wrap items-center gap-3 text-[13px] text-muted">
         <form class="flex flex-wrap items-center gap-3" @submit.prevent="saveAssumptions">
           <label class="flex items-center gap-1.5">
             {{ t('insights.projection.saving') }}
@@ -217,7 +223,7 @@ function rowOn(date: string) {
       <p class="mt-3.5 border-t border-default px-6 pt-3 pb-2.5 text-[13px] text-muted">
         {{ projection.saving === null && showCashflow ? t('insights.projection.savingFromCashflow') : t('insights.projection.savingYours') }} ·
         {{ projection.rate === null ? t('insights.projection.returnDefault') : t('insights.projection.returnYours') }}
-        <UButton v-if="!editing && saving !== null" variant="link" size="xs" class="p-0 text-[13px] font-bold" @click="editing = true">{{ t('insights.projection.change') }}</UButton>
+        <UButton v-if="!editing && saving !== null" data-share-hide variant="link" size="xs" class="p-0 text-[13px] font-bold" @click="editing = true">{{ t('insights.projection.change') }}</UButton>
         · {{ t('insights.projection.notAForecast') }}
       </p>
     </template>

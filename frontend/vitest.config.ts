@@ -1,11 +1,38 @@
 import { defineConfig } from 'vitest/config'
+import vue from '@vitejs/plugin-vue'
+import ui from '@nuxt/ui/vite'
+import appConfig from './app.config.ts'
 
-// Deliberately standalone rather than merged with vite.config.ts: store-level unit tests
-// don't compile .vue files or need the @nuxt/ui build plugin, so pulling those in would only
-// add cost/fragility for no benefit. Revisit if/when component-level tests are added.
+// Two projects. The unit tests (tests/*.spec.ts) stay standalone: store- and lib-level, they don't
+// compile .vue files or need the @nuxt/ui build plugin. The component tests (tests/components/)
+// mount real components, so they get both, like vite.config.ts.
 export default defineConfig({
   test: {
-    environment: 'jsdom',
-    include: ['tests/**/*.spec.ts'],
+    projects: [
+      {
+        test: {
+          name: 'unit',
+          environment: 'jsdom',
+          include: ['tests/*.spec.ts'],
+        },
+      },
+      {
+        plugins: [
+          vue(),
+          ui({
+            ui: appConfig.ui,
+            theme: { colors: ['moss', 'rust', 'warning'] },
+          }),
+        ],
+        define: { __APP_VERSION__: JSON.stringify('test') },
+        test: {
+          name: 'components',
+          environment: 'jsdom',
+          include: ['tests/components/**/*.spec.ts'],
+          setupFiles: ['tests/components/setup.ts'],
+          server: { deps: { inline: ['@nuxt/ui'] } },
+        },
+      },
+    ],
   },
 })

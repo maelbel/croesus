@@ -10,6 +10,7 @@ import { cashflowTab } from '../../lib/cashflowTabs'
 import { errorMessage } from '../../lib/errors'
 import { formatCurrency, formatCurrencyRounded, formatDesignDay, formatMonthYear } from '../../lib/format'
 import type { BenchmarkIndex } from '../../api/types'
+import ShareChartButton from '../share/ShareChartButton.vue'
 
 // Performance vs index, as designed: your yearly return next to the same money, paid in on the
 // same days, in an index (or at an expected return), over a chart of both and of what was paid in.
@@ -18,6 +19,8 @@ const toast = useToast()
 const store = useInsightsStore()
 
 const comparison = computed(() => store.benchmark)
+// The card the share action pictures (#176); its controls are left out of the picture.
+const section = ref<HTMLElement | null>(null)
 const currency = computed(() => comparison.value?.currency)
 const money = (value: number | string) => formatCurrency(value, currency.value)
 
@@ -117,10 +120,10 @@ function rowOn(date: string) {
 </script>
 
 <template>
-  <section aria-labelledby="insights-bench" class="neu-surface min-w-0 flex-[1_1_100%] pt-[22px] pb-2">
+  <section ref="section" aria-labelledby="insights-bench" class="neu-surface min-w-0 flex-[1_1_100%] pt-[22px] pb-2">
     <div class="flex flex-wrap items-center justify-between gap-3 px-6">
       <h2 id="insights-bench" class="text-xs font-bold tracking-[0.06em] text-muted uppercase">{{ t('insights.benchmark.title') }}</h2>
-      <div class="flex flex-wrap items-center gap-2">
+      <div class="flex flex-wrap items-center gap-2" data-share-hide>
         <label for="insights-bench-pick" class="text-sm text-muted">{{ t('insights.benchmark.compareWith') }}</label>
         <USelect
           id="insights-bench-pick"
@@ -139,6 +142,7 @@ function rowOn(date: string) {
           <span class="text-sm text-muted">{{ t('insights.benchmark.percentPerYear') }}</span>
           <UButton type="submit" size="sm" :loading="saving">{{ t('insights.benchmark.compare') }}</UButton>
         </form>
+        <ShareChartButton :target="section" :name="t('insights.benchmark.title')" slug="benchmark" />
       </div>
     </div>
 
@@ -178,6 +182,7 @@ function rowOn(date: string) {
         </div>
         <UToggleGroup
           v-if="comparison.accounts.length > 1"
+          data-share-hide
           :aria-label="t('insights.benchmark.accounts')"
           :items="scopes.map((s) => ({ ...s, class: 'rounded-full px-3 py-1.5 text-[13px] font-bold whitespace-nowrap' }))"
           :model-value="scope"

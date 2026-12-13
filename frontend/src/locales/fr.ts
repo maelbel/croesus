@@ -1835,6 +1835,21 @@ export default {
       figures: 'Écrit à partir des chiffres calculés par Croesus',
     },
   },
+  shareChart: {
+    open: 'Partager',
+    title: 'Partager « {name} »',
+    hideAmounts: 'Masquer les montants',
+    hideAmountsHelp: 'Chaque montant devient des points. Les formes, pourcentages et dates restent.',
+    formatLabel: 'Format',
+    download: 'Télécharger',
+    share: 'Partager…',
+    preparing: 'Préparation de l’image…',
+    captionHousehold: 'Vue Foyer',
+    captionMine: 'Moi',
+    captionHidden: 'Montants masqués',
+    previewAlt: 'Aperçu de l’image',
+    failed: 'L’image n’a pas pu être créée. Réessayez.',
+  },
   exportData: {
     dataTitle: 'Tout exporter',
     dataDescription:
