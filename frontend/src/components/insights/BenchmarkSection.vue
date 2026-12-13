@@ -25,7 +25,7 @@ const scopeStore = useScopeStore()
 const load = () => store.fetchBenchmark().catch((error) => toast.add({ title: t('insights.loadFailed'), description: errorMessage(error), color: 'rust' }))
 onMounted(load)
 // Mine / Household (#206): back to all accounts, as the one chosen may not be in the other scope.
-watch(() => scopeStore.scope, load)
+scopeStore.onChange(load)
 
 // The benchmark's name: an index's, the symbol, or "5.0% expected".
 const name = computed(() => {

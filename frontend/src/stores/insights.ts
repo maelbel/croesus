@@ -20,6 +20,9 @@ export const useInsightsStore = defineStore('insights', () => {
     const seq = ++fetchSeq
     loading.value = true
     try {
+      // After a reload, not before it's known whether you're in a household (#215).
+      await scopeStore.untilReady()
+      if (seq !== fetchSeq) return
       const result = await api.get<Insights>(`/insights?scope=${scopeStore.scope}`)
       if (seq === fetchSeq) insights.value = result
     } finally {
@@ -37,6 +40,8 @@ export const useInsightsStore = defineStore('insights', () => {
     const seq = ++benchmarkSeq
     benchmarkLoading.value = true
     try {
+      await scopeStore.untilReady()
+      if (seq !== benchmarkSeq) return
       const query = new URLSearchParams({ scope: scopeStore.scope })
       if (accountId !== null) query.set('account_id', String(accountId))
       const result = await api.get<BenchmarkComparison>(`/insights/benchmark?${query}`)

@@ -31,10 +31,36 @@ export const useScopeStore = defineStore('scope', () => {
   const scope = computed<Scope>(() => (available.value ? chosen.value : 'mine'))
   const household = computed(() => scope.value === 'household')
 
+  /** Whether the scope is known (#215): with sign-in on, it reads Mine until this login's household
+   * has been asked for, so a request sent before then could ask for the wrong one. */
+  const ready = computed(() => !authStore.authEnabled || householdStore.loadedFor === authStore.token)
+  /** The scope once known, null before: what to watch to fetch again when it changes. */
+  const settled = computed<Scope | null>(() => (ready.value ? scope.value : null))
+
+  /** Resolves once the scope is known: a scoped request waits for it rather than asking for Mine. */
+  function untilReady(): Promise<void> {
+    if (ready.value) return Promise.resolve()
+    return new Promise((resolve) => {
+      const stop = watch(ready, (isReady) => {
+        if (!isReady) return
+        stop()
+        resolve()
+      })
+    })
+  }
+
+  /** Runs `refetch` when the scope changes once known: not when it first settles, as the request
+   * that waited with untilReady() already asks for the right one. */
+  function onChange(refetch: () => void) {
+    return watch(settled, (now, before) => {
+      if (now !== null && before !== null) refetch()
+    })
+  }
+
   function choose(value: Scope) {
     chosen.value = value
     localStorage.setItem(storageKey.value, value)
   }
 
-  return { scope, household, available, choose }
+  return { scope, household, available, ready, settled, untilReady, onChange, choose }
 })
