@@ -181,9 +181,9 @@ fed from the ledger and valuations).
 - [x] Import from spreadsheet/CSV or XLSX (bootstrapping from an existing
       manual tracker) — column mapping step (date, value, currency columns)
       rather than a fixed schema
-- [ ] Export — CSV of every table, and/or a PDF net worth report (with or
+- [x] Export — CSV of every table, and/or a PDF net worth report (with or
       without charts)
-- [ ] Per-widget/per-chart sharing — download or share any single dashboard
+- [x] Per-widget/per-chart sharing — download or share any single dashboard
       widget or insights chart as a PNG/PDF snapshot, with a "hide amounts"
       toggle that redacts figures (shapes/percentages stay) for safe sharing
 - [ ] Encrypted backup export (passphrase-protected, AES-256), restorable

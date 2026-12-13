@@ -107,6 +107,7 @@ declare module 'vue' {
     RuleTester: typeof import('./src/components/cashflow/RuleTester.vue')['default']
     ScheduledPaymentsList: typeof import('./src/components/cashflow/budget/ScheduledPaymentsList.vue')['default']
     ScopeSwitch: typeof import('./src/components/ScopeSwitch.vue')['default']
+    ShareChartButton: typeof import('./src/components/share/ShareChartButton.vue')['default']
     SharedField: typeof import('./src/components/SharedField.vue')['default']
     SpendingByCategoryWidget: typeof import('./src/components/widgets/SpendingByCategoryWidget.vue')['default']
     SplitEditor: typeof import('./src/components/cashflow/SplitEditor.vue')['default']

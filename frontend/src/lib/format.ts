@@ -1,4 +1,5 @@
 import { i18n } from '../i18n'
+import { useAmountsStore } from '../stores/amounts'
 import { useCurrencyStore } from '../stores/currency'
 import type { Currency } from '../api/types'
 
@@ -48,8 +49,31 @@ function dateFormatter(): Intl.DateTimeFormat {
   return formatter
 }
 
+/** What stands for an amount while amounts are hidden (#176). */
+export const HIDDEN_AMOUNT = '••••'
+
+const NUMBER_PARTS = new Set<Intl.NumberFormatPartTypes>(['integer', 'group', 'decimal', 'fraction', 'minusSign', 'plusSign'])
+
+/** The amount as `formatter` writes it, or, while amounts are hidden, the same with its figures
+ * (and sign) replaced by dots: the currency symbol keeps its place for the locale ("•••• €",
+ * "€••••"). */
+function formatAmount(formatter: Intl.NumberFormat, value: number): string {
+  if (!useAmountsStore().hidden) return formatter.format(value)
+  let dotted = false
+  return formatter
+    .formatToParts(value)
+    .map((part) => {
+      if (!NUMBER_PARTS.has(part.type)) return part.value
+      // The dots go where the figures start; the sign goes too, so "−€6.40" is "€••••".
+      if (dotted || part.type !== 'integer') return ''
+      dotted = true
+      return HIDDEN_AMOUNT
+    })
+    .join('')
+}
+
 export function formatCurrency(value: number | string, currency?: Currency): string {
-  return currencyFormatter(currency).format(Number(value))
+  return formatAmount(currencyFormatter(currency), Number(value))
 }
 
 const currencyRoundedFormatters = new Map<string, Intl.NumberFormat>()
@@ -68,12 +92,13 @@ function currencyRoundedFormatter(currency?: Currency): Intl.NumberFormat {
 /** Whole-unit currency, no cents — for chart annotations (axis labels, hover tooltips) where
  * exact-to-the-cent precision only adds visual noise a glance doesn't need. */
 export function formatCurrencyRounded(value: number | string, currency?: Currency): string {
-  return currencyRoundedFormatter(currency).format(Number(value))
+  return formatAmount(currencyRoundedFormatter(currency), Number(value))
 }
 
 /** An amount with its sign, as the design writes it: "+€2,450.00", "−€6.40" (a true minus sign). */
 export function formatSignedCurrency(value: number, currency?: Currency): string {
-  const formatted = currencyFormatter(currency).format(Math.abs(value))
+  const formatted = formatAmount(currencyFormatter(currency), Math.abs(value))
+  if (useAmountsStore().hidden) return formatted
   if (value > 0) return `+${formatted}`
   if (value < 0) return `−${formatted}`
   return formatted

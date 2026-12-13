@@ -1834,6 +1834,21 @@ export default {
       figures: 'Written from figures Croesus computed',
     },
   },
+  shareChart: {
+    open: 'Share',
+    title: 'Share “{name}”',
+    hideAmounts: 'Hide amounts',
+    hideAmountsHelp: 'Every amount becomes dots. Shapes, percentages and dates stay.',
+    formatLabel: 'Format',
+    download: 'Download',
+    share: 'Share…',
+    preparing: 'Preparing the picture…',
+    captionHousehold: 'Household view',
+    captionMine: 'Mine',
+    captionHidden: 'Amounts hidden',
+    previewAlt: 'Preview of the picture',
+    failed: "The picture couldn't be made. Try again.",
+  },
   exportData: {
     dataTitle: 'Export everything',
     dataDescription:
