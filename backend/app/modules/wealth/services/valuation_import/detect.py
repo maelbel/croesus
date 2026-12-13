@@ -69,10 +69,9 @@ def _decimal_mark(values: list[Cell]) -> tuple[bool, str | None]:
         return False, None
     if not any(isinstance(value, str) for value in filled):
         return _mostly(filled, Decimal, lambda _: None), None
-    for mark in (",", "."):
-        if _mostly(filled, Decimal, lambda text, m=mark: parse_number(text, m)):
-            return True, mark
-    return False, None
+    reads = [mark for mark in (",", ".") if _mostly(filled, Decimal, lambda text, m=mark: parse_number(text, m))]
+    # Whole numbers (an id column) read either way: numeric, but no say in the decimal mark.
+    return bool(reads), reads[0] if len(reads) == 1 else None
 
 
 def _is_currency(header: Cell, values: list[Cell]) -> bool:

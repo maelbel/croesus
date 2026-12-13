@@ -4360,6 +4360,14 @@
         "title": "LabelOperator",
         "type": "string"
       },
+      "Lang": {
+        "enum": [
+          "en",
+          "fr"
+        ],
+        "title": "Lang",
+        "type": "string"
+      },
       "LatestRelease": {
         "properties": {
           "url": {
@@ -15953,6 +15961,86 @@
         "summary": "Envelope Transactions",
         "tags": [
           "envelopes"
+        ]
+      }
+    },
+    "/export/data.zip": {
+      "get": {
+        "operationId": "export_data_export_data_zip_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/zip": {}
+            },
+            "description": "One CSV per table, and a README"
+          }
+        },
+        "summary": "Export Data",
+        "tags": [
+          "export"
+        ]
+      }
+    },
+    "/export/report.pdf": {
+      "get": {
+        "operationId": "export_report_export_report_pdf_get",
+        "parameters": [
+          {
+            "description": "mine: what you own; household: also what the other members of your household share (household falls back to mine without one)",
+            "in": "query",
+            "name": "scope",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Scope",
+              "default": "mine",
+              "description": "mine: what you own; household: also what the other members of your household share (household falls back to mine without one)"
+            }
+          },
+          {
+            "description": "The report's language",
+            "in": "query",
+            "name": "lang",
+            "required": false,
+            "schema": {
+              "$ref": "#/components/schemas/Lang",
+              "default": "en",
+              "description": "The report's language"
+            }
+          },
+          {
+            "description": "With charts, or tables in their place",
+            "in": "query",
+            "name": "charts",
+            "required": false,
+            "schema": {
+              "default": true,
+              "description": "With charts, or tables in their place",
+              "title": "Charts",
+              "type": "boolean"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/pdf": {}
+            },
+            "description": "The net worth report"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Export Report",
+        "tags": [
+          "export"
         ]
       }
     },

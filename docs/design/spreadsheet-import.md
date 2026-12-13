@@ -132,6 +132,8 @@ with "replaces the calculated value X" in the preview. The import never edits a 
 It adds a manual one, which already takes precedence: the ledger skips days that have a valuation,
 and the holdings sync never overwrites a manual entry for today. Undo removes the manual one, and
 the computed one comes back on the next sync.
+A value equal to the day's computed one is **unchanged** and nothing is written, so a Croesus export
+read back (#175) leaves computed values computed.
 
 **Several manual valuations on the same day**: the latest one is updated, as it's the one that
 counts. The others are left alone.
@@ -241,6 +243,8 @@ Frontend (vitest): the hub's new kind, the layout guess, the mapping and the his
   tell computed valuations from manual ones without importing from cash flow. Cash flow re-exports it.
 - After save and undo, each account written to gets `VALUATION_RECORDED` (the ledger re-syncs through
   it) and a holdings sync.
+- The layout guess: a column of whole numbers (an id) reads with either decimal mark, so it has no
+  say in the decimal mark (#175, found reading back an export).
 - `parse_number` no longer crashes on a cell holding only a currency code or a sign ("EUR", "-"): it
   refuses it as not a number, like any other unreadable value.
 
