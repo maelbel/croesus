@@ -251,6 +251,12 @@ class TestDetect:
             "columns", 1, True, 0, None,
         )
 
+    def test_a_whole_number_column_has_no_say_in_the_decimal_mark(self):
+        # An id column reads with either mark; the values decide.
+        data = b"Date,Account,Value,Id\n2026-01-31,Savings,1000.50,1\n2026-02-28,Savings,1100.25,2\n"
+        draft = detect_valuation_layout(read_sheet_file(data))
+        assert (draft.shape, draft.decimal_mark, draft.value_column) == ("rows", ".", 2)
+
 
 class TestDetectWithTypos:
     def test_one_bad_value_or_date_doesnt_defeat_the_guess(self):
@@ -427,6 +433,20 @@ class TestComputedValuations:
         ]
         assert you.client.get("/dashboard/net-worth").status_code == 200
         assert you.client.delete(f"/valuation-imports/{saved['id']}").status_code == 204
+        assert _values(you.client, you.ids.brokerage) == [(today, "500.00", "Auto-calculated from holdings")]
+
+    def test_the_same_figure_as_the_calculated_one_is_unchanged_and_not_written(self, you):
+        # An export read back (#175) gives Croesus's own calculated values: they stay calculated.
+        today = datetime.now(UTC).date().isoformat()
+        you.client.post("/assets", json={"account_id": you.ids.brokerage, "name": "Fund", "asset_class": "etf",
+                                         "quantity": "10", "unit_cost": "50"})
+        data = f"Date,Brokerage\n{today},500.00\n".encode()
+        form = {"layout": json.dumps(WIDE_LAYOUT | {"accounts": {"Brokerage": you.ids.brokerage}})}
+        preview = _preview(you.client, form, data=data)
+        assert (preview["unchanged_count"], preview["added_count"]) == (1, 0)
+        assert preview["values"][0].items() >= {"status": "unchanged", "previous_value": "500.00",
+                                                "replaces_computed": None}.items()
+        _confirm(you.client, form, data=data)
         assert _values(you.client, you.ids.brokerage) == [(today, "500.00", "Auto-calculated from holdings")]
 
     def test_a_ledger_value_gives_way_to_the_import_and_comes_back_on_undo(self, you):

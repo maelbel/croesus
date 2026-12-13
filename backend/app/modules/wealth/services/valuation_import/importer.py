@@ -125,6 +125,10 @@ def _existing(db: Session, values: Iterable[ReadValue]) -> dict[tuple[int, date]
 
 
 def _plan_value(read: ReadValue, manual: Valuation | None, computed: Valuation | None, update_existing: bool) -> PlannedValue:
+    if manual is None and computed is not None and computed.value == read.value:
+        # Croesus already computed this figure (an export read back, #175): writing it as an entry
+        # would only stop it from being recomputed.
+        return PlannedValue(status="unchanged", read=read, existing=computed, computed=None)
     if manual is None:
         status = "added"
     elif manual.value == read.value:

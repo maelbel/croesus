@@ -25,6 +25,8 @@ ALLOWED_DEPENDENCIES: dict[str, set[str]] = {
     "assistant": {"cashflow", "budget", "wealth"},
     # Insights sets contributions (cash flow) against values and ceilings (wealth).
     "insights": {"cashflow", "wealth"},
+    # Export everything writes every app's tables; the net worth report is wealth's figures.
+    "export": {"budget", "cashflow", "wealth"},
 }
 
 MODULE_NAMES = sorted(

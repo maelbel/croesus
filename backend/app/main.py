@@ -46,6 +46,7 @@ from app.modules.cashflow.routes import stats as cashflow_stats
 from app.modules.cashflow.routes import transactions as cashflow_transactions
 from app.modules.dashboard.manifest import MANIFESTS as DASHBOARD_APPS
 from app.modules.dashboard.routes import dashboard_layout
+from app.modules.export import routes as export
 from app.modules.insights import routes as insights
 from app.modules.insights.manifest import MANIFESTS as INSIGHTS_APPS
 from app.modules.insights.pulse import register_pulse as register_insights_pulse
@@ -228,6 +229,7 @@ app.include_router(operation_imports.router)
 app.include_router(position_imports.all_accounts_router)
 app.include_router(operation_imports.all_accounts_router)
 app.include_router(valuation_imports.router)
+app.include_router(export.router)
 app.include_router(derived_holdings.router)
 app.include_router(liabilities.router)
 app.include_router(envelopes.router)

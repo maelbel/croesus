@@ -178,7 +178,7 @@ fed from the ledger and valuations).
 
 ## Phase 8 — Data portability & reliability
 
-- [ ] Import from spreadsheet/CSV or XLSX (bootstrapping from an existing
+- [x] Import from spreadsheet/CSV or XLSX (bootstrapping from an existing
       manual tracker) — column mapping step (date, value, currency columns)
       rather than a fixed schema
 - [ ] Export — CSV of every table, and/or a PDF net worth report (with or

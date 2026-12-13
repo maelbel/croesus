@@ -8,6 +8,7 @@ use std::time::{Duration, Instant};
 use percent_encoding::{utf8_percent_encode, AsciiSet, NON_ALPHANUMERIC};
 use serde::{Deserialize, Serialize};
 use tauri::{AppHandle, Manager, RunEvent};
+use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
 use tauri_plugin_shell::process::{CommandChild, CommandEvent};
 use tauri_plugin_shell::ShellExt;
@@ -286,17 +287,41 @@ async fn start_oidc_login(app: AppHandle, server_url: String) -> Result<String, 
   .map_err(|e| e.to_string())?
 }
 
+// Saves a file the frontend downloaded, such as an export (#175): the system's Save dialog, then
+// the bytes where the user chose. Ok(false) when they cancel. Writing here rather than through the
+// fs plugin gives the page no file access beyond "these bytes, where the user just chose". The
+// bytes come as the raw request body, the suggested name in the x-file-name header.
+#[tauri::command]
+async fn save_file(app: AppHandle, request: tauri::ipc::Request<'_>) -> Result<bool, String> {
+  let tauri::ipc::InvokeBody::Raw(bytes) = request.body() else {
+    return Err("expected the file's bytes".into());
+  };
+  let name = request
+    .headers()
+    .get("x-file-name")
+    .and_then(|value| value.to_str().ok())
+    .unwrap_or("croesus-export");
+  let Some(chosen) = app.dialog().file().set_file_name(name).blocking_save_file() else {
+    return Ok(false);
+  };
+  let path = chosen.into_path().map_err(|e| e.to_string())?;
+  fs::write(&path, bytes).map_err(|e| e.to_string())?;
+  Ok(true)
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
   let app = tauri::Builder::default()
     .plugin(tauri_plugin_shell::init())
     .plugin(tauri_plugin_process::init())
     .plugin(tauri_plugin_opener::init())
+    .plugin(tauri_plugin_dialog::init())
     .invoke_handler(tauri::generate_handler![
       get_connection_config,
       save_connection_config,
       get_sidecar_log,
-      start_oidc_login
+      start_oidc_login,
+      save_file
     ])
     .setup(|app| {
       if cfg!(debug_assertions) {

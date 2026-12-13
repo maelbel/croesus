@@ -24,6 +24,7 @@ import { useConnectionForm, useApplyConnection } from '../composables/useConnect
 import { useConfirm } from '../composables/useConfirm'
 import ConnectionModeFields from '../components/ConnectionModeFields.vue'
 import AssistantSettingsSection from '../components/assistant/AssistantSettingsSection.vue'
+import ExportSection from '../components/settings/ExportSection.vue'
 import HouseholdSection from '../components/settings/HouseholdSection.vue'
 import { useRoute } from 'vue-router'
 import { ASSISTANT_APP_ID, useAssistantStore } from '../stores/assistant'
@@ -62,8 +63,8 @@ async function toggleApp(app: AppInfo, enabled: boolean) {
 // server — the self-hosted/browser build always just talks to VITE_API_URL.
 const isTauriApp = isTauri()
 
-type Category = 'appearance' | 'apps' | 'assistant' | 'budget' | 'connection' | 'account' | 'household' | 'danger' | 'about'
-const CATEGORIES: Category[] = ['appearance', 'apps', 'assistant', 'budget', 'connection', 'account', 'household', 'danger', 'about']
+type Category = 'appearance' | 'apps' | 'assistant' | 'budget' | 'connection' | 'account' | 'household' | 'export' | 'danger' | 'about'
+const CATEGORIES: Category[] = ['appearance', 'apps', 'assistant', 'budget', 'connection', 'account', 'household', 'export', 'danger', 'about']
 // A link can open a section directly (?section=assistant), e.g. from the Assistant page.
 const route = useRoute()
 const sectionFromQuery = (value: unknown): Category =>
@@ -112,6 +113,7 @@ const categories = computed<NavigationMenuItem[]>(() => [
   ...(authStore.authEnabled ? [{ label: t('settings.accountTitle'), icon: 'i-lucide-user', value: 'account' }] : []),
   // Households need separate logins (#204): with auth off there's only one implicit user.
   ...(authStore.authEnabled ? [{ label: t('household.title'), icon: 'i-lucide-users', value: 'household' }] : []),
+  { label: t('settings.exportTitle'), icon: 'i-lucide-download', value: 'export' },
   { label: t('settings.dangerZoneTitle'), icon: 'i-lucide-trash-2', value: 'danger' },
   { label: t('settings.aboutTitle'), icon: 'i-lucide-info', value: 'about' },
 ].map((item): NavigationMenuItem => ({
@@ -396,6 +398,8 @@ async function deleteAllData() {
       </div>
 
       <HouseholdSection v-else-if="activeCategory === 'household' && authStore.authEnabled" />
+
+      <ExportSection v-else-if="activeCategory === 'export'" />
 
       <div v-else-if="activeCategory === 'danger'" class="neu-surface bg-default">
         <div class="flex items-center gap-3.5 px-5 py-4">

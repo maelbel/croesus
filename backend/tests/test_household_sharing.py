@@ -5,12 +5,14 @@ private account and loan; Alex has a private account of his own.
 """
 
 import inspect
+import io
 import re
 from datetime import date
 from decimal import Decimal
 from types import SimpleNamespace
 
 import pytest
+from pypdf import PdfReader
 
 from app.core import household as households
 from app.core.household import Scope
@@ -218,6 +220,26 @@ class TestInsights:
         assert sorted(a["account_name"] for a in accounts) == ["Alex PEA", "Bea PEA"]
 
 
+class TestReport:
+    """The PDF net worth report (#175): Household adds what the others share, never their private items."""
+
+    @staticmethod
+    def _text(home, who, **params) -> str:
+        response = _get(home, who, "/export/report.pdf", **params)
+        assert response.status_code == 200
+        return " ".join(page.extract_text() for page in PdfReader(io.BytesIO(response.content)).pages)
+
+    def test_household_adds_shared_accounts_and_loans_only(self, home):
+        household = self._text(home, home.alex, scope="household")
+        assert "Bea PEA" in household and "Bea mortgage" in household
+        assert "Bea secret" not in household and "Bea private loan" not in household
+        mine = self._text(home, home.alex)
+        assert "Alex PEA" in mine and "Bea" not in mine
+
+    def test_someone_outside_the_household_gets_their_own(self, home):
+        assert "Bea" not in self._text(home, home.carl, scope="household")
+
+
 # Every read route that lets another member's shared data through (#205), each covered above. A new
 # route using readable()/get_readable_or_404() fails here until it gets a test in this module.
 COVERED_READABLE_ROUTES = {
@@ -228,6 +250,7 @@ COVERED_READABLE_ROUTES = {
     ("GET", "/accounts/{account_id}/operations"), ("GET", "/accounts/{account_id}/income-costs"),
     ("GET", "/dashboard/net-worth"), ("GET", "/dashboard/net-worth/history"),
     ("GET", "/insights"), ("GET", "/insights/benchmark"),
+    ("GET", "/export/report.pdf"),
 }
 
 
