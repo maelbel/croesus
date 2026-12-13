@@ -515,7 +515,99 @@ export interface PositionImport {
   undone_at: string | null
 }
 
-export const OPERATION_TYPES = ['buy', 'sell', 'dividend', 'interest', 'fee', 'tax', 'deposit', 'withdrawal', 'split'] as const
+// Valuation history from a spreadsheet (#174): one file, CSV or XLSX, into several of your own
+// accounts. "rows": one row per value (date, account, value, currency); "columns": a date column,
+// then one column per account, named by the header.
+export type ValuationShape = 'rows' | 'columns'
+
+export interface ValuationLayout {
+  shape: ValuationShape
+  sheet: string | null
+  delimiter: CsvDelimiter | null
+  decimal_mark: CsvDecimalMark
+  date_format: CsvDateFormat | null
+  skip_rows: number
+  has_header: boolean
+  date_column: number
+  account_column: number | null
+  value_column: number | null
+  currency_column: number | null
+  /** Each account as the file names it → one of your accounts, or null to skip it. */
+  accounts: Record<string, number | null>
+}
+
+export interface ValuationLayoutDraft {
+  shape: ValuationShape | null
+  delimiter: CsvDelimiter | null
+  decimal_mark: CsvDecimalMark | null
+  date_format: CsvDateFormat | null
+  skip_rows: number
+  has_header: boolean
+  date_column: number | null
+  account_column: number | null
+  value_column: number | null
+  currency_column: number | null
+}
+
+export interface ValuationAccountChoice {
+  id: number
+  name: string
+  type: AccountType
+  currency: Currency
+}
+
+export interface ValuationFileInspection {
+  format: 'csv' | 'xlsx'
+  sheets: string[]
+  sheet: string | null
+  rows: string[][]
+  column_count: number
+  detected: ValuationLayoutDraft
+  saved_layout: ValuationLayout | null
+  saved_layout_fits: boolean
+  accounts: ValuationAccountChoice[]
+}
+
+export interface ValueChange {
+  status: 'added' | 'changed' | 'unchanged' | 'skipped'
+  account_id: number
+  date: string
+  value: string
+  file_value: string
+  previous_value: string | null
+  replaces_computed: string | null
+}
+
+export interface ValuationImportPreview {
+  format: 'csv' | 'xlsx'
+  sheet: string | null
+  labels: string[]
+  unmapped: string[]
+  added_count: number
+  changed_count: number
+  unchanged_count: number
+  skipped_count: number
+  rejected_count: number
+  values: ValueChange[]
+  rejected: { reason: string }[]
+}
+
+export interface ValuationImport {
+  id: number
+  account_ids: number[]
+  file_name: string
+  format: string
+  added_count: number
+  changed_count: number
+  unchanged_count: number
+  skipped_count: number
+  rejected_count: number
+  imported_at: string
+  can_undo: boolean
+  undone_at: string | null
+}
+
+export const OPERATION_TYPES = ['buy','sell', 'dividend', 'interest', 'fee', 'tax', 'deposit', 'withdrawal', 'split'] as const
 export type OperationType = (typeof OPERATION_TYPES)[number]
 /** What a broker's type label maps to: an operation type, or rows to leave out. */
 export type OperationTypeChoice = OperationType | 'ignore'

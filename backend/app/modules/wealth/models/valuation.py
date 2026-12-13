@@ -11,6 +11,10 @@ from app.core.ownership import Owned
 if TYPE_CHECKING:
     from app.modules.wealth.models.account import Account
 
+# The note of the valuations the cash flow app derives from a cash account's transactions
+# (cashflow/services/ledger.py). Kept here so wealth can tell them from manual entries.
+LEDGER_VALUATION_NOTE = "Derived from transactions"
+
 
 class Valuation(Owned, Base):
     __tablename__ = "valuations"

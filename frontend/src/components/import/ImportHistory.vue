@@ -4,14 +4,14 @@ import { useI18n } from 'vue-i18n'
 import type { Account } from '../../api/types'
 import { useImportUndo } from '../../composables/useImportUndo'
 import { formatCurrency, formatDate, formatDayMonth } from '../../lib/format'
-import { filterHistory, type HistoryFilter, type ImportKind, type ImportRecord } from '../../lib/importHub'
+import { filterHistory, importAccountIds, type HistoryFilter, type HistoryKind, type ImportRecord } from '../../lib/importHub'
 import { formatLabel, importCheck, type CheckTone } from '../../lib/imports'
 import { useImportHubStore } from '../../stores/importHub'
 
 // The Import page's history: every import of every kind, newest first, each with its file, kind,
 // account, what it added or changed, and Undo while that's possible (each kind's own rules, which
 // the server applies). An undone import stays, greyed. Filtered by account and kind.
-const props = defineProps<{ history: ImportRecord[]; accounts: Account[]; kinds: ImportKind[] }>()
+const props = defineProps<{ history: ImportRecord[]; accounts: Account[]; kinds: HistoryKind[] }>()
 const filter = defineModel<HistoryFilter>('filter', { required: true })
 
 const { t } = useI18n()
@@ -36,7 +36,7 @@ const accountFilter = computed({
 })
 const kindFilter = computed({
   get: () => filter.value.kind ?? ALL,
-  set: (value: string) => (filter.value = { ...filter.value, kind: value === ALL ? null : (value as ImportKind) }),
+  set: (value: string) => (filter.value = { ...filter.value, kind: value === ALL ? null : (value as HistoryKind) }),
 })
 
 /** What the import did, as its own kind words it, and (for a bank file) its balance check. */
@@ -63,11 +63,22 @@ function result(row: ImportRecord): { summary: string; check: { text: string; cl
     }
     case 'operations':
       return { summary: t('operationImport.addedSummary', { count: row.record.new_count }, row.record.new_count), check: null }
+    case 'spreadsheet': {
+      const { record } = row
+      const counts = [t('valuationImport.addedCount', record.added_count), t('valuationImport.changedCount', record.changed_count)]
+      return { summary: counts.join(' · '), check: null }
+    }
   }
 }
 
+/** The account an import went into, or each of a spreadsheet's. */
+function accountNames(row: ImportRecord): string {
+  const names = importAccountIds(row).map((id) => accountsById.value.get(id)?.name ?? '—')
+  return names.length ? names.join(', ') : '—'
+}
+
 function undoneText(row: ImportRecord): string {
-  if (row.kind === 'positions') return t('positionImport.undone')
+  if (row.kind === 'positions' || row.kind === 'spreadsheet') return t('positionImport.undone')
   const removed = row.record.removed_count ?? row.record.new_count
   return t('importHub.undone', { count: removed }, removed)
 }
@@ -80,7 +91,7 @@ const rows = computed(() =>
       key: `${row.kind}-${row.record.id}`,
       when: day.startsWith(thisYear) ? formatDayMonth(day) : formatDate(day),
       format: formatLabel(row.record.format),
-      account: accountsById.value.get(row.record.account_id)?.name ?? '—',
+      account: accountNames(row),
       ...result(row),
       undone: row.record.undone_at !== null,
     }
@@ -96,6 +107,8 @@ const undo = useImportUndo<ImportRecord>(hub.undo, (row) => {
       return t('positionImport.undoConfirm', { file })
     case 'operations':
       return t('operationImport.undoConfirm', { count: row.record.new_count, file }, row.record.new_count)
+    case 'spreadsheet':
+      return t('valuationImport.undoConfirm', { file })
   }
 })
 </script>
@@ -127,7 +140,7 @@ const undo = useImportUndo<ImportRecord>(hub.undo, (row) => {
               <span class="block text-xs text-muted">{{ item.when }} · {{ item.format }}</span>
             </td>
             <td class="px-3 py-3 whitespace-nowrap">{{ t(`importHub.kind_${item.row.kind}`) }}</td>
-            <td class="px-3 py-3 whitespace-nowrap">{{ item.account }}</td>
+            <td class="max-w-60 px-3 py-3">{{ item.account }}</td>
             <td class="px-3 py-3">
               <span class="block">{{ item.summary }}</span>
               <span v-if="item.check && !item.undone" class="block text-xs" :class="item.check.class">{{ item.check.text }}</span>

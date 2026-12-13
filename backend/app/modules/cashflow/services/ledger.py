@@ -22,9 +22,9 @@ from app.core.ownership import scoped
 from app.core.users import User
 from app.modules.cashflow.models import Import, Transaction
 from app.modules.wealth.models import Account, AccountType, Valuation
+from app.modules.wealth.models.valuation import LEDGER_VALUATION_NOTE
 from app.modules.wealth.services.holdings_valuation import AUTO_VALUATION_NOTE
 
-LEDGER_VALUATION_NOTE = "Derived from transactions"
 CASH_ACCOUNT_TYPES = frozenset({AccountType.CHECKING, AccountType.REGULATED_SAVINGS})
 
 

@@ -1,5 +1,5 @@
 import type { RouteLocationRaw } from 'vue-router'
-import type { Account, BankImport, OperationImport, PositionImport } from '../api/types'
+import type { Account, BankImport, OperationImport, PositionImport, ValuationImport } from '../api/types'
 import { isCashAccount } from './cashflow'
 import { canImportBrokerFiles } from './positionImport'
 
@@ -12,6 +12,11 @@ export type ImportKind = (typeof IMPORT_KINDS)[number]
 export function isImportKind(value: unknown): value is ImportKind {
   return (IMPORT_KINDS as readonly unknown[]).includes(value)
 }
+
+/** Every kind the history lists: the account kinds, and valuation history from a spreadsheet
+ * (#174), which isn't tied to one account. */
+export const HISTORY_KINDS = [...IMPORT_KINDS, 'spreadsheet'] as const
+export type HistoryKind = (typeof HISTORY_KINDS)[number]
 
 /** The kinds of file an account takes: a bank file for a cash account (while Cash flow is shown),
  * a broker's positions or operations for an investment account. Positions only while its
@@ -55,24 +60,37 @@ export type ImportRecord =
   | { kind: 'bank'; record: BankImport }
   | { kind: 'positions'; record: PositionImport }
   | { kind: 'operations'; record: OperationImport }
+  | { kind: 'spreadsheet'; record: ValuationImport }
 
 /** Every kind of import in one list, newest first. */
-export function mergeHistory(bank: BankImport[], positions: PositionImport[], operations: OperationImport[]): ImportRecord[] {
+export function mergeHistory(
+  bank: BankImport[],
+  positions: PositionImport[],
+  operations: OperationImport[],
+  spreadsheets: ValuationImport[] = [],
+): ImportRecord[] {
   const all: ImportRecord[] = [
     ...bank.map((record) => ({ kind: 'bank' as const, record })),
     ...positions.map((record) => ({ kind: 'positions' as const, record })),
     ...operations.map((record) => ({ kind: 'operations' as const, record })),
+    ...spreadsheets.map((record) => ({ kind: 'spreadsheet' as const, record })),
   ]
   return all.sort((a, b) => b.record.imported_at.localeCompare(a.record.imported_at) || b.record.id - a.record.id)
 }
 
+/** The accounts an import went into: one, or several for a spreadsheet. */
+export function importAccountIds(row: ImportRecord): number[] {
+  return row.kind === 'spreadsheet' ? row.record.account_ids : [row.record.account_id]
+}
+
 export interface HistoryFilter {
   account: number | null
-  kind: ImportKind | null
+  kind: HistoryKind | null
 }
 
 export function filterHistory(rows: ImportRecord[], filter: HistoryFilter): ImportRecord[] {
   return rows.filter(
-    (row) => (filter.account === null || row.record.account_id === filter.account) && (filter.kind === null || row.kind === filter.kind),
+    (row) =>
+      (filter.account === null || importAccountIds(row).includes(filter.account)) && (filter.kind === null || row.kind === filter.kind),
   )
 }

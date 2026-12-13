@@ -9,12 +9,14 @@ import { columnLetter, columnTitles, type ColumnMapping, type CsvDraftBase } fro
 // “Date”") above the file's own first lines. The roles depend on what the file holds, as `mapping`
 // says: bank rows (CASH_COLUMNS) or broker positions. Lines before the header sit behind "Change",
 // as they rarely need it. Cell text comes from the file and is rendered as plain text only. Without
-// rows (editing a saved layout), only the columns' roles show.
+// rows (editing a saved layout), only the columns' roles show. A workbook (XLSX) has no separator:
+// `noDelimiter` leaves that choice out.
 const props = defineProps<{
   modelValue: Draft
   mapping: ColumnMapping<Draft, Role>
   rows: string[][]
   columnCount: number
+  noDelimiter?: boolean
 }>()
 
 const emit = defineEmits<{ 'update:modelValue': [value: Draft] }>()
@@ -28,11 +30,15 @@ function update(patch: Partial<CsvDraftBase>) {
 const DELIMITER_NAMES = { ';': 'semicolon', ',': 'comma', '\t': 'tab', '|': 'pipe' } as const
 
 const groups = computed(() => [
-  {
-    key: 'delimiter' as const,
-    label: t('csv.delimiter'),
-    options: CSV_DELIMITERS.map((value) => ({ value, text: value === '\t' ? t('csv.delimiter_tab') : value, title: t(`csv.delimiter_${DELIMITER_NAMES[value]}`) })),
-  },
+  ...(props.noDelimiter
+    ? []
+    : [
+        {
+          key: 'delimiter' as const,
+          label: t('csv.delimiter'),
+          options: CSV_DELIMITERS.map((value) => ({ value, text: value === '\t' ? t('csv.delimiter_tab') : value, title: t(`csv.delimiter_${DELIMITER_NAMES[value]}`) })),
+        },
+      ]),
   {
     key: 'decimal_mark' as const,
     label: t('csv.decimalMark'),

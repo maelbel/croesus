@@ -1,6 +1,33 @@
 {
   "components": {
     "schemas": {
+      "AccountChoice": {
+        "description": "An account a spreadsheet can be imported into: one of the user's own.",
+        "properties": {
+          "currency": {
+            "$ref": "#/components/schemas/Currency"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "type": {
+            "$ref": "#/components/schemas/AccountType"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "type",
+          "currency"
+        ],
+        "title": "AccountChoice",
+        "type": "object"
+      },
       "AccountCreate": {
         "properties": {
           "currency": {
@@ -1363,6 +1390,38 @@
         "title": "Body_create_position_import_accounts__account_id__position_imports_post",
         "type": "object"
       },
+      "Body_create_valuation_import_valuation_imports_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          },
+          "layout": {
+            "description": "JSON ValuationLayout",
+            "title": "Layout",
+            "type": "string"
+          },
+          "remember_layout": {
+            "default": true,
+            "description": "Keep the layout for the next file",
+            "title": "Remember Layout",
+            "type": "boolean"
+          },
+          "update_existing": {
+            "default": true,
+            "description": "Also change the days that already have a different value",
+            "title": "Update Existing",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "file",
+          "layout"
+        ],
+        "title": "Body_create_valuation_import_valuation_imports_post",
+        "type": "object"
+      },
       "Body_inspect_import_cashflow_imports_inspect_post": {
         "properties": {
           "account_id": {
@@ -1464,6 +1523,50 @@
         "title": "Body_inspect_positions_accounts__account_id__position_imports_inspect_post",
         "type": "object"
       },
+      "Body_inspect_valuation_file_valuation_imports_inspect_post": {
+        "properties": {
+          "delimiter": {
+            "anyOf": [
+              {
+                "enum": [
+                  ";",
+                  ",",
+                  "\t",
+                  "|"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "CSV: split the rows with this separator instead",
+            "title": "Delimiter"
+          },
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          },
+          "sheet": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "XLSX: show this sheet instead",
+            "title": "Sheet"
+          }
+        },
+        "required": [
+          "file"
+        ],
+        "title": "Body_inspect_valuation_file_valuation_imports_inspect_post",
+        "type": "object"
+      },
       "Body_preview_import_cashflow_imports_preview_post": {
         "properties": {
           "account_id": {
@@ -1551,6 +1654,32 @@
           "file"
         ],
         "title": "Body_preview_positions_accounts__account_id__position_imports_preview_post",
+        "type": "object"
+      },
+      "Body_preview_valuation_import_valuation_imports_preview_post": {
+        "properties": {
+          "file": {
+            "contentMediaType": "application/octet-stream",
+            "title": "File",
+            "type": "string"
+          },
+          "layout": {
+            "description": "JSON ValuationLayout",
+            "title": "Layout",
+            "type": "string"
+          },
+          "update_existing": {
+            "default": true,
+            "description": "Also change the days that already have a different value",
+            "title": "Update Existing",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "file",
+          "layout"
+        ],
+        "title": "Body_preview_valuation_import_valuation_imports_preview_post",
         "type": "object"
       },
       "BudgetLineRead": {
@@ -7971,6 +8100,19 @@
         "title": "RejectedPosition",
         "type": "object"
       },
+      "RejectedValue": {
+        "properties": {
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "RejectedValue",
+        "type": "object"
+      },
       "RepaymentSet": {
         "properties": {
           "liability_id": {
@@ -9615,6 +9757,534 @@
         "title": "ValuationCreate",
         "type": "object"
       },
+      "ValuationFileInspection": {
+        "description": "What a file is and what it looks like, before choosing how to read it.",
+        "properties": {
+          "accounts": {
+            "description": "The accounts values can be imported into",
+            "items": {
+              "$ref": "#/components/schemas/AccountChoice"
+            },
+            "title": "Accounts",
+            "type": "array"
+          },
+          "column_count": {
+            "title": "Column Count",
+            "type": "integer"
+          },
+          "detected": {
+            "$ref": "#/components/schemas/ValuationLayoutDraft"
+          },
+          "format": {
+            "enum": [
+              "csv",
+              "xlsx"
+            ],
+            "title": "Format",
+            "type": "string"
+          },
+          "rows": {
+            "description": "The first lines, split into cells; dates as YYYY-MM-DD",
+            "items": {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            "title": "Rows",
+            "type": "array"
+          },
+          "saved_layout": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ValuationLayout"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "saved_layout_fits": {
+            "default": false,
+            "title": "Saved Layout Fits",
+            "type": "boolean"
+          },
+          "sheet": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "XLSX: the sheet shown",
+            "title": "Sheet"
+          },
+          "sheets": {
+            "description": "XLSX: every sheet's name",
+            "items": {
+              "type": "string"
+            },
+            "title": "Sheets",
+            "type": "array"
+          }
+        },
+        "required": [
+          "format",
+          "rows",
+          "column_count",
+          "detected",
+          "accounts"
+        ],
+        "title": "ValuationFileInspection",
+        "type": "object"
+      },
+      "ValuationImportPreview": {
+        "properties": {
+          "added_count": {
+            "title": "Added Count",
+            "type": "integer"
+          },
+          "changed_count": {
+            "title": "Changed Count",
+            "type": "integer"
+          },
+          "format": {
+            "enum": [
+              "csv",
+              "xlsx"
+            ],
+            "title": "Format",
+            "type": "string"
+          },
+          "labels": {
+            "description": "Every account name the file has, in the order found",
+            "items": {
+              "type": "string"
+            },
+            "title": "Labels",
+            "type": "array"
+          },
+          "rejected": {
+            "items": {
+              "$ref": "#/components/schemas/RejectedValue"
+            },
+            "title": "Rejected",
+            "type": "array"
+          },
+          "rejected_count": {
+            "title": "Rejected Count",
+            "type": "integer"
+          },
+          "sheet": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Sheet"
+          },
+          "skipped_count": {
+            "title": "Skipped Count",
+            "type": "integer"
+          },
+          "unchanged_count": {
+            "title": "Unchanged Count",
+            "type": "integer"
+          },
+          "unmapped": {
+            "description": "Account names that aren't mapped to an account or skipped",
+            "items": {
+              "type": "string"
+            },
+            "title": "Unmapped",
+            "type": "array"
+          },
+          "values": {
+            "items": {
+              "$ref": "#/components/schemas/ValueChange"
+            },
+            "title": "Values",
+            "type": "array"
+          }
+        },
+        "required": [
+          "format",
+          "sheet",
+          "labels",
+          "unmapped",
+          "added_count",
+          "changed_count",
+          "unchanged_count",
+          "skipped_count",
+          "rejected_count",
+          "values",
+          "rejected"
+        ],
+        "title": "ValuationImportPreview",
+        "type": "object"
+      },
+      "ValuationImportRead": {
+        "properties": {
+          "account_ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Account Ids",
+            "type": "array"
+          },
+          "added_count": {
+            "title": "Added Count",
+            "type": "integer"
+          },
+          "can_undo": {
+            "title": "Can Undo",
+            "type": "boolean"
+          },
+          "changed_count": {
+            "title": "Changed Count",
+            "type": "integer"
+          },
+          "file_name": {
+            "title": "File Name",
+            "type": "string"
+          },
+          "format": {
+            "title": "Format",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "imported_at": {
+            "format": "date-time",
+            "title": "Imported At",
+            "type": "string"
+          },
+          "rejected_count": {
+            "title": "Rejected Count",
+            "type": "integer"
+          },
+          "skipped_count": {
+            "title": "Skipped Count",
+            "type": "integer"
+          },
+          "unchanged_count": {
+            "title": "Unchanged Count",
+            "type": "integer"
+          },
+          "undone_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Undone At"
+          }
+        },
+        "required": [
+          "id",
+          "account_ids",
+          "file_name",
+          "format",
+          "added_count",
+          "changed_count",
+          "unchanged_count",
+          "skipped_count",
+          "rejected_count",
+          "imported_at",
+          "can_undo",
+          "undone_at"
+        ],
+        "title": "ValuationImportRead",
+        "type": "object"
+      },
+      "ValuationLayout": {
+        "description": "How to read a spreadsheet of valuations (#174). Columns are 0-based positions.\n\n- \"rows\": one row per value, with a date, an account and a value column (and an optional\n  currency column).\n- \"columns\": a date column, then one column per account, named in the header row.\n\n`accounts` maps each account as the file names it (the account column's text, or a column's\nheader) to one of the user's account ids, or to null to skip it. CSV files need a delimiter\nand a date format. In an XLSX file, real dates and numbers need neither; the date format and\ndecimal mark read those written as text.",
+        "properties": {
+          "account_column": {
+            "anyOf": [
+              {
+                "maximum": 200.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Column"
+          },
+          "accounts": {
+            "additionalProperties": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "maxProperties": 200,
+            "title": "Accounts",
+            "type": "object"
+          },
+          "currency_column": {
+            "anyOf": [
+              {
+                "maximum": 200.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency Column"
+          },
+          "date_column": {
+            "maximum": 200.0,
+            "minimum": 0.0,
+            "title": "Date Column",
+            "type": "integer"
+          },
+          "date_format": {
+            "anyOf": [
+              {
+                "enum": [
+                  "dd/mm/yyyy",
+                  "dd-mm-yyyy",
+                  "dd.mm.yyyy",
+                  "dd/mm/yy",
+                  "yyyy-mm-dd",
+                  "mm/dd/yyyy"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Format"
+          },
+          "decimal_mark": {
+            "default": ",",
+            "enum": [
+              ",",
+              "."
+            ],
+            "title": "Decimal Mark",
+            "type": "string"
+          },
+          "delimiter": {
+            "anyOf": [
+              {
+                "enum": [
+                  ";",
+                  ",",
+                  "\t",
+                  "|"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delimiter"
+          },
+          "has_header": {
+            "default": true,
+            "title": "Has Header",
+            "type": "boolean"
+          },
+          "shape": {
+            "enum": [
+              "rows",
+              "columns"
+            ],
+            "title": "Shape",
+            "type": "string"
+          },
+          "sheet": {
+            "anyOf": [
+              {
+                "maxLength": 255,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "XLSX: the sheet to read",
+            "title": "Sheet"
+          },
+          "skip_rows": {
+            "default": 0,
+            "description": "Lines before the header (or the data)",
+            "maximum": 50.0,
+            "minimum": 0.0,
+            "title": "Skip Rows",
+            "type": "integer"
+          },
+          "value_column": {
+            "anyOf": [
+              {
+                "maximum": 200.0,
+                "minimum": 0.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value Column"
+          }
+        },
+        "required": [
+          "shape",
+          "date_column"
+        ],
+        "title": "ValuationLayout",
+        "type": "object"
+      },
+      "ValuationLayoutDraft": {
+        "description": "Settings guessed from a file. Any of them may be missing: the user completes the layout.",
+        "properties": {
+          "account_column": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Account Column"
+          },
+          "currency_column": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Currency Column"
+          },
+          "date_column": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Column"
+          },
+          "date_format": {
+            "anyOf": [
+              {
+                "enum": [
+                  "dd/mm/yyyy",
+                  "dd-mm-yyyy",
+                  "dd.mm.yyyy",
+                  "dd/mm/yy",
+                  "yyyy-mm-dd",
+                  "mm/dd/yyyy"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Format"
+          },
+          "decimal_mark": {
+            "anyOf": [
+              {
+                "enum": [
+                  ",",
+                  "."
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decimal Mark"
+          },
+          "delimiter": {
+            "anyOf": [
+              {
+                "enum": [
+                  ";",
+                  ",",
+                  "\t",
+                  "|"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Delimiter"
+          },
+          "has_header": {
+            "default": true,
+            "title": "Has Header",
+            "type": "boolean"
+          },
+          "shape": {
+            "anyOf": [
+              {
+                "enum": [
+                  "rows",
+                  "columns"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Shape"
+          },
+          "skip_rows": {
+            "default": 0,
+            "title": "Skip Rows",
+            "type": "integer"
+          },
+          "value_column": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Value Column"
+          }
+        },
+        "title": "ValuationLayoutDraft",
+        "type": "object"
+      },
       "ValuationRead": {
         "properties": {
           "account_id": {
@@ -9709,6 +10379,80 @@
           }
         },
         "title": "ValuationUpdate",
+        "type": "object"
+      },
+      "ValueChange": {
+        "description": "One value read from the file, and what saving does with it.",
+        "properties": {
+          "account_id": {
+            "title": "Account Id",
+            "type": "integer"
+          },
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "file_value": {
+            "description": "The value as the file has it, before rounding",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "File Value",
+            "type": "string"
+          },
+          "previous_value": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The day's value it changes; null when added",
+            "title": "Previous Value"
+          },
+          "replaces_computed": {
+            "anyOf": [
+              {
+                "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The day's value calculated from holdings or transactions, which it takes precedence over",
+            "title": "Replaces Computed"
+          },
+          "status": {
+            "description": "skipped: it would change an existing value, and existing values are kept",
+            "enum": [
+              "added",
+              "changed",
+              "unchanged",
+              "skipped"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "value": {
+            "description": "The value saved, rounded to 2 decimals",
+            "pattern": "^(?!^[-+.]*$)[+-]?0*\\d*\\.?\\d*$",
+            "title": "Value",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "account_id",
+          "date",
+          "value",
+          "file_value",
+          "previous_value",
+          "replaces_computed"
+        ],
+        "title": "ValueChange",
         "type": "object"
       },
       "Widget": {
@@ -16222,6 +16966,192 @@
         "summary": "Get Pulse",
         "tags": [
           "pulse"
+        ]
+      }
+    },
+    "/valuation-imports": {
+      "get": {
+        "description": "The user's past spreadsheet imports, newest first, undone ones included.",
+        "operationId": "list_valuation_imports_valuation_imports_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ValuationImportRead"
+                  },
+                  "title": "Response List Valuation Imports Valuation Imports Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List Valuation Imports",
+        "tags": [
+          "valuation-imports"
+        ]
+      },
+      "post": {
+        "description": "Save the spreadsheet's values into the user's accounts. Every account name the file has\nmust be mapped to an account or skipped first.",
+        "operationId": "create_valuation_import_valuation_imports_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_create_valuation_import_valuation_imports_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValuationImportRead"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Create Valuation Import",
+        "tags": [
+          "valuation-imports"
+        ]
+      }
+    },
+    "/valuation-imports/inspect": {
+      "post": {
+        "description": "Whether the file is CSV or XLSX, its first lines split into cells, the settings Croesus\nguesses, the user's saved layout (if it still fits this file) and the accounts values can go\ninto: the user's own, never another member's shared one.",
+        "operationId": "inspect_valuation_file_valuation_imports_inspect_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_inspect_valuation_file_valuation_imports_inspect_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValuationFileInspection"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Inspect Valuation File",
+        "tags": [
+          "valuation-imports"
+        ]
+      }
+    },
+    "/valuation-imports/preview": {
+      "post": {
+        "description": "What importing the spreadsheet would save, without saving anything: each value added,\nchanged, unchanged or skipped, the account names still to map, and the values that can't be\nread, with the reason. The file isn't kept: send it again to confirm.",
+        "operationId": "preview_valuation_import_valuation_imports_preview_post",
+        "requestBody": {
+          "content": {
+            "multipart/form-data": {
+              "schema": {
+                "$ref": "#/components/schemas/Body_preview_valuation_import_valuation_imports_preview_post"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ValuationImportPreview"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Preview Valuation Import",
+        "tags": [
+          "valuation-imports"
+        ]
+      }
+    },
+    "/valuation-imports/{import_id}": {
+      "delete": {
+        "description": "Undo an import: the values it added go, those it changed get their value back, even if\nedited since. Only within 30 days, and not while a later import into one of the same accounts\nis still in place.",
+        "operationId": "undo_valuation_import_valuation_imports__import_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "import_id",
+            "required": true,
+            "schema": {
+              "title": "Import Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Undo Valuation Import",
+        "tags": [
+          "valuation-imports"
         ]
       }
     },

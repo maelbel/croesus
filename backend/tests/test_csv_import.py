@@ -161,6 +161,8 @@ class TestAmounts:
             ("12.3.4", "."),
             ("abc", ","),
             ("", ","),
+            ("EUR", ","),  # nothing left once the currency is taken off
+            ("-", ","),
         ],
     )
     def test_ambiguous_or_wrong_formats_are_refused(self, raw, mark):
