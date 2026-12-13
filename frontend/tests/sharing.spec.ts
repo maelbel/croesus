@@ -70,10 +70,14 @@ const MINE = account(1, 'Mine')
 const MY_SHARED = account(2, 'Joint', { shared: true })
 const BEAS = account(3, "Bea's", { shared: true, owner: BEA, read_only: true })
 
-/** Signed in as `sub`, in a household or not. */
+/** Signed in as `sub` with sign-in on, in a household or not, the household already loaded. */
 function signedIn(sub: string, inHousehold: boolean) {
-  useAuthStore().setToken(tokenFor(sub))
-  useHouseholdStore().household = inHousehold ? HOUSEHOLD : null
+  const auth = useAuthStore()
+  auth.authEnabled = true
+  auth.setToken(tokenFor(sub))
+  const householdStore = useHouseholdStore()
+  householdStore.household = inHousehold ? HOUSEHOLD : null
+  householdStore.loadedFor = auth.token
 }
 
 describe('sharing helpers', () => {
@@ -199,11 +203,11 @@ describe('requests that follow the switch', () => {
 
     mockedApi.get.mockClear()
     useScopeStore().choose('household')
-    await nextTick()
-    await Promise.resolve()
 
-    expect(mockedApi.get).toHaveBeenCalledWith(expect.stringMatching(/^\/dashboard\/net-worth\?currency=\w+&scope=household$/))
-    expect(mockedApi.get).toHaveBeenCalledWith(expect.stringMatching(/^\/dashboard\/net-worth\/history\?currency=\w+&scope=household$/))
+    await vi.waitFor(() => {
+      expect(mockedApi.get).toHaveBeenCalledWith(expect.stringMatching(/^\/dashboard\/net-worth\?currency=\w+&scope=household$/))
+      expect(mockedApi.get).toHaveBeenCalledWith(expect.stringMatching(/^\/dashboard\/net-worth\/history\?currency=\w+&scope=household$/))
+    })
   })
 
   it("keeps only the latest net worth, so a quick flip can't leave the other scope's total", async () => {
@@ -213,8 +217,9 @@ describe('requests that follow the switch', () => {
     const netWorth = useNetWorthStore()
 
     const first = netWorth.fetchAll() // Mine
+    await vi.waitFor(() => expect(answers).toHaveLength(2)) // Mine's two requests are in flight
     useScopeStore().choose('household')
-    await nextTick() // the watcher starts the Household fetch
+    await vi.waitFor(() => expect(answers).toHaveLength(4)) // the watcher starts the Household fetch
     answers.slice(2).forEach((answer) => answer(undefined))
     await new Promise((resolve) => setTimeout(resolve))
     answers.slice(0, 2).forEach((answer) => answer(undefined))
@@ -235,6 +240,102 @@ describe('requests that follow the switch', () => {
     expect(mockedApi.get).toHaveBeenCalledWith('/insights?scope=household')
     expect(mockedApi.get).toHaveBeenCalledWith('/insights/benchmark?scope=household&account_id=4')
     expect(insights.insights?.ceilings).toBeNull()
+  })
+})
+
+describe('the first scoped requests after a reload (#215)', () => {
+  const ZERO = { total_assets: 0, total_liabilities: 0, net_worth: 0 }
+  const netWorthCalls = () => mockedApi.get.mock.calls.map(([path]) => path as string).filter((path) => path.startsWith('/dashboard/net-worth'))
+
+  /** Signed in with sign-in on, Household saved from a previous visit, and `/household` answered
+   * only when the returned function is called: with a household, without one, or failing. */
+  function reloadedInHousehold() {
+    localStorage.setItem('croesus-scope:alex', 'household')
+    const auth = useAuthStore()
+    auth.authEnabled = true
+    auth.setToken(tokenFor('alex'))
+    let answer!: (household: Household | null | Error) => void
+    const household = new Promise<Household | null | Error>((resolve) => (answer = resolve))
+    mockedApi.get.mockImplementation(async (path: string) => {
+      if (path === '/household') {
+        const result = await household
+        if (result instanceof Error) throw result
+        return { household: result }
+      }
+      if (path.startsWith('/insights')) return { investments: { accounts: [] }, ceilings: null, wrappers: null }
+      return path.includes('history') ? [] : ZERO
+    })
+    const loadingHousehold = useHouseholdStore().fetch().catch(() => undefined)
+    return async (result: Household | null | Error) => {
+      answer(result)
+      await loadingHousehold
+    }
+  }
+
+  it('wait for the household, then ask once for Household', async () => {
+    const answerHousehold = reloadedInHousehold()
+    const loading = useNetWorthStore().fetchAll()
+    await new Promise((resolve) => setTimeout(resolve))
+    expect(netWorthCalls()).toEqual([])
+
+    await answerHousehold(HOUSEHOLD)
+    await loading
+    await new Promise((resolve) => setTimeout(resolve))
+
+    expect(netWorthCalls()).toEqual([
+      expect.stringMatching(/^\/dashboard\/net-worth\?currency=\w+&scope=household$/),
+      expect.stringMatching(/^\/dashboard\/net-worth\/history\?currency=\w+&scope=household$/),
+    ])
+  })
+
+  it('ask once for Mine when the login is in no household', async () => {
+    const answerHousehold = reloadedInHousehold()
+    const loading = useNetWorthStore().fetchAll()
+    await answerHousehold(null)
+    await loading
+    await new Promise((resolve) => setTimeout(resolve))
+
+    expect(netWorthCalls()).toEqual([expect.stringMatching(/scope=mine$/), expect.stringMatching(/scope=mine$/)])
+  })
+
+  it("ask once for Mine when /household fails, rather than waiting for ever", async () => {
+    const answerHousehold = reloadedInHousehold()
+    const loading = useNetWorthStore().fetchAll()
+    await answerHousehold(new Error('offline'))
+    await loading
+
+    expect(useScopeStore().ready).toBe(true)
+    expect(netWorthCalls()).toEqual([expect.stringMatching(/scope=mine$/), expect.stringMatching(/scope=mine$/)])
+  })
+
+  it("don't wait with sign-in off", async () => {
+    mockedApi.get.mockImplementation(async (path: string) => (path.includes('history') ? [] : ZERO))
+    await useNetWorthStore().fetchAll()
+
+    expect(netWorthCalls()).toEqual([expect.stringMatching(/scope=mine$/), expect.stringMatching(/scope=mine$/)])
+  })
+
+  it("don't trust the household another login loaded in this tab", async () => {
+    signedIn('alex', true)
+    useAuthStore().setToken(tokenFor('bea'))
+
+    expect(useScopeStore().ready).toBe(false)
+  })
+
+  it('Insights and the benchmark wait too, then ask once for Household', async () => {
+    const answerHousehold = reloadedInHousehold()
+    const insights = useInsightsStore()
+    const loading = Promise.all([insights.fetch(), insights.fetchBenchmark()])
+    await new Promise((resolve) => setTimeout(resolve))
+    expect(mockedApi.get.mock.calls.filter(([path]) => (path as string).startsWith('/insights'))).toEqual([])
+
+    await answerHousehold(HOUSEHOLD)
+    await loading
+
+    expect(mockedApi.get.mock.calls.map(([path]) => path).filter((path) => (path as string).startsWith('/insights'))).toEqual([
+      '/insights?scope=household',
+      '/insights/benchmark?scope=household',
+    ])
   })
 })
 

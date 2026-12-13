@@ -14,11 +14,21 @@ import type {
 /** Your household (#204): its members and pending invites, and joining one from an invite link. */
 export const useHouseholdStore = defineStore('household', () => {
   const household = ref<Household | null>(null)
-  const loaded = ref(false)
+  // The login whose household was last asked for, answered or not: until it's the current one,
+  // whether you're in a household isn't known (#215). undefined: never asked.
+  const loadedFor = ref<string | null | undefined>(undefined)
 
   async function fetch() {
-    household.value = (await api.get<HouseholdStatus>('/household')).household
-    loaded.value = true
+    const token = useAuthStore().token
+    try {
+      household.value = (await api.get<HouseholdStatus>('/household')).household
+    } catch (error) {
+      // A first answer that fails leaves no household rather than another login's.
+      if (loadedFor.value !== token) household.value = null
+      throw error
+    } finally {
+      loadedFor.value = token
+    }
   }
 
   /** A new invite's token, shown once; the household appears with your first invite. */
@@ -55,8 +65,8 @@ export const useHouseholdStore = defineStore('household', () => {
 
   async function joinWithThisLogin(token: string) {
     household.value = await api.post<Household>('/household/join/existing', { token })
-    loaded.value = true
+    loadedFor.value = useAuthStore().token
   }
 
-  return { household, loaded, fetch, invite, revoke, rename, remove, preview, join, joinWithThisLogin }
+  return { household, loadedFor, fetch, invite, revoke, rename, remove, preview, join, joinWithThisLogin }
 })

@@ -75,9 +75,8 @@ onMounted(async () => {
 })
 
 // Mine / Household (#206): the server works the figures out over the scope's accounts.
-watch(
-  () => scopeStore.scope,
-  () => insightsStore.fetch().catch((error) => toast.add({ title: t('insights.loadFailed'), description: errorMessage(error), color: 'rust' })),
+scopeStore.onChange(() =>
+  insightsStore.fetch().catch((error) => toast.add({ title: t('insights.loadFailed'), description: errorMessage(error), color: 'rust' })),
 )
 // Tax wrappers, their ceilings and the emergency fund are each person's own: Household leaves them out.
 const perPersonHidden = computed(() => insightsStore.insights?.ceilings === null)
