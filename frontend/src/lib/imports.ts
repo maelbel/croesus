@@ -3,9 +3,22 @@ import type { BankImport, CsvLayout, OperationCsvLayout, PositionCsvLayout } fro
 /** The file extensions the import accepts (the backend tells OFX from CSV by content). */
 export const IMPORT_EXTENSIONS = ['.ofx', '.qfx', '.csv', '.txt'] as const
 
-export function isImportFile(name: string): boolean {
+/** The extensions valuation history from a spreadsheet takes (#174). */
+export const SPREADSHEET_EXTENSIONS = ['.csv', '.txt', '.xlsx'] as const
+
+/** Whether `name` ends with one of `extensions`, whatever the case. */
+export function hasExtension(name: string, extensions: readonly string[]): boolean {
   const lower = name.toLowerCase()
-  return IMPORT_EXTENSIONS.some((extension) => lower.endsWith(extension))
+  return extensions.some((extension) => lower.endsWith(extension))
+}
+
+export function isImportFile(name: string): boolean {
+  return hasExtension(name, IMPORT_EXTENSIONS)
+}
+
+/** An Excel workbook: only valuation history from a spreadsheet reads it. */
+export function isWorkbook(name: string): boolean {
+  return hasExtension(name, ['.xlsx'])
 }
 
 /** "OFX 1", "OFX 2" or "CSV", from the stored format. */

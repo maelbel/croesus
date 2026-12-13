@@ -79,6 +79,13 @@ export const routes: RouteRecordRaw[] = [
     component: () => import('../pages/OperationImportPage.vue'),
     props: true,
   },
+  {
+    // Valuation history from a spreadsheet (#174), into several of your own accounts, in the same
+    // steps. Not tied to one account, unlike the imports above.
+    path: '/import/spreadsheet',
+    name: 'import-spreadsheet',
+    component: () => import('../pages/SpreadsheetImportPage.vue'),
+  },
   // Where imports used to start: their links still work.
   {
     path: '/accounts/:id/import-positions',

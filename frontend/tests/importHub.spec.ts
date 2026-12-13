@@ -3,10 +3,20 @@ import { createPinia, setActivePinia } from 'pinia'
 import { defineComponent } from 'vue'
 import { createMemoryHistory, createRouter, type RouteRecordRaw } from 'vue-router'
 import { api } from '../src/api/client'
-import type { Account, AppInfo, BankImport, OperationCsvLayout, OperationImport, PositionCsvLayout, PositionImport } from '../src/api/types'
+import type {
+  Account,
+  AppInfo,
+  BankImport,
+  OperationCsvLayout,
+  OperationImport,
+  PositionCsvLayout,
+  PositionImport,
+  ValuationImport,
+} from '../src/api/types'
 import { appForPath } from '../src/lib/apps'
 import {
   filterHistory,
+  importAccountIds,
   importableAccounts,
   importKindsFor,
   importPage,
@@ -50,6 +60,8 @@ const positions = (id: number, accountId: number, at: string) =>
   ({ id, account_id: accountId, imported_at: at, file_name: `positions-${id}.csv` }) as PositionImport
 const operations = (id: number, accountId: number, at: string) =>
   ({ id, account_id: accountId, imported_at: at, file_name: `history-${id}.csv`, new_count: 5 }) as OperationImport
+const spreadsheet = (id: number, accountIds: number[], at: string) =>
+  ({ id, account_ids: accountIds, imported_at: at, file_name: `values-${id}.xlsx` }) as ValuationImport
 
 describe('choosing the account and kind', () => {
   it('offers a bank file for a cash account, only while Cash flow is shown', () => {
@@ -109,6 +121,16 @@ describe('the history', () => {
     expect(filterHistory(rows, { account: 2, kind: 'bank' })).toEqual([])
     expect(filterHistory(rows, { account: null, kind: null })).toHaveLength(4)
   })
+
+  it('lists a spreadsheet import under each account it went into (#174)', () => {
+    const all = mergeHistory([bank(1, 1, '2026-12-01T10:00:00')], [], [], [spreadsheet(5, [1, 4], '2026-12-02T10:00:00')])
+    expect(all.map((row) => row.kind)).toEqual(['spreadsheet', 'bank'])
+    expect(all.map(importAccountIds)).toEqual([[1, 4], [1]])
+    expect(filterHistory(all, { account: 4, kind: null }).map((row) => row.kind)).toEqual(['spreadsheet'])
+    expect(filterHistory(all, { account: 1, kind: null })).toHaveLength(2)
+    expect(filterHistory(all, { account: null, kind: 'spreadsheet' }).map((row) => row.record.id)).toEqual([5])
+    expect(filterHistory(all, { account: 2, kind: 'spreadsheet' })).toEqual([])
+  })
 })
 
 describe('the store', () => {
@@ -121,7 +143,15 @@ describe('the store', () => {
     await useImportHubStore().fetchAll()
     const paths = mockedApi.get.mock.calls.map(([path]) => path)
     expect(paths).toEqual(
-      expect.arrayContaining(['/position-imports', '/operation-imports', '/position-csv-layouts', '/operation-csv-layouts', '/cashflow/imports', '/cashflow/csv-layouts']),
+      expect.arrayContaining([
+        '/position-imports',
+        '/operation-imports',
+        '/valuation-imports',
+        '/position-csv-layouts',
+        '/operation-csv-layouts',
+        '/cashflow/imports',
+        '/cashflow/csv-layouts',
+      ]),
     )
   })
 
@@ -148,13 +178,16 @@ describe('the store', () => {
     await hub.undo({ kind: 'bank', record: bank(7, 1, '2026-12-01') })
     await hub.undo({ kind: 'positions', record: positions(8, 2, '2026-12-01') })
     await hub.undo({ kind: 'operations', record: operations(9, 2, '2026-12-01') })
+    await hub.undo({ kind: 'spreadsheet', record: spreadsheet(10, [1, 2], '2026-12-01') })
     expect(mockedApi.delete.mock.calls.map(([path]) => path)).toEqual([
       '/cashflow/imports/7',
       '/accounts/2/position-imports/8',
       '/accounts/2/operation-imports/9',
+      '/valuation-imports/10',
     ])
     expect(mockedApi.get).toHaveBeenCalledWith('/position-imports')
     expect(mockedApi.get).toHaveBeenCalledWith('/operation-imports')
+    expect(mockedApi.get).toHaveBeenCalledWith('/valuation-imports')
   })
 })
 

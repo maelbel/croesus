@@ -77,7 +77,7 @@ def parse_number(raw: str, decimal_mark: str, what: str = "amount") -> Decimal:
         negative, value = True, value[1:-1].strip()
     if value.endswith("-"):
         negative, value = True, value[:-1].strip()
-    if value[:1] in "+-":
+    if value and value[0] in "+-":  # "EUR" or "-" alone leave nothing: refused below, not indexed
         negative, value = negative or value[0] == "-", value[1:].strip()
 
     thousands = "." if decimal_mark == "," else ","

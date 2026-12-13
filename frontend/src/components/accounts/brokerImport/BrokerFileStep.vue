@@ -5,8 +5,17 @@ import ImportDropZone from '../../cashflow/ImportDropZone.vue'
 
 // Step 1, File chosen, of importing a broker's file (positions, operations): the file, dropped or
 // chosen here. The account is the one whose page started the import. `dropTitle`, `dropHint` and
-// `hint` are already translated, as each kind of file says what it expects.
-defineProps<{ file: File | null; busy: boolean; error: string | null; dropTitle: string; dropHint: string; hint: string }>()
+// `hint` are already translated, as each kind of file says what it expects; `extensions`, the files
+// it takes (a spreadsheet's import uses it too, for XLSX).
+defineProps<{
+  file: File | null
+  busy: boolean
+  error: string | null
+  dropTitle: string
+  dropHint: string
+  hint: string
+  extensions?: readonly string[]
+}>()
 const emit = defineEmits<{ 'update:file': [file: File | null]; continue: []; cancel: [] }>()
 
 const { t } = useI18n()
@@ -14,7 +23,7 @@ const { t } = useI18n()
 
 <template>
   <div class="flex flex-col gap-6">
-    <ImportDropZone v-if="!file" :title="dropTitle" :hint="dropHint" @file="emit('update:file', $event)" />
+    <ImportDropZone v-if="!file" :title="dropTitle" :hint="dropHint" :extensions="extensions" @file="emit('update:file', $event)" />
     <section v-else :aria-label="t('importFlow.fileTitle')" class="neu-surface flex flex-wrap items-center gap-4 bg-default px-6 py-5">
       <span aria-hidden="true" class="flex size-12 flex-none items-center justify-center rounded-[14px] bg-accented text-primary">
         <UIcon name="i-lucide-file-text" class="size-5.5" />

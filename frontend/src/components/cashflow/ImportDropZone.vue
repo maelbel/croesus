@@ -2,12 +2,17 @@
 import { ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useToast } from '@nuxt/ui/composables'
-import { IMPORT_EXTENSIONS, isImportFile } from '../../lib/imports'
+import { hasExtension, IMPORT_EXTENSIONS } from '../../lib/imports'
 
 // "Drop a bank export here", as the Imports artboard draws it: drop a file on the card, or choose
 // one. Either way the file goes to the import (`file`), which previews it before anything is saved.
-// `title` and `hint` (already translated) replace the bank file's words, for another kind of file.
-const props = defineProps<{ title?: string; hint?: string }>()
+// `title` and `hint` (already translated) replace the bank file's words, for another kind of file;
+// `extensions`, the files it takes (OFX, QFX and CSV by default).
+const props = withDefaults(defineProps<{ title?: string; hint?: string; extensions?: readonly string[] }>(), {
+  title: undefined,
+  hint: undefined,
+  extensions: () => IMPORT_EXTENSIONS,
+})
 const emit = defineEmits<{ file: [file: File] }>()
 
 const { t } = useI18n()
@@ -17,7 +22,7 @@ const dragging = ref(false)
 
 function take(file: File | undefined) {
   if (!file) return
-  if (!isImportFile(file.name)) {
+  if (!hasExtension(file.name, props.extensions)) {
     toast.add({ title: t('imports.unsupportedFile', { file: file.name }), color: 'rust' })
     return
   }
@@ -54,6 +59,6 @@ function onPicked(event: Event) {
       <p class="mt-0.5 text-sm text-muted">{{ props.hint ?? t('imports.dropHint') }}</p>
     </div>
     <UButton class="min-h-11 rounded-full px-4.5 font-extrabold" @click="input?.click()">{{ t('imports.chooseFile') }}</UButton>
-    <input ref="input" type="file" :accept="IMPORT_EXTENSIONS.join(',')" class="sr-only" tabindex="-1" aria-hidden="true" @change="onPicked">
+    <input ref="input" type="file" :accept="props.extensions.join(',')" class="sr-only" tabindex="-1" aria-hidden="true" @change="onPicked">
   </section>
 </template>

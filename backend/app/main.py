@@ -63,6 +63,7 @@ from app.modules.wealth.routes import (
     liabilities,
     operation_imports,
     position_imports,
+    valuation_imports,
     valuations,
 )
 from app.modules.wealth.services.pricing import refresh_all_asset_prices
@@ -226,6 +227,7 @@ app.include_router(position_imports.router)
 app.include_router(operation_imports.router)
 app.include_router(position_imports.all_accounts_router)
 app.include_router(operation_imports.all_accounts_router)
+app.include_router(valuation_imports.router)
 app.include_router(derived_holdings.router)
 app.include_router(liabilities.router)
 app.include_router(envelopes.router)
