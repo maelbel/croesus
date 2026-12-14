@@ -39,9 +39,11 @@ def unpriced_holdings(db: Session, user_id: int) -> list[PulseItem]:
     ]
 
 
-def stale_valuations(db: Session, user_id: int, on: date) -> list[PulseItem]:
-    """Accounts whose latest value is more than 45 days old. Accounts never valued are left to
-    onboarding."""
+def stale_valuations(db: Session, user_id: int, on: date, after: timedelta = STALE_AFTER) -> list[PulseItem]:
+    """Accounts the user owns whose latest value is more than `after` old (Pulse: 45 days; the
+    stale valuation notification: the user's threshold). Accounts never valued are left to
+    onboarding. Only owned accounts, never ones shared with the user: their owner keeps them up to
+    date."""
     rows = (
         db.query(Account, func.max(Valuation.date))
         .join(Valuation, Valuation.account_id == Account.id)
@@ -54,7 +56,7 @@ def stale_valuations(db: Session, user_id: int, on: date) -> list[PulseItem]:
         PulseItem(f"stale_valuation:{account.id}", "stale_valuation", PulseLevel.HINT,
                   {**_account_params(account), "last_date": last, "days": (on - last).days})
         for account, last in rows
-        if on - last > STALE_AFTER
+        if on - last > after
     ]
 
 

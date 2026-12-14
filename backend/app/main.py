@@ -29,6 +29,9 @@ from app.modules.assistant.pulse import register_pulse as register_assistant_pul
 from app.modules.assistant.routes import assistant
 from app.modules.auth.routes import auth, household
 from app.modules.budget.manifest import MANIFESTS as BUDGET_APPS
+from app.modules.budget.notifications import (
+    register_notifications as register_envelopes_notifications,
+)
 from app.modules.budget.pulse import register_pulse as register_envelopes_pulse
 from app.modules.budget.routes import envelopes
 from app.modules.budget.routes import left_to_spend as budget_left_to_spend
@@ -54,6 +57,9 @@ from app.modules.pulse.manifest import MANIFESTS as PULSE_APPS
 from app.modules.pulse.routes import pulse
 from app.modules.system.routes import version
 from app.modules.wealth.manifest import MANIFESTS as WEALTH_APPS
+from app.modules.wealth.notifications import (
+    register_notifications as register_accounts_notifications,
+)
 from app.modules.wealth.pulse import register_pulse as register_accounts_pulse
 from app.modules.wealth.routes import (
     accounts,
@@ -68,8 +74,10 @@ from app.modules.wealth.routes import (
     valuations,
 )
 from app.modules.wealth.services.pricing import refresh_all_asset_prices
+from app.platform import notification_routes
 from app.platform import routes as apps
 from app.platform.apps import register_apps
+from app.platform.notifications import registered_senders, run_notifications
 
 logger = logging.getLogger(__name__)
 
@@ -157,6 +165,19 @@ def _refresh_asset_prices_job() -> None:
         db.close()
 
 
+def _notifications_job() -> None:
+    db = SessionLocal()
+    try:
+        # The instance's local time, naive: the weekly slot is in it.
+        sent = run_notifications(db, datetime.now(UTC).astimezone().replace(tzinfo=None))
+        if sent:
+            logger.info("Notifications: %d sent", len(sent))
+    except Exception:
+        logger.exception("Scheduled notifications failed")
+    finally:
+        db.close()
+
+
 scheduler = BackgroundScheduler()
 
 
@@ -172,6 +193,10 @@ async def lifespan(app: FastAPI):
             minutes=settings.price_refresh_interval_minutes,
             next_run_time=datetime.now(UTC),
         )
+    # Hourly, once a channel can send (#178); until then there's nothing to run.
+    if registered_senders():
+        scheduler.add_job(_notifications_job, "interval", hours=1, next_run_time=datetime.now(UTC))
+    if scheduler.get_jobs():
         scheduler.start()
     yield
     if scheduler.running:
@@ -239,6 +264,7 @@ app.include_router(dashboard_layout.router)
 app.include_router(fx.router)
 app.include_router(version.router)
 app.include_router(apps.router)
+app.include_router(notification_routes.router)
 app.include_router(cashflow_transactions.router)
 app.include_router(cashflow_imports.router)
 app.include_router(cashflow_categories.router)
@@ -258,6 +284,8 @@ register_envelopes_pulse()
 register_accounts_pulse()
 register_insights_pulse()
 register_assistant_pulse()
+register_envelopes_notifications()
+register_accounts_notifications()
 
 
 @app.get("/health")

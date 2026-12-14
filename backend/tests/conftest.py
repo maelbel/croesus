@@ -29,7 +29,8 @@ import app.modules.dashboard.models
 import app.modules.insights.models
 import app.modules.wealth.models
 import app.platform.apps
-import app.platform.links  # noqa: F401
+import app.platform.links
+import app.platform.notifications  # noqa: F401
 from app.core.config import get_settings
 from app.core.current_user import get_current_user
 from app.core.database import Base, get_db

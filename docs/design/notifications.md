@@ -148,12 +148,13 @@ notification_settings (Owned)
   (e-mail channel only) email str | null
 ```
 
-API, in the `system` module:
+API, on the platform beside Pulse (`app/platform/notification_routes.py`), since every app's rules
+share these settings:
 
-- `GET /api/notifications/settings`: the row, or the defaults if none.
-- `PUT /api/notifications/settings`: validates the values (day, hour, 30/60/90, scope `household`
+- `GET /notifications/settings`: the row, or the defaults if none.
+- `PUT /notifications/settings`: validates the values (day, hour, 30/60/90, scope `household`
   only when you're in one).
-- `POST /api/notifications/test`: sends a sample notification with no real figures, to check the
+- `POST /notifications/test` (with the channel): sends a sample notification with no real figures, to check the
   channel works. It's never logged.
 
 Frontend: a **Notifications** section in Settings, with one card per notification: a switch, its
