@@ -27,6 +27,9 @@ def main() -> None:
     data_dir.mkdir(parents=True, exist_ok=True)
     os.environ["DATABASE_URL"] = f"sqlite:///{data_dir / 'croesus.db'}"
     os.environ.setdefault("ASSISTANT_ENCRYPTION_KEY", _assistant_encryption_key(data_dir))
+    # The desktop app has desktop notifications, never e-mail (#178): not even from an SMTP_HOST left
+    # in the environment.
+    os.environ["SMTP_HOST"] = ""
 
     from alembic.config import Config
 

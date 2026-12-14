@@ -1,4 +1,6 @@
+from email.utils import parseaddr
 from functools import lru_cache
+from typing import Literal
 
 from cryptography.fernet import Fernet
 from pydantic import field_validator
@@ -62,6 +64,24 @@ class Settings(BaseSettings):
     # but refuses to store one.
     assistant_encryption_key: str | None = None
 
+    # E-mail notifications (#178, docs/design/notifications.md Decision 8). The channel is on once
+    # both smtp_host and smtp_from are set; a self-hosted server only, never the desktop app.
+    smtp_host: str | None = None
+    smtp_port: int = 587
+    smtp_security: Literal["starttls", "ssl", "none"] = "starttls"
+    smtp_username: str | None = None
+    smtp_password: str | None = None
+    smtp_from: str | None = None
+
+    @field_validator("smtp_from")
+    @classmethod
+    def _check_smtp_from(cls, value: str | None) -> str | None:
+        if not value:
+            return None
+        if "@" not in parseaddr(value)[1]:
+            raise ValueError('SMTP_FROM must be an e-mail address, e.g. "Croesus <croesus@example.com>"')
+        return value
+
     @field_validator("assistant_encryption_key")
     @classmethod
     def _check_assistant_encryption_key(cls, value: str | None) -> str | None:
@@ -85,6 +105,10 @@ class Settings(BaseSettings):
         return bool(
             self.oidc_issuer and self.oidc_client_id and self.oidc_client_secret and self.oidc_redirect_uri
         )
+
+    @property
+    def smtp_enabled(self) -> bool:
+        return bool(self.smtp_host and self.smtp_from)
 
     @property
     def auth_enabled(self) -> bool:

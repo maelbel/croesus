@@ -3064,6 +3064,55 @@
         "title": "DerivedHoldingsPreview",
         "type": "object"
       },
+      "EmailAddress": {
+        "properties": {
+          "email": {
+            "description": "Where e-mail notifications go, once confirmed",
+            "maxLength": 254,
+            "title": "Email",
+            "type": "string"
+          },
+          "language": {
+            "$ref": "#/components/schemas/Lang",
+            "default": "en",
+            "description": "The e-mails' language: the app's when the address is saved"
+          }
+        },
+        "required": [
+          "email"
+        ],
+        "title": "EmailAddress",
+        "type": "object"
+      },
+      "EmailCode": {
+        "properties": {
+          "code": {
+            "description": "The 6-digit code e-mailed to the address",
+            "pattern": "^\\d{6}$",
+            "title": "Code",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code"
+        ],
+        "title": "EmailCode",
+        "type": "object"
+      },
+      "EmailSaved": {
+        "properties": {
+          "code_sent": {
+            "description": "False when only the language of a confirmed address changed",
+            "title": "Code Sent",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "code_sent"
+        ],
+        "title": "EmailSaved",
+        "type": "object"
+      },
       "EnvelopeCreate": {
         "properties": {
           "category_ids": {
@@ -5311,12 +5360,37 @@
       "NotificationSettingsRead": {
         "properties": {
           "channels": {
-            "description": "The channels that can send. Empty: nothing is sent yet, but the choices are kept",
+            "description": "The channels that can reach you now. Empty: nothing is sent yet, but the choices are kept",
             "items": {
               "type": "string"
             },
             "title": "Channels",
             "type": "array"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Your address for e-mail notifications, confirmed or not",
+            "title": "Email"
+          },
+          "email_available": {
+            "description": "Whether this server can send e-mail (its admin configured SMTP)",
+            "title": "Email Available",
+            "type": "boolean"
+          },
+          "email_confirmed": {
+            "description": "Nothing is sent to the address until it's confirmed",
+            "title": "Email Confirmed",
+            "type": "boolean"
+          },
+          "email_language": {
+            "$ref": "#/components/schemas/Lang"
           },
           "envelope_overspent_enabled": {
             "default": false,
@@ -5366,7 +5440,11 @@
           }
         },
         "required": [
-          "channels"
+          "channels",
+          "email_available",
+          "email",
+          "email_confirmed",
+          "email_language"
         ],
         "title": "NotificationSettingsRead",
         "type": "object"
@@ -17107,6 +17185,96 @@
         "summary": "Delete Balance",
         "tags": [
           "liabilities"
+        ]
+      }
+    },
+    "/notifications/email": {
+      "delete": {
+        "description": "Deletes your address: no more e-mail.",
+        "operationId": "remove_email_address_notifications_email_delete",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Remove Email Address",
+        "tags": [
+          "notifications"
+        ]
+      },
+      "put": {
+        "description": "Saves your address. A new one (or one not confirmed yet) gets a 6-digit code to confirm it,\nand nothing else goes to it until then; a confirmed one only changes language.",
+        "operationId": "save_email_address_notifications_email_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailAddress"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmailSaved"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save Email Address",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/notifications/email/confirm": {
+      "post": {
+        "description": "Confirms your address with the code e-mailed to it. Detail: no_code, expired, wrong_code or\ntoo_many_attempts (the code is then wiped: ask for a new one).",
+        "operationId": "confirm_email_address_notifications_email_confirm_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmailCode"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Confirm Email Address",
+        "tags": [
+          "notifications"
         ]
       }
     },

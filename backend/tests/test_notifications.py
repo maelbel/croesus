@@ -46,10 +46,14 @@ TODAY = NOW.date()
 
 
 class FakeSender:
-    def __init__(self, channel: str = "fake", fail: bool = False) -> None:
+    def __init__(self, channel: str = "fake", fail: bool = False, available: bool = True) -> None:
         self.channel = channel
         self.fail = fail
+        self.available = available
         self.sent: list[tuple[int, Notification, Headline]] = []
+
+    def available_for(self, db, user: User) -> bool:
+        return self.available
 
     def send(self, db, user: User, notification: Notification, headline: Headline) -> None:
         if self.fail:
@@ -137,6 +141,7 @@ class TestNothingUnlessSwitchedOn:
             "weekly_summary_enabled": False, "weekly_summary_day": 0, "weekly_summary_hour": 8,
             "weekly_summary_scope": "mine", "envelope_overspent_enabled": False,
             "stale_valuation_enabled": False, "stale_valuation_days": 60, "channels": [],
+            "email_available": False, "email": None, "email_confirmed": False, "email_language": "en",
         }
 
     def test_each_switch_sends_only_its_own_kind(self, env, sender, everything_due):
@@ -360,6 +365,16 @@ class TestSending:
         _run(env, None, NOW + timedelta(hours=1), senders=[mail, desktop])
         assert (len(mail.sent), len(desktop.sent)) == (1, 1)
 
+    def test_a_channel_that_cant_reach_the_user_sends_and_logs_nothing_until_it_can(self, env):
+        _account(env, env.alice.id, "Livret", {_days_ago(70): "100"})
+        _switch_on(env, env.alice.id, stale_valuation_enabled=True)
+        mail = FakeSender("email", available=False)
+        assert _run(env, mail) == []
+        with env.db() as db:
+            assert db.query(NotificationLog).count() == 0
+        mail.available = True
+        assert len(_run(env, mail, NOW + timedelta(hours=1))) == 1
+
     def test_old_log_rows_are_pruned(self, env, sender):
         with env.db() as db:
             db.add(NotificationLog(user_id=env.alice.id, kind="stale_valuation", key="old", channel="fake",
@@ -423,8 +438,10 @@ class TestSettingsApi:
         body = {"weekly_summary_enabled": True, "weekly_summary_day": 4, "weekly_summary_hour": 19,
                 "weekly_summary_scope": "mine", "envelope_overspent_enabled": False,
                 "stale_valuation_enabled": True, "stale_valuation_days": 90}
-        assert env.client.put("/notifications/settings", json=body).json() == {**body, "channels": []}
-        assert env.client.get("/notifications/settings").json() == {**body, "channels": []}
+        read = {**body, "channels": [], "email_available": False, "email": None, "email_confirmed": False,
+                "email_language": "en"}
+        assert env.client.put("/notifications/settings", json=body).json() == read
+        assert env.client.get("/notifications/settings").json() == read
 
     @pytest.mark.parametrize("change", [
         {"weekly_summary_day": 7}, {"weekly_summary_hour": 24}, {"weekly_summary_hour": -1},
@@ -440,8 +457,8 @@ class TestSettingsApi:
         _household(env, env.alice, bea)
         assert env.client.put("/notifications/settings", json={"weekly_summary_scope": "household"}).status_code == 200
 
-    def test_channels_lists_the_registered_senders(self, env, monkeypatch):
-        monkeypatch.setattr(notifications, "_senders", [FakeSender("email")])
+    def test_channels_lists_the_senders_that_can_reach_you(self, env, monkeypatch):
+        monkeypatch.setattr(notifications, "_senders", [FakeSender("email"), FakeSender("sms", available=False)])
         assert env.client.get("/notifications/settings").json()["channels"] == ["email"]
         # Read-only: a PUT carrying it changes nothing.
         body = env.client.put("/notifications/settings", json={"channels": ["desktop"]}).json()
