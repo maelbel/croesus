@@ -1462,8 +1462,20 @@ export interface NotificationSettings {
   envelope_overspent_enabled: boolean
   stale_valuation_enabled: boolean
   stale_valuation_days: 30 | 60 | 90
-  /** Read-only: the channels that can send. Empty: nothing is sent yet, but the choices are kept. */
+  /** Read-only: the channels that can reach you now. Empty: nothing is sent yet, but the choices are kept. */
   channels: string[]
+  /** Read-only: whether the server can send e-mail (its admin configured SMTP). */
+  email_available: boolean
+  /** Read-only here (set through /notifications/email): your address, confirmed or not. */
+  email: string | null
+  /** Read-only: nothing is e-mailed until the address is confirmed with its code. */
+  email_confirmed: boolean
+  email_language: 'en' | 'fr'
+}
+
+/** PUT /notifications/email: false when only a confirmed address's language changed. */
+export interface EmailSaved {
+  code_sent: boolean
 }
 
 /** GET /notifications/outbox (#178): a desktop notification to show. Its params never hold an amount. */

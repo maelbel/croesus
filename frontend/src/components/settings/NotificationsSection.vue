@@ -4,17 +4,21 @@ import { isTauri } from '@tauri-apps/api/core'
 import { useI18n } from 'vue-i18n'
 import { useToast } from '@nuxt/ui/composables'
 import { api } from '../../api/client'
-import type { NotificationSettings } from '../../api/types'
 import { useDesktopNotifications } from '../../composables/useDesktopNotifications'
+import NotificationsEmailCard from './NotificationsEmailCard.vue'
 import { useAppsStore } from '../../stores/apps'
 import { useNotificationsStore } from '../../stores/notifications'
 import { useScopeStore } from '../../stores/scope'
 import {
   ENVELOPES_APP_ID,
+  type Editable,
   STALE_THRESHOLDS,
+  emailState,
   hourOptions,
   noChannel,
+  noChannelKey,
   showsDesktopControls,
+  showsTestButton,
   showsSummaryScope,
   switchesOn,
   toggleSummary,
@@ -35,6 +39,7 @@ const saving = ref(false)
 const inDesktopApp = isTauri()
 const desktopControls = computed(() => store.settings !== null && showsDesktopControls(store.settings, inDesktopApp))
 const blocked = computed(() => desktopControls.value && desktopNotifications.permission.value === 'denied')
+const testButton = computed(() => store.settings !== null && showsTestButton(store.settings, inDesktopApp))
 const testing = ref(false)
 
 onMounted(async () => {
@@ -52,8 +57,9 @@ async function sendTest() {
   testing.value = true
   try {
     await api.post('/notifications/test', {})
-    await desktopNotifications.checkNow()
-    if (desktopNotifications.permission.value !== 'denied') toast.add({ title: t('notifications.testSent') })
+    // Desktop: show it now rather than at the next outbox check. E-mail needs nothing more.
+    if (desktopControls.value) await desktopNotifications.checkNow()
+    if (!blocked.value) toast.add({ title: t('notifications.testSent') })
   } catch {
     toast.add({ title: t('notifications.testFailed'), color: 'rust' })
   } finally {
@@ -71,7 +77,7 @@ const scopes = computed(() => [
 ])
 const envelopesShown = computed(() => !appsStore.hiddenAppIds.has(ENVELOPES_APP_ID))
 
-async function save(change: Partial<Omit<NotificationSettings, 'channels'>>) {
+async function save(change: Partial<Editable>) {
   saving.value = true
   if (desktopControls.value && switchesOn(change)) desktopNotifications.askPermission().catch(() => undefined)
   try {
@@ -97,7 +103,7 @@ async function save(change: Partial<Omit<NotificationSettings, 'channels'>>) {
         data-testid="no-channel"
       >
         <UIcon name="i-lucide-bell-off" class="mt-0.5 size-5 flex-none text-muted" />
-        <span>{{ t('notifications.noChannel') }}</span>
+        <span>{{ t(noChannelKey(settings)) }}</span>
       </div>
 
       <div
@@ -108,6 +114,8 @@ async function save(change: Partial<Omit<NotificationSettings, 'channels'>>) {
         <UIcon name="i-lucide-bell-off" class="mt-0.5 size-5 flex-none text-rust" />
         <span>{{ t('notifications.blocked') }}</span>
       </div>
+
+      <NotificationsEmailCard v-if="emailState(settings) !== 'unavailable'" :settings="settings" />
 
       <div class="neu-surface flex flex-col gap-4 bg-default p-5">
         <div class="flex items-center gap-3.5">
@@ -192,7 +200,7 @@ async function save(change: Partial<Omit<NotificationSettings, 'channels'>>) {
           />
         </UFormField>
       </div>
-      <div v-if="desktopControls">
+      <div v-if="testButton">
         <UButton icon="i-lucide-bell-ring" color="neutral" variant="outline" :loading="testing" @click="sendTest">
           {{ t('notifications.sendTest') }}
         </UButton>
