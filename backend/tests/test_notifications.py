@@ -24,6 +24,7 @@ from app.modules.wealth.models import (
     LiabilityType,
     Valuation,
 )
+from app.platform import notifications
 from app.platform.notifications import (
     Headline,
     Notification,
@@ -129,7 +130,7 @@ class TestNothingUnlessSwitchedOn:
         assert body == {
             "weekly_summary_enabled": False, "weekly_summary_day": 0, "weekly_summary_hour": 8,
             "weekly_summary_scope": "mine", "envelope_overspent_enabled": False,
-            "stale_valuation_enabled": False, "stale_valuation_days": 60,
+            "stale_valuation_enabled": False, "stale_valuation_days": 60, "channels": [],
         }
 
     def test_each_switch_sends_only_its_own_kind(self, env, sender, everything_due):
@@ -416,8 +417,8 @@ class TestSettingsApi:
         body = {"weekly_summary_enabled": True, "weekly_summary_day": 4, "weekly_summary_hour": 19,
                 "weekly_summary_scope": "mine", "envelope_overspent_enabled": False,
                 "stale_valuation_enabled": True, "stale_valuation_days": 90}
-        assert env.client.put("/notifications/settings", json=body).json() == body
-        assert env.client.get("/notifications/settings").json() == body
+        assert env.client.put("/notifications/settings", json=body).json() == {**body, "channels": []}
+        assert env.client.get("/notifications/settings").json() == {**body, "channels": []}
 
     @pytest.mark.parametrize("change", [
         {"weekly_summary_day": 7}, {"weekly_summary_hour": 24}, {"weekly_summary_hour": -1},
@@ -432,6 +433,13 @@ class TestSettingsApi:
         bea = env.api.create_user("bea")
         _household(env, env.alice, bea)
         assert env.client.put("/notifications/settings", json={"weekly_summary_scope": "household"}).status_code == 200
+
+    def test_channels_lists_the_registered_senders(self, env, monkeypatch):
+        monkeypatch.setattr(notifications, "_senders", [FakeSender("email")])
+        assert env.client.get("/notifications/settings").json()["channels"] == ["email"]
+        # Read-only: a PUT carrying it changes nothing.
+        body = env.client.put("/notifications/settings", json={"channels": ["desktop"]}).json()
+        assert body["channels"] == ["email"]
 
     def test_each_user_has_their_own(self, env):
         env.client.put("/notifications/settings", json={"stale_valuation_enabled": True})
