@@ -24,7 +24,13 @@ from app.modules.wealth.models import (
     LiabilityType,
     Valuation,
 )
+from app.platform import desktop_notifications as desktop
 from app.platform import notifications
+from app.platform.desktop_notifications import (
+    DesktopSender,
+    NotificationOutbox,
+    desktop_params,
+)
 from app.platform.notifications import (
     Headline,
     Notification,
@@ -45,7 +51,7 @@ class FakeSender:
         self.fail = fail
         self.sent: list[tuple[int, Notification, Headline]] = []
 
-    def send(self, user: User, notification: Notification, headline: Headline) -> None:
+    def send(self, db, user: User, notification: Notification, headline: Headline) -> None:
         if self.fail:
             raise ConnectionError("channel down")
         self.sent.append((user.id, notification, headline))
@@ -399,7 +405,7 @@ def test_no_headline_holds_an_amount(env, sender):
 
     _run(env, sender)
 
-    assert {n.kind for _, n, _ in sender.sent} == set(NotificationKind)
+    assert {n.kind for _, n, _ in sender.sent} == set(NotificationKind) - {NotificationKind.TEST}
     for _, notification, headline in sender.sent:
         amounts = _amounts(notification.params)
         if notification.kind != NotificationKind.STALE_VALUATION:  # it carries no amount at all
@@ -450,3 +456,118 @@ class TestSettingsApi:
         env.api.act_as(env.alice)
         body = env.client.get("/notifications/settings").json()
         assert (body["stale_valuation_enabled"], body["weekly_summary_enabled"]) == (True, False)
+
+
+# --- The desktop channel ---
+
+
+@pytest.fixture
+def desktop_channel(monkeypatch):
+    """The desktop app's channel, as desktop_main registers it."""
+    monkeypatch.setattr(notifications, "_senders", [DesktopSender()])
+    return DesktopSender()
+
+
+def _outbox(env, user_id: int | None = None) -> list[NotificationOutbox]:
+    with env.db() as db:
+        query = db.query(NotificationOutbox)
+        if user_id is not None:
+            query = query.filter_by(user_id=user_id)
+        return query.order_by(NotificationOutbox.id).all()
+
+
+class TestDesktopChannel:
+    def test_a_notification_waits_in_the_outbox_once(self, env, desktop_channel):
+        account = _account(env, env.alice.id, "Livret", {_days_ago(70): "100"})
+        _switch_on(env, env.alice.id, stale_valuation_enabled=True)
+        assert [s.channel for s in _run(env, None, senders=[desktop_channel])] == ["desktop"]
+        _run(env, None, NOW + timedelta(hours=1), senders=[desktop_channel])
+        [item] = _outbox(env)
+        assert (item.kind, item.params, item.shown_at) == (
+            "stale_valuation", {"account_id": account, "account_name": "Livret", "threshold": 60}, None)
+
+    def test_the_outbox_never_holds_an_amount(self, env, desktop_channel):
+        _account(env, env.alice.id, "Livret", {_days_ago(70): "1234.56"})
+        _account(env, env.alice.id, "PEA", {date(2026, 10, 1): "9876.54", date(2026, 11, 3): "10432.10"})
+        client = env.client
+        categories = {c["key"]: c["id"] for c in client.get("/cashflow/categories").json()}
+        account = client.post("/accounts", json={"name": "Courant", "type": "checking"}).json()["id"]
+        client.post("/envelopes", json={"name": "Restaurants", "target_amount": "150.00",
+                                        "category_ids": [categories["food.restaurants"]]})
+        client.post("/cashflow/transactions", json={"account_id": account, "date": "2026-11-02", "amount": "-192.10",
+                                                    "label": "CB", "category_id": categories["food.restaurants"]})
+        _switch_on(env, env.alice.id, weekly_summary_enabled=True, envelope_overspent_enabled=True,
+                   stale_valuation_enabled=True)
+        spy = FakeSender()
+        _run(env, None, senders=[spy, desktop_channel])
+
+        items = _outbox(env)
+        assert {i.kind for i in items} == {"weekly_summary", "envelope_overspent", "stale_valuation"}
+        amounts = set().union(*(_amounts(n.params) for _, n, _ in spy.sent))
+        for item in items:
+            text = repr(item.params)
+            assert not any(amount in text for amount in amounts), item.kind
+            assert not any(isinstance(v, (Decimal, float)) for v in item.params.values()), item.kind
+
+    def test_the_weekly_summary_says_direction_and_percent(self):
+        def summary(net_worth, week, month):
+            return desktop_params(Notification("k", NotificationKind.WEEKLY_SUMMARY, {
+                "scope": "mine", "currency": "EUR", "net_worth": Decimal(net_worth), "week_change": Decimal(week),
+                "month_change": Decimal(month), "moves": []}))
+
+        assert summary(7960, 260, 250) == {"scope": "mine", "week_direction": "up", "week_percent": "3.4",
+                                           "month_direction": "up", "month_percent": "3.2"}
+        down = summary(900, -100, 0)
+        assert (down["week_direction"], down["week_percent"]) == ("down", "-10.0")
+        assert (down["month_direction"], down["month_percent"]) == ("flat", "0.0")
+        # From zero or below, a percentage means nothing: the direction alone.
+        assert summary(50, 100, 0)["week_percent"] is None
+
+    def test_the_settings_list_the_channel(self, env, desktop_channel):
+        assert env.client.get("/notifications/settings").json()["channels"] == ["desktop"]
+
+
+class TestOutboxApi:
+    @pytest.fixture
+    def items(self, env):
+        bob = env.api.create_user("bob")
+        with env.db() as db:
+            rows = [NotificationOutbox(user_id=uid, kind="test", params={}, created_at=desktop.utcnow())
+                    for uid in (env.alice.id, env.alice.id, bob.id)]
+            db.add_all(rows)
+            db.commit()
+            return SimpleNamespace(bob=bob, alice_ids=[rows[0].id, rows[1].id], bob_id=rows[2].id)
+
+    def test_lists_only_your_items_not_shown(self, env, items):
+        assert [i["id"] for i in env.client.get("/notifications/outbox").json()] == items.alice_ids
+
+    def test_shown_items_are_not_listed_again(self, env, items):
+        assert env.client.post("/notifications/outbox/shown", json={"ids": items.alice_ids[:1]}).status_code == 204
+        assert [i["id"] for i in env.client.get("/notifications/outbox").json()] == items.alice_ids[1:]
+
+    def test_another_users_items_cant_be_marked(self, env, items):
+        env.client.post("/notifications/outbox/shown", json={"ids": [items.bob_id]})
+        assert [i["id"] for i in env.api.act_as(items.bob).get("/notifications/outbox").json()] == [items.bob_id]
+
+    def test_old_items_go(self, env, items, monkeypatch):
+        env.client.post("/notifications/outbox/shown", json={"ids": items.alice_ids[:1]})
+        later = desktop.utcnow() + timedelta(days=8)
+        monkeypatch.setattr(desktop, "utcnow", lambda: later)
+        assert env.client.get("/notifications/outbox").json() == []  # unshown for over 7 days
+        assert len(_outbox(env, env.alice.id)) == 1  # shown 8 days ago: kept for 30
+        monkeypatch.setattr(desktop, "utcnow", lambda: later + timedelta(days=30))
+        env.client.get("/notifications/outbox")
+        assert _outbox(env, env.alice.id) == []
+
+
+class TestSendATest:
+    def test_needs_a_channel(self, env):
+        assert env.client.post("/notifications/test").status_code == 409
+
+    def test_queues_a_sample_and_is_never_logged(self, env, desktop_channel):
+        for _ in range(2):
+            assert env.client.post("/notifications/test").json() == {"channels": ["desktop"]}
+        assert [(i["kind"], i["params"]) for i in env.client.get("/notifications/outbox").json()] == [
+            ("test", {}), ("test", {})]
+        with env.db() as db:
+            assert db.query(NotificationLog).count() == 0

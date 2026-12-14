@@ -1,6 +1,6 @@
 # Design: notifications (weekly summary, overspent envelopes, stale valuations)
 
-Status: accepted, except the channel and the e-mail address source (see Decisions and Open
+Status: accepted; desktop notifications built, e-mail still open (see Decisions and Open
 questions). Tracks #178. Builds on Pulse
 (`app/platform/pulse.py`) and household sharing (#205, #206).
 
@@ -248,9 +248,23 @@ Proposed split, merged in this order:
 3. **Overspent envelope:** once per envelope per month.
 4. **Stale valuation threshold:** 60 days by default once switched on (30/60/90). Pulse keeps its
    fixed 45 days: changing it is out of scope.
+5. **Desktop notifications first.** The backend can't show anything on the desktop, so the desktop
+   sender puts each notification in an outbox (`notification_outbox`, kind and amount-free params);
+   the desktop app reads it when it starts and every 5 minutes, shows each item with Tauri's
+   notification plugin in the app's language, and marks it shown. Unshown items wait 7 days (the
+   system blocking notifications, the app closed), shown ones are pruned after 30. Only the desktop
+   sidecar registers the sender (`desktop_main.py`), so a self-hosted server still has no channel.
+   The system's permission is asked for when a notification is first switched on, never at launch.
+6. **The weekly summary on desktop** says which way net worth moved and by what percentage, over
+   the week and the month ("up 3.4% this week, down 1% this month"), never an amount. A percentage
+   from zero or below is left out.
+7. **A desktop app connected to a remote server** gets no desktop notifications for now: the server
+   would have to know which users have a desktop app before offering the channel. The outbox doesn't
+   stand in the way of adding it later.
 
 ## Open questions
 
-1. **Channel:** e-mail, desktop notifications, or both (see 1)?
+1. **E-mail too?** Desktop notifications are built (Decision 5); whether to add e-mail for
+   self-hosted servers is still open.
 2. **E-mail address source** (if e-mail): typed in Settings, or taken from the OIDC `email` claim
    when there is one?

@@ -13,6 +13,7 @@ import app.modules.dashboard.models
 import app.modules.insights.models
 import app.modules.wealth.models
 import app.platform.apps
+import app.platform.desktop_notifications
 import app.platform.links
 import app.platform.notifications  # noqa: F401
 from alembic import context

@@ -1,8 +1,11 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { isTauri } from '@tauri-apps/api/core'
 import { useI18n } from 'vue-i18n'
 import { useToast } from '@nuxt/ui/composables'
+import { api } from '../../api/client'
 import type { NotificationSettings } from '../../api/types'
+import { useDesktopNotifications } from '../../composables/useDesktopNotifications'
 import { useAppsStore } from '../../stores/apps'
 import { useNotificationsStore } from '../../stores/notifications'
 import { useScopeStore } from '../../stores/scope'
@@ -11,7 +14,9 @@ import {
   STALE_THRESHOLDS,
   hourOptions,
   noChannel,
+  showsDesktopControls,
   showsSummaryScope,
+  switchesOn,
   toggleSummary,
   weekdayOptions,
 } from '../../lib/notifications'
@@ -21,18 +26,40 @@ const toast = useToast()
 const store = useNotificationsStore()
 const scopeStore = useScopeStore()
 const appsStore = useAppsStore()
+const desktopNotifications = useDesktopNotifications()
 
 const loadFailed = ref(false)
 // A change waiting on the server: nothing can be changed again meanwhile.
 const saving = ref(false)
+
+const inDesktopApp = isTauri()
+const desktopControls = computed(() => store.settings !== null && showsDesktopControls(store.settings, inDesktopApp))
+const blocked = computed(() => desktopControls.value && desktopNotifications.permission.value === 'denied')
+const testing = ref(false)
 
 onMounted(async () => {
   try {
     await store.fetch()
   } catch {
     loadFailed.value = true
+    return
   }
+  // Reads whether the system allows notifications, without asking: that waits for a switch.
+  if (desktopControls.value) desktopNotifications.readPermission().catch(() => undefined)
 })
+
+async function sendTest() {
+  testing.value = true
+  try {
+    await api.post('/notifications/test', {})
+    await desktopNotifications.checkNow()
+    if (desktopNotifications.permission.value !== 'denied') toast.add({ title: t('notifications.testSent') })
+  } catch {
+    toast.add({ title: t('notifications.testFailed'), color: 'rust' })
+  } finally {
+    testing.value = false
+  }
+}
 
 const settings = computed(() => store.settings)
 const days = computed(() => weekdayOptions(locale.value))
@@ -46,6 +73,7 @@ const envelopesShown = computed(() => !appsStore.hiddenAppIds.has(ENVELOPES_APP_
 
 async function save(change: Partial<Omit<NotificationSettings, 'channels'>>) {
   saving.value = true
+  if (desktopControls.value && switchesOn(change)) desktopNotifications.askPermission().catch(() => undefined)
   try {
     await store.save(change)
   } catch {
@@ -70,6 +98,15 @@ async function save(change: Partial<Omit<NotificationSettings, 'channels'>>) {
       >
         <UIcon name="i-lucide-bell-off" class="mt-0.5 size-5 flex-none text-muted" />
         <span>{{ t('notifications.noChannel') }}</span>
+      </div>
+
+      <div
+        v-if="blocked"
+        class="flex items-start gap-3 rounded-2xl border border-dashed border-rust/45 bg-rust/6 px-5 py-4 text-sm"
+        data-testid="blocked"
+      >
+        <UIcon name="i-lucide-bell-off" class="mt-0.5 size-5 flex-none text-rust" />
+        <span>{{ t('notifications.blocked') }}</span>
       </div>
 
       <div class="neu-surface flex flex-col gap-4 bg-default p-5">
@@ -154,6 +191,11 @@ async function save(change: Partial<Omit<NotificationSettings, 'channels'>>) {
             @update:model-value="save({ stale_valuation_days: $event })"
           />
         </UFormField>
+      </div>
+      <div v-if="desktopControls">
+        <UButton icon="i-lucide-bell-ring" color="neutral" variant="outline" :loading="testing" @click="sendTest">
+          {{ t('notifications.sendTest') }}
+        </UButton>
       </div>
     </template>
   </div>

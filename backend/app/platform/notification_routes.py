@@ -1,6 +1,7 @@
-from typing import Literal
+from datetime import datetime
+from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
@@ -8,9 +9,11 @@ from app.core.current_user import get_current_user
 from app.core.database import get_db
 from app.core.household import Scope, membership_of
 from app.core.users import User
+from app.platform import desktop_notifications as desktop
 from app.platform.notifications import (
     NotificationSettings,
     registered_senders,
+    send_test,
     settings_of,
     summary_scope,
 )
@@ -69,3 +72,39 @@ def update_notification_settings(
     db.add(settings)
     db.commit()
     return _read(db, settings)
+
+
+class TestSent(BaseModel):
+    channels: list[str] = Field(description="The channels the test went out on")
+
+
+@router.post("/test", response_model=TestSent)
+def send_test_notification(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """A sample with no figures through every channel, to check it works. Never counts as sent."""
+    if not registered_senders():
+        raise HTTPException(status_code=409, detail="No channel can send notifications")
+    return TestSent(channels=send_test(db, user))
+
+
+class OutboxItem(BaseModel):
+    id: int
+    kind: str
+    params: dict[str, Any] = Field(description="Never an amount: names, day counts, directions and percentages")
+    created_at: datetime
+
+
+class OutboxShown(BaseModel):
+    ids: list[int]
+
+
+@router.get("/outbox", response_model=list[OutboxItem])
+def desktop_outbox(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """The desktop app's notifications not shown yet, oldest first."""
+    return [OutboxItem(id=i.id, kind=i.kind, params=i.params, created_at=i.created_at) for i in desktop.pending(db, user.id)]
+
+
+@router.post("/outbox/shown", status_code=204)
+def desktop_outbox_shown(payload: OutboxShown, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    """Marks the desktop app's notifications as shown, so they aren't shown again."""
+    desktop.mark_shown(db, user.id, payload.ids)
+    return Response(status_code=204)
