@@ -60,6 +60,14 @@ class NotificationSettings(Owned, Base):
     envelope_overspent_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
     stale_valuation_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
     stale_valuation_days: Mapped[int] = mapped_column(Integer, default=60)
+    # The e-mail channel (design Decisions 9 and 10): nothing is sent to the address until it's
+    # confirmed with the code sent to it. The code is stored hashed, and wiped once used.
+    email: Mapped[str | None] = mapped_column(String(254), default=None)
+    email_confirmed_at: Mapped[datetime | None] = mapped_column(DateTime, default=None)
+    email_language: Mapped[str] = mapped_column(String(5), default="en")
+    email_code_hash: Mapped[str | None] = mapped_column(String(255), default=None)
+    email_code_expires_at: Mapped[datetime | None] = mapped_column(DateTime, default=None)
+    email_code_attempts: Mapped[int] = mapped_column(Integer, default=0)
 
 
 class NotificationLog(Owned, Base):
@@ -87,6 +95,12 @@ def default_settings(user_id: int) -> NotificationSettings:
         envelope_overspent_enabled=False,
         stale_valuation_enabled=False,
         stale_valuation_days=60,
+        email=None,
+        email_confirmed_at=None,
+        email_language="en",
+        email_code_hash=None,
+        email_code_expires_at=None,
+        email_code_attempts=0,
     )
 
 
@@ -201,10 +215,14 @@ def headline(notification: Notification) -> Headline:
 
 
 class Sender(Protocol):
-    """A channel. `send` raises when the notification didn't go out; it's then retried at the next
-    run. It may add rows to `db`: they're committed with the log entry, or not at all."""
+    """A channel. `available_for` says whether it can reach a user (e-mail: once their address is
+    confirmed); when it can't, nothing is sent or logged, so it all goes out once it can. `send`
+    raises when the notification didn't go out; it's then retried at the next run. It may add rows
+    to `db`: they're committed with the log entry, or not at all."""
 
     channel: str
+
+    def available_for(self, db: Session, user: User) -> bool: ...
 
     def send(self, db: Session, user: User, notification: Notification, headline: Headline) -> None: ...
 
@@ -219,6 +237,11 @@ def register_sender(sender: Sender) -> None:
 
 def registered_senders() -> list[Sender]:
     return list(_senders)
+
+
+def channels_for(db: Session, user: User) -> list[str]:
+    """The channels that can reach this user now."""
+    return [sender.channel for sender in registered_senders() if sender.available_for(db, user)]
 
 
 @dataclass(frozen=True)
@@ -257,6 +280,8 @@ def run_notifications(db: Session, now: datetime, senders: list[Sender] | None =
         user = db.get(User, settings.user_id)
         notifications = due_notifications(db, settings, now)
         for sender in senders:
+            if not sender.available_for(db, user):
+                continue
             done = _already_sent(db, settings.user_id, sender.channel)
             for notification in notifications:
                 if notification.key in done:
@@ -284,6 +309,8 @@ def send_test(db: Session, user: User) -> list[str]:
     be sent again at once. Returns the channels it went out on."""
     channels = []
     for sender in registered_senders():
+        if not sender.available_for(db, user):
+            continue
         try:
             sender.send(db, user, TEST_NOTIFICATION, headline(TEST_NOTIFICATION))
         except Exception:

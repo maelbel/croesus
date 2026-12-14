@@ -1,7 +1,7 @@
 # Design: notifications (weekly summary, overspent envelopes, stale valuations)
 
-Status: accepted; desktop notifications built, e-mail decided (Decisions 8 to 13), not built
-yet. Tracks #178. Builds on Pulse
+Status: accepted; desktop notifications built, e-mail backend built (Decisions 8 to 13), its
+Settings card still to come. Tracks #178. Builds on Pulse
 (`app/platform/pulse.py`) and household sharing (#205, #206).
 
 ## Goal
@@ -151,6 +151,7 @@ notification_settings (Owned)
   email_language              str   "en" | "fr", the app's language when the address was saved
   email_code_hash             str | null    the pending confirmation code, hashed
   email_code_expires_at       datetime | null
+  email_code_attempts         int   wrong tries; the code is wiped at 5
 ```
 
 API, on the platform beside Pulse (`app/platform/notification_routes.py`), since every app's rules
@@ -162,10 +163,16 @@ share these settings:
 - `POST /notifications/test` (with the channel): sends a sample notification with no real figures, to check the
   channel works. It's never logged.
 - E-mail address (Decision 9): `PUT /notifications/email {email, language}` saves the address,
-  unconfirmed, and sends a 6-digit code to it (rate-limited); `POST /notifications/email/confirm
-  {code}` confirms it; `DELETE /notifications/email` removes it. `GET /notifications/settings` also
-  says whether the server can send e-mail at all (SMTP configured), so the e-mail card only shows
-  there.
+  unconfirmed, and sends a 6-digit code to it (409 without SMTP, 429 when a code went out under a
+  minute ago, 502 when it can't be sent, and then nothing is saved); the same confirmed address only
+  changes language, with no code (`code_sent: false`). `POST /notifications/email/confirm {code}`
+  confirms it (422 with `no_code`, `expired`, `wrong_code` or `too_many_attempts`); `DELETE
+  /notifications/email` removes it. Both write endpoints are also limited per IP, like sign-in.
+  `GET /notifications/settings` adds `email_available` (SMTP configured), `email`,
+  `email_confirmed` and `email_language`, so the e-mail card only shows where it can work.
+- `channels` lists the channels that can reach **you**: a sender says so with `available_for`
+  (e-mail: once your address is confirmed; desktop: always). A run skips a sender that can't reach
+  a user without logging anything, so what's due goes out once it can.
 
 Frontend: a **Notifications** section in Settings, with one card per notification: a switch, its
 options (day and hour, threshold) shown only when it's on, and the "Send a test" button. The
@@ -279,19 +286,21 @@ Proposed split, merged in this order:
    stand in the way of adding it later.
 8. **E-mail too, on a self-hosted server only**, and only once its admin has configured SMTP. The
    desktop app doesn't offer it: it has desktop notifications, and no server to send from. Sent
-   with Python's `smtplib` and `email` (no new dependency), by an `EmailSender` registered at
-   startup when `SMTP_HOST` and `SMTP_FROM` are both set. Configuration (`.env.example` and
+   with Python's `smtplib` and `email` (no new dependency), by an `EmailSender`
+   (`app/platform/email_notifications.py`) registered at startup when `SMTP_HOST` and `SMTP_FROM`
+   are both set; the desktop sidecar blanks `SMTP_HOST`. Configuration (`.env.example` and
    `config.py`, DOC-A-44): `SMTP_HOST`, `SMTP_PORT` (default 587), `SMTP_SECURITY` (`starttls` |
    `ssl` | `none`, default `starttls`), `SMTP_USERNAME`, `SMTP_PASSWORD` (secret), `SMTP_FROM`.
 9. **The address is typed in Settings › Notifications and confirmed with a 6-digit code** sent to
-   it, valid for a limited time. A code needs no public URL, which a confirmation link would. The
+   it, valid for 15 minutes, stored hashed, and wiped after 5 wrong tries. A code needs no public URL, which a confirmation link would. The
    e-mail channel only counts as available (`channels`) once the address is confirmed. Prefilling
    it from the OIDC `email` claim is left for later: it means storing claims at sign-in.
 10. **E-mail language:** English or French, taken from the app's language when the address is saved,
     and changeable in the same card. The server has no other way to know it: the language lives in
     the browser. Texts and number formats reuse the PDF report's (`export/report/text.py`).
-11. **E-mail content:** a plain-text and a simple HTML part. The subject is the amount-free headline
-    in the user's language, the preview is a hidden amount-free preheader, and amounts only appear
+11. **E-mail content:** a plain-text and a simple HTML part. The subject is an amount-free headline
+    in the user's language (the e-mail's own texts, `email_notifications.TEXTS`; `headline()` stays
+    English), the preview is a hidden amount-free preheader, and amounts only appear
     further down the body. The footer says where to switch the e-mails off.
 12. **No link back to the app:** the server doesn't know its public URL, and a new setting for it
     isn't worth it yet.

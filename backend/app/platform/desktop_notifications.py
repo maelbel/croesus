@@ -80,6 +80,9 @@ def desktop_params(notification: Notification) -> dict[str, Any]:
 class DesktopSender:
     channel: str = CHANNEL
 
+    def available_for(self, db: Session, user: User) -> bool:
+        return True
+
     def send(self, db: Session, user: User, notification: Notification, headline: Headline) -> None:
         db.add(NotificationOutbox(user_id=user.id, kind=notification.kind.value, params=desktop_params(notification),
                                   created_at=utcnow()))

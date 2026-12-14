@@ -77,7 +77,12 @@ from app.modules.wealth.services.pricing import refresh_all_asset_prices
 from app.platform import notification_routes
 from app.platform import routes as apps
 from app.platform.apps import register_apps
-from app.platform.notifications import registered_senders, run_notifications
+from app.platform.email_notifications import EmailSender
+from app.platform.notifications import (
+    register_sender,
+    registered_senders,
+    run_notifications,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -286,6 +291,9 @@ register_insights_pulse()
 register_assistant_pulse()
 register_envelopes_notifications()
 register_accounts_notifications()
+# E-mail once the admin configured SMTP (#178); the desktop sidecar switches it off (desktop_main.py).
+if settings.smtp_enabled:
+    register_sender(EmailSender(settings))
 
 
 @app.get("/health")
