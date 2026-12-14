@@ -439,4 +439,6 @@ LEFT_OUT: dict[str, str] = {
     "cashflow_settings": "App setup: a cash flow setting.",
     "insights_settings": "App setup: Insights settings.",
     "kept_separate_payees": "App setup: payees you asked not to be offered to merge.",
+    "notification_settings": "App setup: which notifications are on.",
+    "notification_log": "Notifications: a log of what was sent, so nothing is sent twice.",
 }

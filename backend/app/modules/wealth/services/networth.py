@@ -180,3 +180,46 @@ def get_net_worth_history(db: Session, holdings: Holdings, reference_currency: s
             }
         )
     return history
+
+
+def account_values_on(db: Session, holdings: Holdings, day: date, reference_currency: str | None = None) -> dict[int, Decimal]:
+    """Each account's latest value on or before `day`, in reference_currency. An account with no
+    value yet, or whose currency has no FX rate, is left out."""
+    reference_currency = reference_currency or get_settings().reference_currency
+    rows = (
+        db.query(Valuation)
+        .options(joinedload(Valuation.account))
+        .filter(Valuation.account_id.in_(holdings.account_ids), Valuation.date <= day)
+        .order_by(Valuation.account_id, Valuation.date.desc(), Valuation.id.desc())
+        .all()
+    )
+    values: dict[int, Decimal | None] = {}
+    for valuation in rows:
+        if valuation.account_id in values:
+            continue
+        try:
+            values[valuation.account_id] = fx.convert(db, valuation.value, valuation.account.currency, reference_currency)
+        except fx.FxRateUnavailableError:
+            values[valuation.account_id] = None  # skipped below; keeps older rows from standing in
+    return {account_id: value for account_id, value in values.items() if value is not None}
+
+
+def liabilities_on(db: Session, holdings: Holdings, day: date, reference_currency: str | None = None) -> Decimal:
+    """What the liabilities owed on `day`, in reference_currency: their balance history when there is
+    one, else their remaining amount from their start date. Unconvertible ones are left out."""
+    reference_currency = reference_currency or get_settings().reference_currency
+    history = balance_history(db, list(holdings.liability_ids))
+    total = Decimal(0)
+    for liability in db.query(Liability).filter(Liability.id.in_(holdings.liability_ids)):
+        entries = history.get(liability.id)
+        if entries:
+            amount = balance_on(entries, day)
+        elif liability.start_date is None or liability.start_date <= day:
+            amount = liability.remaining_amount
+        else:
+            continue
+        try:
+            total += fx.convert(db, amount, liability.currency, reference_currency)
+        except fx.FxRateUnavailableError:
+            continue
+    return total

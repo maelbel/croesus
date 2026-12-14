@@ -5256,6 +5256,58 @@
         "title": "MonthlyStats",
         "type": "object"
       },
+      "NotificationSettingsBody": {
+        "properties": {
+          "envelope_overspent_enabled": {
+            "default": false,
+            "title": "Envelope Overspent Enabled",
+            "type": "boolean"
+          },
+          "stale_valuation_days": {
+            "default": 60,
+            "enum": [
+              30,
+              60,
+              90
+            ],
+            "title": "Stale Valuation Days",
+            "type": "integer"
+          },
+          "stale_valuation_enabled": {
+            "default": false,
+            "title": "Stale Valuation Enabled",
+            "type": "boolean"
+          },
+          "weekly_summary_day": {
+            "default": 0,
+            "description": "0 = Monday \u2026 6 = Sunday",
+            "maximum": 6.0,
+            "minimum": 0.0,
+            "title": "Weekly Summary Day",
+            "type": "integer"
+          },
+          "weekly_summary_enabled": {
+            "default": false,
+            "title": "Weekly Summary Enabled",
+            "type": "boolean"
+          },
+          "weekly_summary_hour": {
+            "default": 8,
+            "description": "Hour of the day, in the instance's time zone",
+            "maximum": 23.0,
+            "minimum": 0.0,
+            "title": "Weekly Summary Hour",
+            "type": "integer"
+          },
+          "weekly_summary_scope": {
+            "$ref": "#/components/schemas/Scope",
+            "default": "mine",
+            "description": "household only while you're in one; it falls back to mine when you leave it"
+          }
+        },
+        "title": "NotificationSettingsBody",
+        "type": "object"
+      },
       "OperationCsvLayout": {
         "description": "How to read one broker's CSV history export. Columns are 0-based positions. Each row's type\nis the broker's label in `type_column`, mapped to an operation type (or ignored) by\n`type_labels`; the amount's sign comes from that type, whatever sign the broker writes.",
         "properties": {
@@ -16928,6 +16980,67 @@
         "summary": "Delete Balance",
         "tags": [
           "liabilities"
+        ]
+      }
+    },
+    "/notifications/settings": {
+      "get": {
+        "description": "Your notification choices. Every notification is off until you switch it on.",
+        "operationId": "get_notification_settings_notifications_settings_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationSettingsBody"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Get Notification Settings",
+        "tags": [
+          "notifications"
+        ]
+      },
+      "put": {
+        "operationId": "update_notification_settings_notifications_settings_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/NotificationSettingsBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotificationSettingsBody"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Update Notification Settings",
+        "tags": [
+          "notifications"
         ]
       }
     },
