@@ -1,7 +1,7 @@
 # Design: notifications (weekly summary, overspent envelopes, stale valuations)
 
-Status: accepted; desktop notifications built, e-mail still open (see Decisions and Open
-questions). Tracks #178. Builds on Pulse
+Status: accepted; desktop notifications built, e-mail decided (Decisions 8 to 13), not built
+yet. Tracks #178. Builds on Pulse
 (`app/platform/pulse.py`) and household sharing (#205, #206).
 
 ## Goal
@@ -51,7 +51,7 @@ Out of scope:
 - **Envelopes are never shared.** Only accounts and loans have `shared` (#205), so an envelope
   alert only ever concerns its owner.
 
-## 1. Channel (open question 1)
+## 1. Channel (Decisions 5 and 8)
 
 Each channel would be one sender behind the same interface (see 2), so the choice decides how much
 is built now, not the rest of the design.
@@ -145,7 +145,12 @@ notification_settings (Owned)
   envelope_overspent_enabled  bool  default false
   stale_valuation_enabled     bool  default false
   stale_valuation_days        int   30 | 60 | 90, default 60
-  (e-mail channel only) email str | null
+  (e-mail channel only, Decisions 9 and 10)
+  email                       str | null    the address, once typed
+  email_confirmed_at          datetime | null   set when the code is entered; null = nothing sent
+  email_language              str   "en" | "fr", the app's language when the address was saved
+  email_code_hash             str | null    the pending confirmation code, hashed
+  email_code_expires_at       datetime | null
 ```
 
 API, on the platform beside Pulse (`app/platform/notification_routes.py`), since every app's rules
@@ -156,6 +161,11 @@ share these settings:
   only when you're in one).
 - `POST /notifications/test` (with the channel): sends a sample notification with no real figures, to check the
   channel works. It's never logged.
+- E-mail address (Decision 9): `PUT /notifications/email {email, language}` saves the address,
+  unconfirmed, and sends a 6-digit code to it (rate-limited); `POST /notifications/email/confirm
+  {code}` confirms it; `DELETE /notifications/email` removes it. `GET /notifications/settings` also
+  says whether the server can send e-mail at all (SMTP configured), so the e-mail card only shows
+  there.
 
 Frontend: a **Notifications** section in Settings, with one card per notification: a switch, its
 options (day and hour, threshold) shown only when it's on, and the "Send a test" button. The
@@ -199,8 +209,10 @@ owner's shown name, as on screen.
 - **The weekly summary** shows only what that user can read in the scope they chose. It's the
   same query as the dashboard, not a new one.
 - **Logs** hold the kind and key, never amounts or the e-mail address.
-- **E-mail address** (if e-mail is chosen): stored per user, never sent anywhere but the SMTP server.
-  `SMTP_PASSWORD` goes in `.env`, never in the database.
+- **E-mail address:** stored per user in `notification_settings`, never sent anywhere but the SMTP
+  server, never written to a log, and left out of exports like the rest of the notification
+  settings. Removing it deletes it. Nothing goes to an address until its code is confirmed, and
+  the code is stored hashed. `SMTP_PASSWORD` goes in `.env`, never in the database.
 
 ## 6. Tests
 
@@ -222,6 +234,10 @@ Backend (`pytest`), with a fake sender that records what it would send and a fro
   that its subject, title and preheader contain no digit-and-currency pattern or the sample
   amounts.
 - **Failed send** isn't logged and is retried at the next run.
+- **E-mail:** no channel without SMTP configured; nothing sent to an unconfirmed address; the
+  confirmation refuses a wrong or expired code, and asking for codes is rate-limited; the subject
+  and preheader hold no amount while the body does, in English and French; the test e-mail goes
+  out. Tested with a fake SMTP server (`smtplib.SMTP` replaced).
 - API: the settings validation (scope `household` refused outside a household, threshold not in
   30/60/90), and one user can't read another's settings.
 
@@ -234,8 +250,8 @@ Proposed split, merged in this order:
 
 1. **feat(platform): notification rules, log and settings.** §2 and §3 backend, with the fake
    sender and all the tests in §6. Nothing can be sent yet.
-2. **feat(...): the channel(s)** chosen in open question 1: SMTP sender with `.env.example`, or the
-   Tauri notification plugin and the desktop bridge.
+2. **feat(...): the channels** (Decisions 5 and 8): the Tauri notification plugin and the desktop
+   bridge, then the SMTP sender with `.env.example` (Decision 13).
 3. **feat(frontend): Notifications settings.**
 
 ## Decisions
@@ -261,10 +277,28 @@ Proposed split, merged in this order:
 7. **A desktop app connected to a remote server** gets no desktop notifications for now: the server
    would have to know which users have a desktop app before offering the channel. The outbox doesn't
    stand in the way of adding it later.
+8. **E-mail too, on a self-hosted server only**, and only once its admin has configured SMTP. The
+   desktop app doesn't offer it: it has desktop notifications, and no server to send from. Sent
+   with Python's `smtplib` and `email` (no new dependency), by an `EmailSender` registered at
+   startup when `SMTP_HOST` and `SMTP_FROM` are both set. Configuration (`.env.example` and
+   `config.py`, DOC-A-44): `SMTP_HOST`, `SMTP_PORT` (default 587), `SMTP_SECURITY` (`starttls` |
+   `ssl` | `none`, default `starttls`), `SMTP_USERNAME`, `SMTP_PASSWORD` (secret), `SMTP_FROM`.
+9. **The address is typed in Settings › Notifications and confirmed with a 6-digit code** sent to
+   it, valid for a limited time. A code needs no public URL, which a confirmation link would. The
+   e-mail channel only counts as available (`channels`) once the address is confirmed. Prefilling
+   it from the OIDC `email` claim is left for later: it means storing claims at sign-in.
+10. **E-mail language:** English or French, taken from the app's language when the address is saved,
+    and changeable in the same card. The server has no other way to know it: the language lives in
+    the browser. Texts and number formats reuse the PDF report's (`export/report/text.py`).
+11. **E-mail content:** a plain-text and a simple HTML part. The subject is the amount-free headline
+    in the user's language, the preview is a hidden amount-free preheader, and amounts only appear
+    further down the body. The footer says where to switch the e-mails off.
+12. **No link back to the app:** the server doesn't know its public URL, and a new setting for it
+    isn't worth it yet.
+13. **Delivery:** the backend (settings, migration, `EmailSender`, templates, address endpoints)
+    then the frontend's e-mail card, as two stacked PRs.
 
 ## Open questions
 
-1. **E-mail too?** Desktop notifications are built (Decision 5); whether to add e-mail for
-   self-hosted servers is still open.
-2. **E-mail address source** (if e-mail): typed in Settings, or taken from the OIDC `email` claim
-   when there is one?
+None left. Possible follow-ups: prefilling the address from the OIDC `email` claim (Decision 9), a
+link back to the app (Decision 12).
