@@ -47,3 +47,13 @@ export function toggleSummary(enabled: boolean, appScope: 'mine' | 'household'):
 export function noChannel(settings: NotificationSettings): boolean {
   return settings.channels.length === 0
 }
+
+/** Whether a change switches a notification on: the moment to ask the system for permission. */
+export function switchesOn(change: Partial<Editable>): boolean {
+  return change.weekly_summary_enabled === true || change.envelope_overspent_enabled === true || change.stale_valuation_enabled === true
+}
+
+/** "Send a test" and the system's permission matter only where the desktop channel can show it. */
+export function showsDesktopControls(settings: NotificationSettings, inDesktopApp: boolean): boolean {
+  return inDesktopApp && settings.channels.includes('desktop')
+}

@@ -37,6 +37,7 @@ class NotificationKind(enum.StrEnum):
     WEEKLY_SUMMARY = "weekly_summary"
     ENVELOPE_OVERSPENT = "envelope_overspent"
     STALE_VALUATION = "stale_valuation"
+    TEST = "test"  # "Send a test" in Settings: no rule, never logged
 
 
 STALE_THRESHOLDS = (30, 60, 90)
@@ -153,6 +154,8 @@ def _is_on(settings: NotificationSettings, kind: NotificationKind, now: datetime
             return settings.envelope_overspent_enabled
         case NotificationKind.STALE_VALUATION:
             return settings.stale_valuation_enabled
+        case _:
+            return False
 
 
 def due_notifications(db: Session, settings: NotificationSettings, now: datetime) -> list[Notification]:
@@ -190,6 +193,8 @@ def headline(notification: Notification) -> Headline:
                 f"{params['account_name']} hasn't been valued for {params['threshold']} days",
                 "Record its current value to keep your net worth up to date.",
             )
+        case NotificationKind.TEST:
+            return Headline("Croesus notifications work", "This is a test: nothing needs your attention.")
 
 
 # --- Sending ---
@@ -197,11 +202,11 @@ def headline(notification: Notification) -> Headline:
 
 class Sender(Protocol):
     """A channel. `send` raises when the notification didn't go out; it's then retried at the next
-    run."""
+    run. It may add rows to `db`: they're committed with the log entry, or not at all."""
 
     channel: str
 
-    def send(self, user: User, notification: Notification, headline: Headline) -> None: ...
+    def send(self, db: Session, user: User, notification: Notification, headline: Headline) -> None: ...
 
 
 _senders: list[Sender] = []
@@ -257,8 +262,9 @@ def run_notifications(db: Session, now: datetime, senders: list[Sender] | None =
                 if notification.key in done:
                     continue
                 try:
-                    sender.send(user, notification, headline(notification))
+                    sender.send(db, user, notification, headline(notification))
                 except Exception:
+                    db.rollback()
                     # The key holds ids and dates only, never an amount.
                     logger.warning("Notification %s for user %s failed on %s; retried at the next run",
                                    notification.key, settings.user_id, sender.channel, exc_info=True)
@@ -268,3 +274,22 @@ def run_notifications(db: Session, now: datetime, senders: list[Sender] | None =
                 db.commit()
                 sent.append(Sent(settings.user_id, notification.key, sender.channel))
     return sent
+
+
+TEST_NOTIFICATION = Notification("test", NotificationKind.TEST)
+
+
+def send_test(db: Session, user: User) -> list[str]:
+    """A sample, with no figures, through every channel, to check it works. Never logged, so it can
+    be sent again at once. Returns the channels it went out on."""
+    channels = []
+    for sender in registered_senders():
+        try:
+            sender.send(db, user, TEST_NOTIFICATION, headline(TEST_NOTIFICATION))
+        except Exception:
+            db.rollback()
+            logger.warning("Test notification for user %s failed on %s", user.id, sender.channel, exc_info=True)
+            continue
+        db.commit()
+        channels.append(sender.channel)
+    return channels

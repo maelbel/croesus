@@ -25,5 +25,6 @@ tauri-plugin-shell = "2"
 tauri-plugin-process = "2"
 tauri-plugin-opener = "2"
 tauri-plugin-dialog = "2"
+tauri-plugin-notification = "2"
 percent-encoding = "2"
 uuid = { version = "1", features = ["v4"] }

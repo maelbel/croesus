@@ -1465,3 +1465,11 @@ export interface NotificationSettings {
   /** Read-only: the channels that can send. Empty: nothing is sent yet, but the choices are kept. */
   channels: string[]
 }
+
+/** GET /notifications/outbox (#178): a desktop notification to show. Its params never hold an amount. */
+export interface OutboxItem {
+  id: number
+  kind: 'weekly_summary' | 'envelope_overspent' | 'stale_valuation' | 'test' | string
+  params: Record<string, string | number | null>
+  created_at: string
+}

@@ -441,4 +441,5 @@ LEFT_OUT: dict[str, str] = {
     "kept_separate_payees": "App setup: payees you asked not to be offered to merge.",
     "notification_settings": "App setup: which notifications are on.",
     "notification_log": "Notifications: a log of what was sent, so nothing is sent twice.",
+    "notification_outbox": "Notifications: what the desktop app has to show, kept for a few days.",
 }

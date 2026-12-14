@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { isTauri, invoke } from '@tauri-apps/api/core'
@@ -15,6 +15,7 @@ import { useFxRatesStore } from './stores/fxRates'
 import { useValuationsStore } from './stores/valuations'
 import { useAssetsStore } from './stores/assets'
 import { useConnectionStore } from './stores/connection'
+import { useDesktopNotifications } from './composables/useDesktopNotifications'
 import { useAuthStore } from './stores/auth'
 import { useHouseholdStore } from './stores/household'
 import { useUpdateCheckStore } from './stores/updateCheck'
@@ -52,6 +53,7 @@ const pageTitleStore = usePageTitleStore()
 const localeStore = useLocaleStore()
 const appsStore = useAppsStore()
 const oidcCallback = useOidcCallback()
+const desktopNotifications = useDesktopNotifications()
 
 const uAppLocale = computed(() => (localeStore.locale === 'fr' ? uiFr : uiEn))
 
@@ -93,7 +95,11 @@ function loadData() {
   valuationsStore.fetchAll()
   assetsStore.fetchAll()
   updateCheckStore.check()
+  // Desktop notifications (#178): only the desktop app's own sidecar has the desktop channel.
+  if (isTauri() && connectionStore.mode === 'local') desktopNotifications.start()
 }
+
+onUnmounted(() => desktopNotifications.stop())
 
 async function bootAfterConnectionDecided() {
   if (!(await waitForBackend())) {

@@ -40,6 +40,12 @@ def main() -> None:
     import uvicorn
 
     from app.main import app
+    from app.platform.desktop_notifications import DesktopSender
+    from app.platform.notifications import register_sender
+
+    # Only the desktop app shows desktop notifications (#178): registered before the server starts,
+    # so its scheduler runs the notifications job and Settings lists the channel.
+    register_sender(DesktopSender())
 
     uvicorn.run(app, host="127.0.0.1", port=8000, log_level="info")
 

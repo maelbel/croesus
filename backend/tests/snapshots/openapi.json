@@ -6397,6 +6397,53 @@
         "title": "OutboundDataRead",
         "type": "object"
       },
+      "OutboxItem": {
+        "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "title": "Id",
+            "type": "integer"
+          },
+          "kind": {
+            "title": "Kind",
+            "type": "string"
+          },
+          "params": {
+            "additionalProperties": true,
+            "description": "Never an amount: names, day counts, directions and percentages",
+            "title": "Params",
+            "type": "object"
+          }
+        },
+        "required": [
+          "id",
+          "kind",
+          "params",
+          "created_at"
+        ],
+        "title": "OutboxItem",
+        "type": "object"
+      },
+      "OutboxShown": {
+        "properties": {
+          "ids": {
+            "items": {
+              "type": "integer"
+            },
+            "title": "Ids",
+            "type": "array"
+          }
+        },
+        "required": [
+          "ids"
+        ],
+        "title": "OutboxShown",
+        "type": "object"
+      },
       "OwnerRead": {
         "description": "Who owns an item another member of your household shares with you.",
         "properties": {
@@ -9271,6 +9318,23 @@
           "yearly_total"
         ],
         "title": "Subscriptions",
+        "type": "object"
+      },
+      "TestSent": {
+        "properties": {
+          "channels": {
+            "description": "The channels the test went out on",
+            "items": {
+              "type": "string"
+            },
+            "title": "Channels",
+            "type": "array"
+          }
+        },
+        "required": [
+          "channels"
+        ],
+        "title": "TestSent",
         "type": "object"
       },
       "TokenResponse": {
@@ -17046,6 +17110,67 @@
         ]
       }
     },
+    "/notifications/outbox": {
+      "get": {
+        "description": "The desktop app's notifications not shown yet, oldest first.",
+        "operationId": "desktop_outbox_notifications_outbox_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/OutboxItem"
+                  },
+                  "title": "Response Desktop Outbox Notifications Outbox Get",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Desktop Outbox",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/notifications/outbox/shown": {
+      "post": {
+        "description": "Marks the desktop app's notifications as shown, so they aren't shown again.",
+        "operationId": "desktop_outbox_shown_notifications_outbox_shown_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OutboxShown"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Desktop Outbox Shown",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
     "/notifications/settings": {
       "get": {
         "description": "Your notification choices. Every notification is off until you switch it on.",
@@ -17102,6 +17227,28 @@
           }
         },
         "summary": "Update Notification Settings",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/notifications/test": {
+      "post": {
+        "description": "A sample with no figures through every channel, to check it works. Never counts as sent.",
+        "operationId": "send_test_notification_notifications_test_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TestSent"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Send Test Notification",
         "tags": [
           "notifications"
         ]
