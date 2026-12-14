@@ -76,6 +76,7 @@ declare module 'vue' {
     ListWidget: typeof import('./src/components/widgets/ListWidget.vue')['default']
     LoginForm: typeof import('./src/components/LoginForm.vue')['default']
     NetWorthRings: typeof import('./src/components/NetWorthRings.vue')['default']
+    NotificationsSection: typeof import('./src/components/settings/NotificationsSection.vue')['default']
     OnboardingScreen: typeof import('./src/components/OnboardingScreen.vue')['default']
     OperationColumnsStep: typeof import('./src/components/accounts/operationImport/OperationColumnsStep.vue')['default']
     OperationReviewStep: typeof import('./src/components/accounts/operationImport/OperationReviewStep.vue')['default']

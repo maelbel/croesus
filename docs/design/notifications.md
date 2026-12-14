@@ -158,9 +158,10 @@ share these settings:
   channel works. It's never logged.
 
 Frontend: a **Notifications** section in Settings, with one card per notification: a switch, its
-options (day and hour, threshold) shown only when it's on, and the "Send a test" button. If the
-channel isn't set up (no SMTP on the server, or permission denied on desktop), the switches are
-disabled with a short explanation.
+options (day and hour, threshold) shown only when it's on, and the "Send a test" button. The
+switches always work: when no channel can send (none built yet, no SMTP on the server, or
+permission denied on desktop), a notice says nothing is sent and that the choices are kept for when
+one can. `GET /notifications/settings` lists the channels that can send in `channels`.
 
 ## 4. The weekly summary and the household
 

@@ -1450,3 +1450,18 @@ export interface BenchmarkComparison {
   available: boolean
   points: BenchmarkPoint[]
 }
+
+/** GET/PUT /notifications/settings (#178). Every notification is off until switched on. */
+export interface NotificationSettings {
+  weekly_summary_enabled: boolean
+  /** 0 = Monday … 6 = Sunday */
+  weekly_summary_day: number
+  /** 0–23, in the server's time zone */
+  weekly_summary_hour: number
+  weekly_summary_scope: 'mine' | 'household'
+  envelope_overspent_enabled: boolean
+  stale_valuation_enabled: boolean
+  stale_valuation_days: 30 | 60 | 90
+  /** Read-only: the channels that can send. Empty: nothing is sent yet, but the choices are kept. */
+  channels: string[]
+}

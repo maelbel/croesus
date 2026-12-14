@@ -26,6 +26,7 @@ import ConnectionModeFields from '../components/ConnectionModeFields.vue'
 import AssistantSettingsSection from '../components/assistant/AssistantSettingsSection.vue'
 import ExportSection from '../components/settings/ExportSection.vue'
 import HouseholdSection from '../components/settings/HouseholdSection.vue'
+import NotificationsSection from '../components/settings/NotificationsSection.vue'
 import { useRoute } from 'vue-router'
 import { ASSISTANT_APP_ID, useAssistantStore } from '../stores/assistant'
 
@@ -63,8 +64,8 @@ async function toggleApp(app: AppInfo, enabled: boolean) {
 // server — the self-hosted/browser build always just talks to VITE_API_URL.
 const isTauriApp = isTauri()
 
-type Category = 'appearance' | 'apps' | 'assistant' | 'budget' | 'connection' | 'account' | 'household' | 'export' | 'danger' | 'about'
-const CATEGORIES: Category[] = ['appearance', 'apps', 'assistant', 'budget', 'connection', 'account', 'household', 'export', 'danger', 'about']
+type Category = 'appearance' | 'apps' | 'assistant' | 'budget' | 'notifications' | 'connection' | 'account' | 'household' | 'export' | 'danger' | 'about'
+const CATEGORIES: Category[] = ['appearance', 'apps', 'assistant', 'budget', 'notifications', 'connection', 'account', 'household', 'export', 'danger', 'about']
 // A link can open a section directly (?section=assistant), e.g. from the Assistant page.
 const route = useRoute()
 const sectionFromQuery = (value: unknown): Category =>
@@ -109,6 +110,7 @@ const categories = computed<NavigationMenuItem[]>(() => [
   { label: t('settings.appsTitle'), icon: 'i-lucide-layout-grid', value: 'apps' },
   ...(assistantOn.value ? [{ label: t('settings.assistantTitle'), icon: 'i-lucide-sparkles', value: 'assistant' }] : []),
   { label: t('settings.budgetTitle'), icon: 'i-lucide-piggy-bank', value: 'budget' },
+  { label: t('notifications.title'), icon: 'i-lucide-bell', value: 'notifications' },
   ...(isTauriApp ? [{ label: t('settings.connectionTitle'), icon: 'i-lucide-server', value: 'connection' }] : []),
   ...(authStore.authEnabled ? [{ label: t('settings.accountTitle'), icon: 'i-lucide-user', value: 'account' }] : []),
   // Households need separate logins (#204): with auth off there's only one implicit user.
@@ -396,6 +398,8 @@ async function deleteAllData() {
           </div>
         </div>
       </div>
+
+      <NotificationsSection v-else-if="activeCategory === 'notifications'" />
 
       <HouseholdSection v-else-if="activeCategory === 'household' && authStore.authEnabled" />
 
