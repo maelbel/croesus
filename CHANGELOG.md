@@ -1,5 +1,48 @@
 # Changelog
 
+## [2.1.0](https://github.com/maelbel/croesus/compare/v2.0.0...v2.1.0) (2026-12-15)
+
+
+### Features
+
+* **auth:** household members and invite links ([#204](https://github.com/maelbel/croesus/issues/204)) ([#209](https://github.com/maelbel/croesus/issues/209)) ([2699238](https://github.com/maelbel/croesus/commit/26992380126ad5ae6d69789f550ed2b57493ee32))
+* **budget:** monthly Budget tab in Cash flow ([#189](https://github.com/maelbel/croesus/issues/189)) ([#200](https://github.com/maelbel/croesus/issues/200)) ([54fa5c4](https://github.com/maelbel/croesus/commit/54fa5c4a7f2a3ee440b7c93eb09045dd17bbbd12))
+* **desktop:** desktop notifications ([#178](https://github.com/maelbel/croesus/issues/178)) ([#224](https://github.com/maelbel/croesus/issues/224)) ([9a621d0](https://github.com/maelbel/croesus/commit/9a621d0e999e31c3374a4a44f86a6db2a003bfdf))
+* **export:** every table as CSV, and a PDF net worth report ([#175](https://github.com/maelbel/croesus/issues/175)) ([#219](https://github.com/maelbel/croesus/issues/219)) ([a15ca36](https://github.com/maelbel/croesus/commit/a15ca36b47789843a534867032cd149cfe6b9696))
+* **frontend:** e-mail notifications card ([#178](https://github.com/maelbel/croesus/issues/178)) ([#228](https://github.com/maelbel/croesus/issues/228)) ([dbc3ac1](https://github.com/maelbel/croesus/commit/dbc3ac103992c8aff947133385490c8c7ba04fe7))
+* **frontend:** household settings and invite links ([#204](https://github.com/maelbel/croesus/issues/204)) ([#210](https://github.com/maelbel/croesus/issues/210)) ([40e0f97](https://github.com/maelbel/croesus/commit/40e0f970c78ab11c2546c8ab7e98dd1bca0c0be8))
+* **frontend:** notification settings ([#178](https://github.com/maelbel/croesus/issues/178)) ([#223](https://github.com/maelbel/croesus/issues/223)) ([7990d35](https://github.com/maelbel/croesus/commit/7990d35db1aca4d48a6b06f9319b7d2116cdf11b))
+* **frontend:** share a single chart as PNG or PDF, with amounts hidden ([#176](https://github.com/maelbel/croesus/issues/176)) ([#220](https://github.com/maelbel/croesus/issues/220)) ([9c11850](https://github.com/maelbel/croesus/commit/9c11850f84ce6afd42b249a5d2a6b3e899e04e19))
+* **frontend:** shared toggle and Mine / Household switch ([#206](https://github.com/maelbel/croesus/issues/206)) ([#212](https://github.com/maelbel/croesus/issues/212)) ([8749cc2](https://github.com/maelbel/croesus/commit/8749cc2a2180a44cbe01859373f4edd3357fb697))
+* **import:** one Import page for every file ([#195](https://github.com/maelbel/croesus/issues/195)) ([#201](https://github.com/maelbel/croesus/issues/201)) ([ae72eb7](https://github.com/maelbel/croesus/commit/ae72eb7ac623e53dc7ea8bfe816483a29dd3b901))
+* **insights:** the remaining practice checks ([#172](https://github.com/maelbel/croesus/issues/172)) ([#202](https://github.com/maelbel/croesus/issues/202)) ([29e3ad0](https://github.com/maelbel/croesus/commit/29e3ad0012f7a6cb7f7749df83947cbdeedc8e06))
+* **platform:** e-mail notifications ([#178](https://github.com/maelbel/croesus/issues/178)) ([#227](https://github.com/maelbel/croesus/issues/227)) ([2fa34e2](https://github.com/maelbel/croesus/commit/2fa34e2b0bcf3484990be19dba1a0506c5397e70))
+* **platform:** notification rules, settings and log ([#178](https://github.com/maelbel/croesus/issues/178)) ([#222](https://github.com/maelbel/croesus/issues/222)) ([1a37485](https://github.com/maelbel/croesus/commit/1a37485509e36451da99fe737be1bd15a93e5ddd))
+* **wealth:** contributions, income and costs from the operations ledger ([#188](https://github.com/maelbel/croesus/issues/188)) ([#197](https://github.com/maelbel/croesus/issues/197)) ([da10e46](https://github.com/maelbel/croesus/commit/da10e46d7bf55f5d007f6f2f7b6a559f2fd9c6a7))
+* **wealth:** holdings computed from the operations ledger ([#188](https://github.com/maelbel/croesus/issues/188)) ([#199](https://github.com/maelbel/croesus/issues/199)) ([a1a0df6](https://github.com/maelbel/croesus/commit/a1a0df6b2b7c72d2c452472c3cce0071f06d618a))
+* **wealth:** import investment operations from a broker's history ([#196](https://github.com/maelbel/croesus/issues/196)) ([e171aec](https://github.com/maelbel/croesus/commit/e171aecb6b3420855ea56feca14e029c281acf40))
+* **wealth:** import positions from a broker file (backend) ([#190](https://github.com/maelbel/croesus/issues/190)) ([79f18ed](https://github.com/maelbel/croesus/commit/79f18edb110020d3cbc3f9f28154de77cede10ff))
+* **wealth:** import positions from a broker file (review and undo) ([#191](https://github.com/maelbel/croesus/issues/191)) ([017b6f6](https://github.com/maelbel/croesus/commit/017b6f60fbb9cc972e6bd9561fd380a367bb3192))
+* **wealth:** import valuation history from a spreadsheet ([#174](https://github.com/maelbel/croesus/issues/174)) ([#218](https://github.com/maelbel/croesus/issues/218)) ([4914bec](https://github.com/maelbel/croesus/commit/4914bec604ddc49ef207f6c4214a999d65bbdba5))
+* **wealth:** shared accounts and loans, household scope ([#205](https://github.com/maelbel/croesus/issues/205)) ([#211](https://github.com/maelbel/croesus/issues/211)) ([2067d6c](https://github.com/maelbel/croesus/commit/2067d6cbc2dd7fa68a82d20a4be75150e165860f))
+
+
+### Bug Fixes
+
+* **accounts:** keep the "Add account" button after creating an account ([#182](https://github.com/maelbel/croesus/issues/182)) ([#183](https://github.com/maelbel/croesus/issues/183)) ([58fe036](https://github.com/maelbel/croesus/commit/58fe0365a6fe23b93b79db978a50368be014c679))
+* **accounts:** prompt for a starting balance when imports have none ([#185](https://github.com/maelbel/croesus/issues/185)) ([#186](https://github.com/maelbel/croesus/issues/186)) ([bca246b](https://github.com/maelbel/croesus/commit/bca246bd0f9eed82ffa863da6c185ab4b58993fa))
+* CSV column mapping renders nothing; positions import leftovers ([#194](https://github.com/maelbel/croesus/issues/194)) ([9eb158c](https://github.com/maelbel/croesus/commit/9eb158c26234f2ead9a55f174fe2605842c0089e))
+* **frontend:** wait for the household before the first scoped fetch ([#215](https://github.com/maelbel/croesus/issues/215)) ([#217](https://github.com/maelbel/croesus/issues/217)) ([8e37306](https://github.com/maelbel/croesus/commit/8e3730632a9d070663a87cc645b6e5d0569ff79c))
+* **frontend:** wait for the sign-in status before showing the app ([#214](https://github.com/maelbel/croesus/issues/214)) ([#216](https://github.com/maelbel/croesus/issues/216)) ([920ee13](https://github.com/maelbel/croesus/commit/920ee1355c6a25fe5506022de4782d8ba85fcc97))
+* **platform:** e-mail layout, French colon and body styles ([#178](https://github.com/maelbel/croesus/issues/178)) ([#230](https://github.com/maelbel/croesus/issues/230)) ([932942f](https://github.com/maelbel/croesus/commit/932942f4e76ce3c3f3807bf1fa55b3df12d24e4e))
+
+
+### Documentation
+
+* e-mail notifications design ([#178](https://github.com/maelbel/croesus/issues/178)) ([#226](https://github.com/maelbel/croesus/issues/226)) ([2c51593](https://github.com/maelbel/croesus/commit/2c51593612813597aa97415c56445abfef0e7254))
+* household sharing design ([#173](https://github.com/maelbel/croesus/issues/173)) ([#207](https://github.com/maelbel/croesus/issues/207)) ([05c4568](https://github.com/maelbel/croesus/commit/05c4568c2395bbefb70f8cdd82e38ea800a384b5))
+* notifications design ([#178](https://github.com/maelbel/croesus/issues/178)) ([#221](https://github.com/maelbel/croesus/issues/221)) ([068cb20](https://github.com/maelbel/croesus/commit/068cb20b60ebed99497e93257d41bc5047babed3))
+
 ## [2.0.0](https://github.com/maelbel/croesus/compare/v1.4.0...v2.0.0) (2026-12-08)
 
 
