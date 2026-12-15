@@ -59,6 +59,7 @@ TEXTS: dict[Lang, dict[str, str]] = {
         "month_change": "Since the start of the month",
         "moves": "Largest moves this week",
         "move_owner": "{account} ({owner})",
+        "row": "{label}: {value}",
         "overspent_subject": "An envelope is overspent: {name}",
         "overspent_preheader": "This month's spending is over its target.",
         "overspent_body": "{name} is over its target this month.",
@@ -90,6 +91,7 @@ TEXTS: dict[Lang, dict[str, str]] = {
         "month_change": "Depuis le début du mois",
         "moves": "Plus fortes variations de la semaine",
         "move_owner": "{account} ({owner})",
+        "row": "{label} : {value}",
         "overspent_subject": "Une enveloppe est dépassée : {name}",
         "overspent_preheader": "Les dépenses du mois dépassent son objectif.",
         "overspent_body": "{name} dépasse son objectif ce mois-ci.",
@@ -196,24 +198,29 @@ def code_content(code: str, lang: Lang) -> Content:
 
 
 def plain_text(mail: Content) -> str:
-    """The preheader first: it's what a mail client shows as the preview."""
+    """The preheader first: it's what a mail client shows as the preview. A row is "label: value",
+    with French's space before the colon."""
+    row = TEXTS[mail.lang]["row"]
     lines = [mail.preheader, ""]
     for block in mail.blocks:
         if isinstance(block, str):
             lines += [block, ""]
         else:
-            lines += [f"{label}: {value}" for label, value in block] + [""]
+            lines += [row.format(label=label, value=value) for label, value in block] + [""]
     return "\n".join([*lines, "--", mail.footer, ""])
 
 
 def html_text(mail: Content) -> str:
-    """Simple inline-styled HTML; every name is escaped. The preheader is hidden but read first."""
+    """Simple inline-styled HTML; every name is escaped. The preheader is hidden but read first.
+    The look is set on a wrapper table's cell, not on <body>: many mail clients drop <body>'s styles."""
     esc = html.escape
     parts = [
         f'<!doctype html><html lang="{mail.lang.value}"><head><meta charset="utf-8">',
         f"<title>{esc(mail.subject)}</title></head>",
-        '<body style="margin:0;padding:24px;font-family:Arial,Helvetica,sans-serif;color:#1f2328;font-size:15px">',
+        '<body style="margin:0;padding:0">',
         '<div style="display:none;max-height:0;overflow:hidden;opacity:0">' + esc(mail.preheader) + "</div>",
+        '<table role="presentation" width="100%" style="border-collapse:collapse"><tr>',
+        '<td style="padding:24px;font-family:Arial,Helvetica,sans-serif;color:#1f2328;font-size:15px">',
         f'<h1 style="font-size:19px;margin:0 0 16px">{esc(mail.subject)}</h1>',
     ]
     for block in mail.blocks:
@@ -226,7 +233,8 @@ def html_text(mail: Content) -> str:
                 for label, value in block
             )
             parts.append(f'<table role="presentation" style="border-collapse:collapse;margin:0 0 16px">{rows}</table>')
-    parts.append(f'<p style="margin:24px 0 0;color:#656d76;font-size:12px">{esc(mail.footer)}</p></body></html>')
+    parts.append(f'<p style="margin:24px 0 0;color:#656d76;font-size:12px">{esc(mail.footer)}</p>')
+    parts.append("</td></tr></table></body></html>")
     return "".join(parts)
 
 

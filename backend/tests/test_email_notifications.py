@@ -404,9 +404,28 @@ def test_subject_and_preview_hold_no_amount_and_the_body_does(notification, lang
 
 def test_the_weekly_summary_in_french():
     body = _text(email.message(content(WEEKLY, Lang.FR), "croesus@example.com", ADDRESS))
-    assert "Patrimoine net: 12 345,67 €" in body
-    assert "Livret (Bea): +65,75 €" in body
+    # French puts a space before the colon.
+    assert "Patrimoine net : 12 345,67 €" in body
+    assert "Livret (Bea) : +65,75 €" in body
     assert "Votre foyer" in body
+
+
+def test_the_weekly_summary_in_english():
+    body = _text(email.message(content(WEEKLY, Lang.EN), "croesus@example.com", ADDRESS))
+    assert "Net worth: €12,345.67" in body
+    assert "Livret (Bea): +€65.75" in body
+    assert "Your household" in body
+
+
+def test_the_look_is_on_a_wrapper_not_on_body():
+    # Many mail clients drop <body>'s styles: only a harmless reset stays there.
+    page = _html(email.message(content(WEEKLY, Lang.EN), "croesus@example.com", ADDRESS))
+    assert re.search(r"<body[^>]*>", page).group() == '<body style="margin:0;padding:0">'
+    wrapper = re.search(r'<table role="presentation" width="100%"[^>]*><tr><td style="([^"]*)">', page)
+    assert wrapper is not None
+    assert all(rule in wrapper.group(1) for rule in ("padding:24px", "font-family:", "color:", "font-size:"))
+    # The hidden preheader still comes first, before the wrapper.
+    assert page.index('opacity:0">') < wrapper.start()
 
 
 def test_names_are_escaped_in_html():
